@@ -20,7 +20,6 @@ import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.awt.image.BufferedImage;
 import java.net.InetAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,7 +43,12 @@ class CaptureServiceMoreTest {
     drivers = mock(DriverFactory.class);
     cache = new CaptureScreenshotCache(props);
     service =
-        new CaptureService(registry, locks, drivers, cache, permissiveValidator(props), props);
+        new CaptureService(
+            registry, locks, drivers, cache, permissiveValidator(props), props, renderer());
+  }
+
+  private static ScreenshotRenderer renderer() {
+    return new ScreenshotRenderer(new SimpleMeterRegistry());
   }
 
   private static UrlSafetyValidator permissiveValidator(EngineProperties props) {
@@ -103,8 +107,7 @@ class CaptureServiceMoreTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
     var resp =

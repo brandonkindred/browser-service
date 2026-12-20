@@ -53,7 +53,7 @@ public class ElementScreenshotsController {
   })
   public ResponseEntity<?> captureElement(
       @PathVariable UUID id, @Valid @RequestBody ElementScreenshotRequest req) {
-    byte[] pngBytes = elementOps.elementScreenshot(id, callers.id(), req);
-    return ScreenshotsController.respond(pngBytes, req.encoding());
+    return ScreenshotsController.respond(
+        elementOps.elementScreenshot(id, callers.id(), req), req.encoding());
   }
 }

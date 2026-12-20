@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
+import com.looksee.browser.ScreenshotPng;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.DomRemovePreset;
@@ -56,6 +57,8 @@ import org.openqa.selenium.WebElement;
 
 class BrowserOperationsServiceTest {
 
+  private SimpleMeterRegistry meters;
+
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
 
@@ -66,6 +69,7 @@ class BrowserOperationsServiceTest {
 
   @BeforeEach
   void setUp() {
+    meters = new SimpleMeterRegistry();
     EngineProperties props = props();
     registry = new SessionRegistry(props);
     locks = new SessionLocks(props);
@@ -78,7 +82,12 @@ class BrowserOperationsServiceTest {
             props);
     urlValidator = permissiveValidator(props);
     service =
-        new BrowserOperationsService(sessionService, locks, urlValidator, new SeleniumGuard());
+        new BrowserOperationsService(
+            sessionService,
+            locks,
+            urlValidator,
+            new SeleniumGuard(),
+            new ScreenshotRenderer(meters));
   }
 
   private static UrlSafetyValidator permissiveValidator(EngineProperties props) {
@@ -198,7 +207,11 @@ class BrowserOperationsServiceTest {
             props);
     BrowserOperationsService guarded =
         new BrowserOperationsService(
-            sessionService, locks, blockingValidator(props), new SeleniumGuard());
+            sessionService,
+            locks,
+            blockingValidator(props),
+            new SeleniumGuard(),
+            new ScreenshotRenderer(new SimpleMeterRegistry()));
 
     assertThatThrownBy(
             () -> guarded.navigate(id, ALICE, new NavigateRequest("http://internal.example", null)))
@@ -526,12 +539,17 @@ class BrowserOperationsServiceTest {
     Browser browser = mock(Browser.class);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
-    BufferedImage img = new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB);
-    when(browser.getViewportScreenshot()).thenReturn(img);
+    ScreenshotPng shot = TestPng.of(4, 2);
+    when(browser.getViewportScreenshot()).thenReturn(shot);
     UUID id = register(browser);
 
-    byte[] bytes = service.pageScreenshot(id, ALICE, ScreenshotStrategy.VIEWPORT);
-    assertThat(bytes).isNotEmpty();
+    ScreenshotPng result = service.pageScreenshot(id, ALICE, ScreenshotStrategy.VIEWPORT);
+    assertThat(result).isEqualTo(shot);
+    assertThat(result.width()).isEqualTo(4);
+    assertThat(result.height()).isEqualTo(2);
+    assertThat(meters.get("screenshot.encode").tag("path", "passthrough").timer().count())
+        .isEqualTo(1);
+    assertThat(meters.get("screenshot.encode").tag("path", "reencode").timer().count()).isZero();
   }
 
   @Test
@@ -543,8 +561,12 @@ class BrowserOperationsServiceTest {
     when(browser.getFullPageScreenshot()).thenReturn(img);
     UUID id = register(browser);
 
-    byte[] bytes = service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_SHUTTERBUG);
-    assertThat(bytes).isNotEmpty();
+    ScreenshotPng stitched =
+        service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_SHUTTERBUG);
+    assertThat(stitched.png()).isNotEmpty();
+    assertThat(stitched.width()).isEqualTo(2);
+    assertThat(meters.get("screenshot.encode").tag("path", "reencode").timer().count())
+        .isEqualTo(1);
   }
 
   @Test
@@ -556,8 +578,11 @@ class BrowserOperationsServiceTest {
     when(browser.getFullPageScreenshotAshot()).thenReturn(img);
     UUID id = register(browser);
 
-    byte[] bytes = service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_ASHOT);
-    assertThat(bytes).isNotEmpty();
+    ScreenshotPng stitched = service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_ASHOT);
+    assertThat(stitched.png()).isNotEmpty();
+    assertThat(stitched.width()).isEqualTo(2);
+    assertThat(meters.get("screenshot.encode").tag("path", "reencode").timer().count())
+        .isEqualTo(1);
   }
 
   @Test
@@ -569,9 +594,12 @@ class BrowserOperationsServiceTest {
     when(browser.getFullPageScreenshotShutterbug()).thenReturn(img);
     UUID id = register(browser);
 
-    byte[] bytes =
+    ScreenshotPng stitched =
         service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_SHUTTERBUG_PAUSED);
-    assertThat(bytes).isNotEmpty();
+    assertThat(stitched.png()).isNotEmpty();
+    assertThat(stitched.width()).isEqualTo(2);
+    assertThat(meters.get("screenshot.encode").tag("path", "reencode").timer().count())
+        .isEqualTo(1);
   }
 
   @Test
@@ -579,26 +607,25 @@ class BrowserOperationsServiceTest {
     MobileDevice device = mock(MobileDevice.class);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
-    BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
-    when(device.getViewportScreenshot()).thenReturn(img);
+    ScreenshotPng shot = TestPng.of(2, 2);
+    when(device.getViewportScreenshot()).thenReturn(shot);
     UUID id = registerMobile(device);
 
-    byte[] bytes = service.pageScreenshot(id, ALICE, ScreenshotStrategy.VIEWPORT);
-    assertThat(bytes).isNotEmpty();
+    assertThat(service.pageScreenshot(id, ALICE, ScreenshotStrategy.VIEWPORT)).isEqualTo(shot);
   }
 
   @Test
-  void pageScreenshotMobileFullPageFallsBackToGetFullPageScreenshot() throws Exception {
+  void pageScreenshotMobileFullPageUsesViewportPassthrough() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
-    BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
-    when(device.getFullPageScreenshot()).thenReturn(img);
+    ScreenshotPng shot = TestPng.of(2, 2);
+    when(device.getViewportScreenshot()).thenReturn(shot);
     UUID id = registerMobile(device);
 
-    byte[] bytes = service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_ASHOT);
-    assertThat(bytes).isNotEmpty();
-    verify(device).getFullPageScreenshot();
+    assertThat(service.pageScreenshot(id, ALICE, ScreenshotStrategy.FULL_PAGE_ASHOT))
+        .isEqualTo(shot);
+    verify(device).getViewportScreenshot();
   }
 
   @Test

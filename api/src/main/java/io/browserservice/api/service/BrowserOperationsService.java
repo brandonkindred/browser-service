@@ -2,7 +2,7 @@ package io.browserservice.api.service;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
-import com.looksee.browser.MobileDevice;
+import com.looksee.browser.ScreenshotPng;
 import com.looksee.browser.utils.HtmlUtils;
 import io.browserservice.api.dto.DomRemovePreset;
 import io.browserservice.api.dto.DomRemoveRequest;
@@ -25,7 +25,6 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -48,16 +47,19 @@ public class BrowserOperationsService {
   private final SessionLocks locks;
   private final UrlSafetyValidator urlValidator;
   private final SeleniumGuard guard;
+  private final ScreenshotRenderer renderer;
 
   public BrowserOperationsService(
       SessionService sessionService,
       SessionLocks locks,
       UrlSafetyValidator urlValidator,
-      SeleniumGuard guard) {
+      SeleniumGuard guard,
+      ScreenshotRenderer renderer) {
     this.sessionService = sessionService;
     this.locks = locks;
     this.urlValidator = urlValidator;
     this.guard = guard;
+    this.renderer = renderer;
   }
 
   public NavigateResponse navigate(UUID sessionId, CallerId caller, NavigateRequest req) {
@@ -205,7 +207,7 @@ public class BrowserOperationsService {
       durationUnit = ChronoUnit.SECONDS,
       retryOn = UnreachableBrowserException.class,
       abortOn = ApiException.class)
-  public byte[] pageScreenshot(
+  public ScreenshotPng pageScreenshot(
       UUID sessionId, CallerId caller, io.browserservice.api.dto.ScreenshotStrategy strategy) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -214,8 +216,7 @@ public class BrowserOperationsService {
                 handle,
                 h -> {
                   try {
-                    BufferedImage image = renderPageScreenshot(h, strategy);
-                    return ScreenshotCodec.toPng(image);
+                    return renderer.render(h, strategy);
                   } catch (IOException e) {
                     throw new io.browserservice.api.error.UpstreamUnavailableException(
                         "failed to capture screenshot: " + e.getMessage(), e);
@@ -319,25 +320,6 @@ public class BrowserOperationsService {
       }
       case DOWN_FULL -> ops.scrollDownFull();
     }
-  }
-
-  private BufferedImage renderPageScreenshot(
-      SessionHandle h, io.browserservice.api.dto.ScreenshotStrategy strategy) throws IOException {
-    if (h.isMobile()) {
-      MobileDevice device = h.asMobileDevice();
-      return switch (strategy) {
-        case VIEWPORT -> device.getViewportScreenshot();
-        case FULL_PAGE_SHUTTERBUG, FULL_PAGE_ASHOT, FULL_PAGE_SHUTTERBUG_PAUSED ->
-            device.getFullPageScreenshot();
-      };
-    }
-    Browser browser = h.asBrowser();
-    return switch (strategy) {
-      case VIEWPORT -> browser.getViewportScreenshot();
-      case FULL_PAGE_SHUTTERBUG -> browser.getFullPageScreenshot();
-      case FULL_PAGE_ASHOT -> browser.getFullPageScreenshotAshot();
-      case FULL_PAGE_SHUTTERBUG_PAUSED -> browser.getFullPageScreenshotShutterbug();
-    };
   }
 
   private static String safeUrl(WebDriver driver) {

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
+import com.looksee.browser.ScreenshotPng;
 import com.looksee.browser.enums.Action;
 import com.looksee.browser.enums.BrowserType;
 import com.looksee.browser.enums.MobileAction;
@@ -25,6 +26,7 @@ import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.Map;
@@ -56,7 +58,12 @@ class ElementOperationsServiceTest {
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
-    service = new ElementOperationsService(sessionService, locks, new SeleniumGuard());
+    service =
+        new ElementOperationsService(
+            sessionService,
+            locks,
+            new SeleniumGuard(),
+            new ScreenshotRenderer(new SimpleMeterRegistry()));
   }
 
   @Test
@@ -204,25 +211,27 @@ class ElementOperationsServiceTest {
     SessionHandle handle = registerDesktop(browser);
     String h = handle.elements().put(element);
 
-    byte[] bytes =
+    ScreenshotPng result =
         service.elementScreenshot(handle.id(), ALICE, new ElementScreenshotRequest(h, null));
-    assertThat(bytes).isNotEmpty();
+    assertThat(result.png()).isNotEmpty();
+    assertThat(result.width()).isEqualTo(4);
+    assertThat(result.height()).isEqualTo(2);
   }
 
   @Test
-  void elementScreenshotMobileEncodesPng() throws Exception {
+  void elementScreenshotMobilePassesThroughPng() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     WebElement element = mock(WebElement.class);
-    when(device.getElementScreenshot(element))
-        .thenReturn(new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB));
+    ScreenshotPng shot = TestPng.of(4, 2);
+    when(device.getElementScreenshot(element)).thenReturn(shot);
     SessionHandle handle = registerMobile(device);
     String h = handle.elements().put(element);
 
-    byte[] bytes =
+    ScreenshotPng result =
         service.elementScreenshot(handle.id(), ALICE, new ElementScreenshotRequest(h, null));
-    assertThat(bytes).isNotEmpty();
+    assertThat(result).isEqualTo(shot);
   }
 
   @Test

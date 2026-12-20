@@ -24,7 +24,6 @@ import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import java.awt.image.BufferedImage;
 import java.net.InetAddress;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +51,12 @@ class CaptureServiceTest {
     drivers = mock(DriverFactory.class);
     cache = new CaptureScreenshotCache(props);
     service =
-        new CaptureService(registry, locks, drivers, cache, permissiveValidator(props), props);
+        new CaptureService(
+            registry, locks, drivers, cache, permissiveValidator(props), props, renderer());
+  }
+
+  private static ScreenshotRenderer renderer() {
+    return new ScreenshotRenderer(new SimpleMeterRegistry());
   }
 
   private static UrlSafetyValidator permissiveValidator(EngineProperties props) {
@@ -71,8 +75,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(4, 2));
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
     CaptureResponse resp =
@@ -98,8 +101,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(4, 2));
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
     CaptureResponse resp =
@@ -117,8 +119,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(browser.getSource()).thenReturn("<html>hi</html>");
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
@@ -137,8 +138,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     WebElement element = mock(WebElement.class);
     when(browser.findElement("//h1")).thenReturn(element);
     when(browser.extractAttributes(element)).thenReturn(Map.of("id", "x"));
@@ -163,8 +163,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(browser.findElement("//missing")).thenThrow(new NoSuchElementException("nope"));
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
@@ -188,8 +187,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(device.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(device.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(drivers.createMobile(BrowserType.ANDROID)).thenReturn(device);
 
     CaptureResponse resp =
@@ -205,7 +203,8 @@ class CaptureServiceTest {
   void captureRejectedBySsrfGuardSkipsPermitAndDriver() {
     EngineProperties props = props();
     CaptureService guarded =
-        new CaptureService(registry, locks, drivers, cache, blockingValidator(props), props);
+        new CaptureService(
+            registry, locks, drivers, cache, blockingValidator(props), props, renderer());
 
     assertThatThrownBy(
             () ->
@@ -239,8 +238,7 @@ class CaptureServiceTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
-    when(browser.getViewportScreenshot())
-        .thenReturn(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+    when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
 
     CaptureResponse resp =

@@ -3,6 +3,7 @@ package io.browserservice.api.service;
 import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
+import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
@@ -19,13 +20,10 @@ import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
-import javax.imageio.ImageIO;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.slf4j.Logger;
@@ -42,6 +40,7 @@ public class CaptureService {
   private final DriverFactory drivers;
   private final CaptureScreenshotCache cache;
   private final UrlSafetyValidator urlValidator;
+  private final ScreenshotRenderer renderer;
   private final Duration idleTtl;
   private final Duration absoluteTtl;
 
@@ -51,12 +50,14 @@ public class CaptureService {
       DriverFactory drivers,
       CaptureScreenshotCache cache,
       UrlSafetyValidator urlValidator,
-      EngineProperties props) {
+      EngineProperties props,
+      ScreenshotRenderer renderer) {
     this.registry = registry;
     this.locks = locks;
     this.drivers = drivers;
     this.cache = cache;
     this.urlValidator = urlValidator;
+    this.renderer = renderer;
     this.idleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
     this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
@@ -93,10 +94,11 @@ public class CaptureService {
 
                   ElementStateResponse element = resolveElement(sess, xpath);
 
-                  byte[] pngBytes = renderPageScreenshot(sess, strategy);
-                  int[] wh = readDimensions(pngBytes);
-                  UUID captureId = cache.put(pngBytes, wh[0], wh[1]);
-                  CaptureScreenshotRef ref = buildRef(captureId, pngBytes, wh[0], wh[1], encoding);
+                  ScreenshotPng shot = renderer.render(sess, strategy);
+                  byte[] pngBytes = shot.png();
+                  UUID captureId = cache.put(pngBytes, shot.width(), shot.height());
+                  CaptureScreenshotRef ref =
+                      buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
 
                   String source = null;
                   if (includeSource) {
@@ -155,42 +157,6 @@ public class CaptureService {
       rect = null;
     }
     return new ElementStateResponse(handle, true, displayed, attributes, rect);
-  }
-
-  private byte[] renderPageScreenshot(SessionHandle sess, ScreenshotStrategy strategy)
-      throws Exception {
-    BufferedImage image;
-    if (sess.isMobile()) {
-      MobileDevice device = sess.asMobileDevice();
-      image =
-          switch (strategy) {
-            case VIEWPORT -> device.getViewportScreenshot();
-            case FULL_PAGE_SHUTTERBUG, FULL_PAGE_ASHOT, FULL_PAGE_SHUTTERBUG_PAUSED ->
-                device.getFullPageScreenshot();
-          };
-    } else {
-      Browser b = sess.asBrowser();
-      image =
-          switch (strategy) {
-            case VIEWPORT -> b.getViewportScreenshot();
-            case FULL_PAGE_SHUTTERBUG -> b.getFullPageScreenshot();
-            case FULL_PAGE_ASHOT -> b.getFullPageScreenshotAshot();
-            case FULL_PAGE_SHUTTERBUG_PAUSED -> b.getFullPageScreenshotShutterbug();
-          };
-    }
-    return ScreenshotCodec.toPng(image);
-  }
-
-  private static int[] readDimensions(byte[] pngBytes) {
-    try (var in = new ByteArrayInputStream(pngBytes)) {
-      var image = ImageIO.read(in);
-      if (image == null) {
-        return new int[] {0, 0};
-      }
-      return new int[] {image.getWidth(), image.getHeight()};
-    } catch (Exception e) {
-      return new int[] {0, 0};
-    }
   }
 
   private static CaptureScreenshotRef buildRef(

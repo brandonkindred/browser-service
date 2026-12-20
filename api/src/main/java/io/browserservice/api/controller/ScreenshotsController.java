@@ -1,5 +1,6 @@
 package io.browserservice.api.controller;
 
+import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.ScreenshotBase64Response;
@@ -62,28 +63,19 @@ public class ScreenshotsController {
   })
   public ResponseEntity<?> capture(
       @PathVariable UUID id, @Valid @RequestBody ScreenshotRequest req) {
-    byte[] pngBytes = browserOps.pageScreenshot(id, callers.id(), req.strategy());
-    return respond(pngBytes, req.encoding());
+    ScreenshotPng screenshot = browserOps.pageScreenshot(id, callers.id(), req.strategy());
+    return respond(screenshot, req.encoding());
   }
 
-  static ResponseEntity<?> respond(byte[] pngBytes, PngEncoding encoding) {
+  static ResponseEntity<?> respond(ScreenshotPng screenshot, PngEncoding encoding) {
+    byte[] pngBytes = screenshot.png();
     if (encoding == PngEncoding.BASE64) {
-      int[] wh = readDimensions(pngBytes);
       return ResponseEntity.ok(
-          new ScreenshotBase64Response(Base64.getEncoder().encodeToString(pngBytes), wh[0], wh[1]));
+          new ScreenshotBase64Response(
+              Base64.getEncoder().encodeToString(pngBytes),
+              screenshot.width(),
+              screenshot.height()));
     }
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(pngBytes);
-  }
-
-  private static int[] readDimensions(byte[] pngBytes) {
-    try (var in = new java.io.ByteArrayInputStream(pngBytes)) {
-      var image = ImageIO.read(in);
-      if (image == null) {
-        return new int[] {0, 0};
-      }
-      return new int[] {image.getWidth(), image.getHeight()};
-    } catch (Exception e) {
-      return new int[] {0, 0};
-    }
   }
 }
