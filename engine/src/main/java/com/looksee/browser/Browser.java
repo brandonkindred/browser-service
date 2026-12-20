@@ -6,7 +6,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URL;
-import javax.imageio.ImageIO;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -91,12 +90,19 @@ public class Browser extends AbstractWebDriverSession {
   /**
    * Takes a viewport-only screenshot.
    *
-   * @return BufferedImage of the viewport
-   * @throws IOException if an error occurs while getting the screenshot
+   * @return PNG bytes of the viewport with their dimensions; no bitmap decode or re-encode
+   * @throws IOException if the driver returns no screenshot data
    *     <p>precondition: driver != null
    */
-  public BufferedImage getViewportScreenshot() throws IOException {
-    return ImageIO.read(((TakesScreenshot) getDriver()).getScreenshotAs(OutputType.FILE));
+  public ScreenshotPng getViewportScreenshot() throws IOException {
+    return toScreenshotPng(((TakesScreenshot) getDriver()).getScreenshotAs(OutputType.BYTES));
+  }
+
+  static ScreenshotPng toScreenshotPng(byte[] bytes) throws IOException {
+    if (bytes == null || bytes.length == 0) {
+      throw new IOException("Driver returned an empty screenshot");
+    }
+    return ScreenshotPng.from(bytes);
   }
 
   /**

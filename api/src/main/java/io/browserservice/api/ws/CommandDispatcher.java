@@ -146,15 +146,17 @@ public class CommandDispatcher {
         "screenshot.page",
         (conn, params) -> {
           ScreenshotRequest req = parseAndValidate(params, ScreenshotRequest.class);
-          byte[] png = browserOps.pageScreenshot(requireBound(conn), conn.caller(), req.strategy());
-          return new DispatchResult.Binary("image/png", png);
+          return new DispatchResult.Binary(
+              "image/png",
+              browserOps.pageScreenshot(requireBound(conn), conn.caller(), req.strategy()).png());
         });
     h.put(
         "screenshot.element",
         (conn, params) -> {
           ElementScreenshotRequest req = parseAndValidate(params, ElementScreenshotRequest.class);
-          byte[] png = elementOps.elementScreenshot(requireBound(conn), conn.caller(), req);
-          return new DispatchResult.Binary("image/png", png);
+          return new DispatchResult.Binary(
+              "image/png",
+              elementOps.elementScreenshot(requireBound(conn), conn.caller(), req).png());
         });
 
     // Capture (one-shot session under the hood; not bound to the WS connection)

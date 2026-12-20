@@ -364,8 +364,8 @@ class ControllerHttpTest {
   @Test
   void screenshotBinaryResponse() throws Exception {
     UUID id = UUID.randomUUID();
-    byte[] png = samplePng();
-    when(browserOps.pageScreenshot(eq(id), any(), eq(ScreenshotStrategy.VIEWPORT))).thenReturn(png);
+    when(browserOps.pageScreenshot(eq(id), any(), eq(ScreenshotStrategy.VIEWPORT)))
+        .thenReturn(samplePng());
 
     mvc.perform(
             post("/v1/sessions/" + id + "/screenshot")
@@ -403,7 +403,7 @@ class ControllerHttpTest {
   void screenshotBase64HandlesUnparseableBytesGracefully() throws Exception {
     UUID id = UUID.randomUUID();
     when(browserOps.pageScreenshot(eq(id), any(), eq(ScreenshotStrategy.VIEWPORT)))
-        .thenReturn(new byte[] {1, 2, 3});
+        .thenReturn(new com.looksee.browser.ScreenshotPng(new byte[] {1, 2, 3}, 0, 0));
 
     mvc.perform(
             post("/v1/sessions/" + id + "/screenshot")
@@ -840,11 +840,11 @@ class ControllerHttpTest {
 
   // ---------- helpers ----------
 
-  private static byte[] samplePng() throws Exception {
+  private static com.looksee.browser.ScreenshotPng samplePng() throws Exception {
     java.awt.image.BufferedImage img =
         new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB);
     java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
     javax.imageio.ImageIO.write(img, "png", baos);
-    return baos.toByteArray();
+    return com.looksee.browser.ScreenshotPng.from(baos.toByteArray());
   }
 }

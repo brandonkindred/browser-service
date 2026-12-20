@@ -1,9 +1,7 @@
 package com.looksee.browser;
 
-import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.URL;
-import javax.imageio.ImageIO;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -74,21 +72,22 @@ public class MobileDevice extends AbstractWebDriverSession {
   /**
    * Takes a viewport screenshot using the native Appium screenshot capability.
    *
-   * @return BufferedImage of the viewport
-   * @throws IOException if an error occurs while getting the screenshot
+   * @return PNG bytes of the viewport with their dimensions; no bitmap decode or re-encode
+   * @throws IOException if the driver returns no screenshot data
    */
-  public BufferedImage getViewportScreenshot() throws IOException {
-    return ImageIO.read(((TakesScreenshot) getDriver()).getScreenshotAs(OutputType.FILE));
+  public ScreenshotPng getViewportScreenshot() throws IOException {
+    return Browser.toScreenshotPng(
+        ((TakesScreenshot) getDriver()).getScreenshotAs(OutputType.BYTES));
   }
 
   /**
    * Takes a full-page screenshot. On mobile, this falls back to a viewport screenshot since
    * Shutterbug/AShot are not compatible with Appium drivers.
    *
-   * @return BufferedImage of the viewport
+   * @return the viewport screenshot
    * @throws IOException if an error occurs while getting the screenshot
    */
-  public BufferedImage getFullPageScreenshot() throws IOException {
+  public ScreenshotPng getFullPageScreenshot() throws IOException {
     return getViewportScreenshot();
   }
 
@@ -101,8 +100,8 @@ public class MobileDevice extends AbstractWebDriverSession {
    * @throws IOException if an error occurs while getting the screenshot
    *     <p>precondition: element != null
    */
-  public BufferedImage getElementScreenshot(WebElement element) throws IOException {
+  public ScreenshotPng getElementScreenshot(WebElement element) throws IOException {
     assert element != null;
-    return ImageIO.read(element.getScreenshotAs(OutputType.FILE));
+    return Browser.toScreenshotPng(element.getScreenshotAs(OutputType.BYTES));
   }
 }

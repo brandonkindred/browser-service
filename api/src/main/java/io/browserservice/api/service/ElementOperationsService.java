@@ -2,6 +2,7 @@ package io.browserservice.api.service;
 
 import com.looksee.browser.ActionFactory;
 import com.looksee.browser.MobileActionFactory;
+import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.dto.ElementActionRequest;
 import io.browserservice.api.dto.ElementScreenshotRequest;
 import io.browserservice.api.dto.ElementStateResponse;
@@ -15,7 +16,6 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
-import java.awt.image.BufferedImage;
 import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
@@ -32,12 +32,17 @@ public class ElementOperationsService {
   private final SessionService sessionService;
   private final SessionLocks locks;
   private final SeleniumGuard guard;
+  private final ScreenshotRenderer renderer;
 
   public ElementOperationsService(
-      SessionService sessionService, SessionLocks locks, SeleniumGuard guard) {
+      SessionService sessionService,
+      SessionLocks locks,
+      SeleniumGuard guard,
+      ScreenshotRenderer renderer) {
     this.sessionService = sessionService;
     this.locks = locks;
     this.guard = guard;
+    this.renderer = renderer;
   }
 
   @Retry(
@@ -121,7 +126,8 @@ public class ElementOperationsService {
       durationUnit = ChronoUnit.SECONDS,
       retryOn = UnreachableBrowserException.class,
       abortOn = ApiException.class)
-  public byte[] elementScreenshot(UUID sessionId, CallerId caller, ElementScreenshotRequest req) {
+  public ScreenshotPng elementScreenshot(
+      UUID sessionId, CallerId caller, ElementScreenshotRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
         () ->
@@ -129,19 +135,17 @@ public class ElementOperationsService {
                 handle,
                 h -> {
                   WebElement element = h.elements().get(req.elementHandle());
-                  BufferedImage image;
                   try {
-                    image =
-                        h.isMobile()
-                            ? h.asMobileDevice().getElementScreenshot(element)
-                            : h.asBrowser().getElementScreenshot(element);
+                    return h.isMobile()
+                        ? renderer.passthrough(
+                            () -> h.asMobileDevice().getElementScreenshot(element))
+                        : renderer.reencode(h.asBrowser().getElementScreenshot(element));
                   } catch (RuntimeException e) {
                     throw e;
                   } catch (Exception e) {
                     throw new UpstreamUnavailableException(
                         "failed to capture element screenshot: " + e.getMessage(), e);
                   }
-                  return ScreenshotCodec.toPng(image);
                 }));
   }
 

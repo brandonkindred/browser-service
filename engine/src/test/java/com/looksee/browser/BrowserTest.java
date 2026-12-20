@@ -92,15 +92,17 @@ public class BrowserTest {
 
   @Test
   public void testGetViewportScreenshot() throws IOException {
-    // Create a temp image file for the screenshot
-    BufferedImage img = new BufferedImage(100, 100, BufferedImage.TYPE_INT_RGB);
-    File tempFile = new File(tempDir, "screenshot.png");
-    ImageIO.write(img, "png", tempFile);
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(100, 80, BufferedImage.TYPE_INT_RGB), "png", out);
+    byte[] bytes = out.toByteArray();
 
-    when(driver.getScreenshotAs(OutputType.FILE)).thenReturn(tempFile);
-    BufferedImage result = browser.getViewportScreenshot();
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(bytes);
+    ScreenshotPng result = browser.getViewportScreenshot();
     assertNotNull(result);
-    assertEquals(100, result.getWidth());
+    assertEquals(100, result.width());
+    assertEquals(80, result.height());
+    assertArrayEquals(bytes, result.png());
+    verify(driver, never()).getScreenshotAs(OutputType.FILE);
   }
 
   @Test
