@@ -88,37 +88,43 @@ public class MobileDeviceTest {
 
   @Test
   public void testGetViewportScreenshot() throws IOException {
-    BufferedImage img = new BufferedImage(375, 812, BufferedImage.TYPE_INT_RGB);
-    File tempFile = new File(tempDir, "mobile_screenshot.png");
-    ImageIO.write(img, "png", tempFile);
+    byte[] bytes = pngBytes(375, 812);
 
-    when(driver.getScreenshotAs(OutputType.FILE)).thenReturn(tempFile);
-    BufferedImage result = device.getViewportScreenshot();
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(bytes);
+    ScreenshotPng result = device.getViewportScreenshot();
     assertNotNull(result);
-    assertEquals(375, result.getWidth());
+    assertEquals(375, result.width());
+    assertEquals(812, result.height());
+    assertArrayEquals(bytes, result.png());
+    verify(driver, never()).getScreenshotAs(OutputType.FILE);
   }
 
   @Test
   public void testGetFullPageScreenshotFallsBackToViewport() throws IOException {
-    BufferedImage img = new BufferedImage(375, 812, BufferedImage.TYPE_INT_RGB);
-    File tempFile = new File(tempDir, "full_screenshot.png");
-    ImageIO.write(img, "png", tempFile);
-
-    when(driver.getScreenshotAs(OutputType.FILE)).thenReturn(tempFile);
-    BufferedImage result = device.getFullPageScreenshot();
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(pngBytes(375, 812));
+    ScreenshotPng result = device.getFullPageScreenshot();
     assertNotNull(result);
   }
 
   @Test
   public void testGetElementScreenshot() throws IOException {
-    BufferedImage img = new BufferedImage(50, 30, BufferedImage.TYPE_INT_RGB);
-    File tempFile = new File(tempDir, "elem_screenshot.png");
-    ImageIO.write(img, "png", tempFile);
-
-    when(mockElement.getScreenshotAs(OutputType.FILE)).thenReturn(tempFile);
-    BufferedImage result = device.getElementScreenshot(mockElement);
+    when(mockElement.getScreenshotAs(OutputType.BYTES)).thenReturn(pngBytes(50, 30));
+    ScreenshotPng result = device.getElementScreenshot(mockElement);
     assertNotNull(result);
-    assertEquals(50, result.getWidth());
+    assertEquals(50, result.width());
+    assertEquals(30, result.height());
+  }
+
+  @Test
+  public void testEmptyViewportBytesRaiseIoException() {
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(new byte[0]);
+    assertThrows(IOException.class, () -> device.getViewportScreenshot());
+  }
+
+  private static byte[] pngBytes(int w, int h) throws IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB), "png", out);
+    return out.toByteArray();
   }
 
   @Test
