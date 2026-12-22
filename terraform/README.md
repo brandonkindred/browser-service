@@ -21,6 +21,7 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 - `modules/browser_service/` — Cloud Run service for the API.
 - `modules/lb/` — global HTTPS load balancer and Cloud Armor policy.
 - `modules/proxy/` — Squid egress proxy for browser traffic.
+- `modules/redis/` — Memorystore Redis and its AUTH string in Secret Manager.
 
 ## Prerequisites
 
@@ -167,6 +168,17 @@ Switching an existing stack from automatic to static NAT IPs drops open outbound
 
 To announce addresses before any traffic uses them, first reserve only the addresses, with the new keys added to `nat_ip_keys`: `terraform apply -target='module.vpc.google_compute_address.nat'`. The NAT is unchanged until the next full apply.
 
+## Redis
+
+A `STANDARD_HA` Memorystore instance holds state the API will share across instances: the session registry and rate-limit buckets. Nothing reads or writes it yet; the API only pings it at startup and logs `Connected to Redis` or the failure.
+
+- Private IP only, reached through the VPC connector. AUTH is on; the API reads the string from Secret Manager as `REDIS_PASSWORD`.
+- Traffic is not TLS-encrypted. Enabling `transit_encryption_mode` later recreates the instance, which is cheap only while it holds no data worth keeping.
+- Memory follows `redis_max_active_sessions` (2 KB each) and `redis_rate_limit_bucket_count` (512 bytes each), doubled for overhead, with a 1 GB minimum.
+- The eviction policy is `noeviction`, so give rate-limit keys a TTL.
+
+To check a deployment from a host inside the VPC, using the AUTH secret: `INFO replication` shows a connected replica, and `KEYS bucket:*` lists rate-limit buckets once they exist.
+
 ## How the pieces connect
 
 ```mermaid
@@ -174,7 +186,8 @@ flowchart TD
     Client([External caller])
     API["browser-service API<br/>Spring Boot · Cloud Run<br/>ingress = all"]
     PG[("Cloud SQL Postgres<br/>private IP")]
-    Secret[["Secret Manager<br/>DB password"]]
+    Secret[["Secret Manager<br/>DB password, Redis AUTH"]]
+    Redis[("Memorystore Redis<br/>private IP")]
     S0["selenium-chrome-dev-00<br/>Cloud Run · ingress = internal"]
     S1["selenium-chrome-dev-01<br/>Cloud Run · ingress = internal"]
     SN["selenium-chrome-dev-09<br/>Cloud Run · ingress = internal"]
@@ -183,16 +196,17 @@ flowchart TD
 
     subgraph VPC["VPC (Serverless VPC Access connector, egress = all-traffic)"]
         API -->|JDBC| PG
+        API -->|RESP| Redis
         API -->|/wd/hub| S0
         API -->|/wd/hub| S1
         API -->|/wd/hub| SN
     end
 
-    API -.reads DATABASE_PASSWORD.-> Secret
+    API -.reads passwords.-> Secret
     S1 -.- SN
 ```
 
-- The API reads `DATABASE_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`) is plain env injected by Terraform.
+- The API reads `DATABASE_PASSWORD` and `REDIS_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
 - Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.
 
@@ -221,6 +235,7 @@ The default footprint isn't free:
 - 1 Cloud Run browser-service API with `min_instances = 1`.
 - 1 Serverless VPC Access connector (2× e2-micro).
 - 2 `e2-small` Squid instances plus an internal load balancer (`egress_proxy_instance_count`).
+- 1 `STANDARD_HA` Memorystore Redis instance, 1 GB by default.
 
 For dev / smoke testing, drop `selenium_instance_count` to `1` and set both API and Selenium `min_instances` to `0` (override in `terraform.tfvars` via the relevant variables).
 

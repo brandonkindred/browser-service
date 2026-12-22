@@ -114,6 +114,21 @@ variable "database_password_secret_version" {
   type        = string
 }
 
+variable "redis_url" {
+  description = "Redis connection URL (redis://host:port), without credentials."
+  type        = string
+}
+
+variable "redis_password_secret_name" {
+  description = "Short name of the Secret Manager secret holding the Redis AUTH string."
+  type        = string
+}
+
+variable "redis_password_secret_version" {
+  description = "Pinned Secret Manager version of the Redis AUTH secret."
+  type        = string
+}
+
 variable "selenium_grid_urls" {
   description = "List of fully qualified Selenium URLs (scheme + host + /wd/hub) joined with commas into SELENIUM_GRID_URLS. The engine's BrowserConnectionHelper consumes each entry verbatim — no scheme rewriting and no path appending."
   type        = list(string)

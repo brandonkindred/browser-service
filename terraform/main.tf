@@ -49,6 +49,7 @@ resource "google_project_service" "required" {
     "artifactregistry.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "redis.googleapis.com",
   ])
 
   project            = var.project_id
@@ -116,6 +117,23 @@ module "postgres" {
   # threading the service-networking-connection id through a variable)
   # keeps the dependency a real Terraform graph edge.
   depends_on = [module.vpc]
+}
+
+# Shared state for the API: session registry and rate-limit buckets.
+module "redis" {
+  source = "./modules/redis"
+
+  project_id              = var.project_id
+  region                  = var.region
+  environment             = var.environment
+  network_id              = module.vpc.network_id
+  service_account_email   = google_service_account.api_runtime.email
+  max_active_sessions     = var.redis_max_active_sessions
+  rate_limit_bucket_count = var.redis_rate_limit_bucket_count
+  labels                  = local.base_labels
+
+  # Needs private services access on the VPC, like Cloud SQL.
+  depends_on = [google_project_service.required, module.vpc]
 }
 
 # API keys for the W3C WebDriver proxy (/wd/hub) — the endpoint Look-see and
@@ -259,6 +277,10 @@ module "browser_service" {
   database_password_secret_name    = module.postgres.password_secret_name
   database_password_secret_version = module.postgres.password_secret_version_number
 
+  redis_url                     = module.redis.redis_url
+  redis_password_secret_name    = module.redis.auth_secret_name
+  redis_password_secret_version = module.redis.auth_secret_version
+
   selenium_grid_urls = [for s in module.selenium : s.grid_url]
 
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
@@ -271,5 +293,5 @@ module "browser_service" {
   labels = local.base_labels
 
   # Make sure secret access IAM is in place before the service tries to read it.
-  depends_on = [module.postgres, google_secret_manager_secret_iam_member.webdriver_api_keys_accessor]
+  depends_on = [module.postgres, module.redis, google_secret_manager_secret_iam_member.webdriver_api_keys_accessor]
 }

@@ -85,6 +85,21 @@ resource "google_cloud_run_service" "api" {
           value = join(",", var.selenium_grid_urls)
         }
 
+        env {
+          name  = "REDIS_HOSTS"
+          value = var.redis_url
+        }
+
+        env {
+          name = "REDIS_PASSWORD"
+          value_from {
+            secret_key_ref {
+              name = var.redis_password_secret_name
+              key  = var.redis_password_secret_version
+            }
+          }
+        }
+
         dynamic "env" {
           for_each = var.webdriver_api_keys_secret_name != "" ? [1] : []
           content {
