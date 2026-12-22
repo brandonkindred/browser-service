@@ -32,11 +32,13 @@ jobs:
           terraform validate
 
       # Policy tests use mocked providers: no GCP credentials needed.
-      - name: Test Cloud SQL policy
-        working-directory: terraform/modules/postgres
+      - name: Test module policies
+        working-directory: terraform/modules
         run: |
-          terraform init -backend=false -input=false
-          terraform test
+          for module in postgres lb; do
+            terraform -chdir="$module" init -backend=false -input=false
+            terraform -chdir="$module" test
+          done
 
   build:
     name: build

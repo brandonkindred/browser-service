@@ -157,6 +157,23 @@ module "selenium" {
   labels          = local.base_labels
 }
 
+# Public entry point. Skipped until lb_domains is set, because a managed
+# certificate needs a domain.
+module "lb" {
+  source = "./modules/lb"
+  count  = length(var.lb_domains) > 0 ? 1 : 0
+
+  project_id             = var.project_id
+  region                 = var.region
+  name                   = "bs-${var.environment}"
+  cloud_run_service_name = module.browser_service.service_name
+  domains                = var.lb_domains
+  blocked_region_codes   = var.lb_blocked_region_codes
+  waf_preview            = var.lb_waf_preview
+
+  depends_on = [google_project_service.required]
+}
+
 module "browser_service" {
   source = "./modules/browser_service"
 

@@ -19,6 +19,7 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 - `modules/postgres/` — Cloud SQL Postgres (private IP) and the DB password in Secret Manager.
 - `modules/selenium/` — one Cloud Run service per Selenium replica (LookseeIaC-shaped).
 - `modules/browser_service/` — Cloud Run service for the API.
+- `modules/lb/` — global HTTPS load balancer and Cloud Armor policy.
 
 ## Prerequisites
 
@@ -99,6 +100,25 @@ Only use `terraform force-unlock <lock_id>` after confirming that no run is stil
 
 **Destroy protection.** The prod bucket has `prevent_destroy = true`, so `terraform destroy` in `bootstrap/` fails while that resource block is in the config. No bucket sets `force_destroy`, so a bucket holding state can't be deleted through Terraform.
 
+## Load balancer and Cloud Armor
+
+Set `lb_domains` to create a global HTTPS load balancer in front of the API, then point each domain's A record at `terraform output lb_ip_address`. The managed certificate becomes active only after DNS resolves to that IP, which can take up to an hour. Port 80 redirects to HTTPS with a 301.
+
+Cloud Armor applies, in order:
+
+1. Geo block for `lb_blocked_region_codes` (empty by default).
+2. OWASP `sqli`, `xss`, `rce`, `lfi` and `methodenforcement` rule sets at sensitivity 1.
+3. Rate limits per client IP: 1000 requests/min with an `Authorization` header, 100 without. The header's value is not checked here.
+
+Two deliberate exceptions keep the API working:
+
+- The script execution endpoints (`/v1/sessions/{id}/execute` and `/wd/hub/session/{id}/execute[/sync|/async]`) skip the `sqli`, `xss`, `rce` and `lfi` rules, because their bodies are arbitrary JavaScript.
+- `DELETE` skips `methodenforcement`, which would otherwise block closing sessions.
+
+Other request bodies can still trip a rule. To check before enforcing, set `lb_waf_preview = true` and look for matches in the load balancer's request logs.
+
+The backend has no load balancer health check, which serverless backends don't support. Cloud Run restarts an instance that fails its `/healthz` liveness probe.
+
 ## How the pieces connect
 
 ```mermaid
@@ -160,7 +180,7 @@ For dev / smoke testing, drop `selenium_instance_count` to `1` and set both API 
 These are intentional gaps that match the MVP scope of the service itself:
 
 - No auth on the API (`browser_service_allow_public = true`). The README of the parent project covers this in the "Explicitly out of MVP" section.
-- No Cloud Armor / load balancer in front of the API — Cloud Run's default URL is the entry point.
+- The load balancer does not yet replace the default Cloud Run URL: that URL stays reachable and bypasses Cloud Armor until ingress is restricted.
 - No CI pipeline that pushes the container image. Build + push the image manually (or wire it up in the existing GitHub Actions workflow) and point `browser_service_image` at it.
 
 ## Cloud SQL network exposure

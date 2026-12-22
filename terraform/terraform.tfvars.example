@@ -27,6 +27,11 @@ postgres_disk_size_gb = 20
 # Set false in non-prod environments so `terraform destroy` actually works.
 postgres_deletion_protection = false
 
+# Global HTTPS load balancer + Cloud Armor. Created only when lb_domains is set.
+# lb_domains              = ["api.example.com"]
+# lb_blocked_region_codes = []
+# lb_waf_preview          = true
+
 labels = {
   owner = "platform"
 }
