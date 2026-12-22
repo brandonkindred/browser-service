@@ -1,10 +1,10 @@
 output "browser_service_url" {
-  description = "URL of the browser-service API. Always reachable on the network with `ingress = all`; whether unauthenticated invocation is allowed depends on `browser_service_allow_public` and `browser_service_invoker_members`."
+  description = "Cloud Run URL of the browser-service API. In prod, internet traffic to this URL is rejected: use a `lb_domains` name instead."
   value       = module.browser_service.service_url
 }
 
 output "browser_service_webdriver_url" {
-  description = "W3C WebDriver endpoint (RemoteWebDriver hub URL). Authenticate with HTTP Basic: username = caller subject, password = one of webdriver_api_keys. Feed this to Look-see's browser_service_webdriver_url."
+  description = "W3C WebDriver endpoint (RemoteWebDriver hub URL); in prod use https://<lb domain>/wd/hub instead. Authenticate with HTTP Basic: username = caller subject, password = one of webdriver_api_keys. Feed this to Look-see's browser_service_webdriver_url."
   value       = "${module.browser_service.service_url}/wd/hub"
 }
 

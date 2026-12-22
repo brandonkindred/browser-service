@@ -119,6 +119,19 @@ Other request bodies can still trip a rule. To check before enforcing, set `lb_w
 
 The backend has no load balancer health check, which serverless backends don't support. Cloud Run restarts an instance that fails its `/healthz` liveness probe.
 
+## API ingress
+
+The stack is treated as prod when the workspace or `environment` is `prod`:
+
+| | prod | other |
+|---|---|---|
+| Ingress | `internal-and-cloud-load-balancing` | `all` |
+| `browser_service_allow_public` default | `false` | `true` |
+
+Prod needs `lb_domains`; the plan fails without it. Internet clients, including Look-see's WebDriver client, must use `https://<lb domain>`, not the `*.run.app` URL.
+
+With no `allUsers` binding and no `browser_service_invoker_members`, prod also disables Cloud Run's invoker IAM check, because the load balancer cannot present an identity token. The boundary is then ingress (only the load balancer and VPC-internal callers) plus the API's own authentication. Naming invoker members keeps the check on, and callers must then send a Google identity token in addition to passing app authentication.
+
 ## How the pieces connect
 
 ```mermaid
@@ -146,7 +159,7 @@ flowchart TD
 
 - The API reads `DATABASE_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
-- The API runs with `ingress = "all"` by default. To restrict to authenticated callers, set `browser_service_allow_public = false` **and** pass the principals you want in `browser_service_invoker_members` (e.g. `["serviceAccount:caller@your-project.iam.gserviceaccount.com"]`). With `allow_public = false` and an empty `invoker_members` list the API has no IAM bindings at all, so it's reachable on the network but every request returns 403.
+- Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.
 
 ## Variables you'll most likely change
 
@@ -180,7 +193,7 @@ For dev / smoke testing, drop `selenium_instance_count` to `1` and set both API 
 These are intentional gaps that match the MVP scope of the service itself:
 
 - No auth on the API (`browser_service_allow_public = true`). The README of the parent project covers this in the "Explicitly out of MVP" section.
-- The load balancer does not yet replace the default Cloud Run URL: that URL stays reachable and bypasses Cloud Armor until ingress is restricted.
+- Outside prod, the default Cloud Run URL stays publicly reachable and bypasses Cloud Armor.
 - No CI pipeline that pushes the container image. Build + push the image manually (or wire it up in the existing GitHub Actions workflow) and point `browser_service_image` at it.
 
 ## Cloud SQL network exposure

@@ -156,9 +156,9 @@ variable "browser_service_cpu" {
 }
 
 variable "browser_service_allow_public" {
-  description = "If true, the browser-service API is invokable by allUsers. Set false to restrict to authenticated callers only — pair with `browser_service_invoker_members` to grant specific principals, otherwise the service has no IAM bindings and is unreachable."
+  description = "If true, the browser-service API is invokable by allUsers. Null (the default) means false in prod and true elsewhere. In prod with a load balancer and no `browser_service_invoker_members`, false also disables Cloud Run's invoker IAM check so load balancer traffic reaches the app. Outside prod, false with no invoker members leaves the service unreachable."
   type        = bool
-  default     = true
+  default     = null
 }
 
 variable "webdriver_api_keys" {
