@@ -32,6 +32,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.LockSupport;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
@@ -242,6 +243,32 @@ class BrowserOperationsFaultToleranceTest {
     verify(source, times(1)).getSource();
     verify(status, times(1)).getSource();
     verify(screenshot, times(2)).getViewportScreenshot();
+  }
+
+  /**
+   * The policy is synchronous, so the caller's thread is the one inside Selenium. A call that
+   * ignores interrupts (as Selenium's HTTP client does) keeps the caller waiting until it returns;
+   * only then is the timeout reported.
+   */
+  @Test
+  void timeoutIsReportedOnlyAfterAnUninterruptibleCallReturns() {
+    Browser browser = browser();
+    when(browser.getSource()).thenAnswer(call -> blockIgnoringInterrupts(Duration.ofSeconds(9)));
+    UUID id = register(browser);
+
+    long start = System.nanoTime();
+    assertThatThrownBy(() -> service.getSource(id, ALICE)).isInstanceOf(TimeoutException.class);
+
+    assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThan(Duration.ofSeconds(8));
+    verify(browser, times(1)).getSource();
+  }
+
+  private static String blockIgnoringInterrupts(Duration duration) {
+    long end = System.nanoTime() + duration.toNanos();
+    while (System.nanoTime() < end) {
+      LockSupport.parkNanos(end - System.nanoTime());
+    }
+    return "late";
   }
 
   private static void assertRetried(ThrowingCallable call, List<Long> attempts) {

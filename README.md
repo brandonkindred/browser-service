@@ -193,6 +193,10 @@ Listed here so nothing gets forgotten:
 
 ---
 
+## Fault tolerance
+
+Circuit breakers, bulkheads, retries and timeouts around WebDriver calls are documented in [docs/fault-tolerance.md](docs/fault-tolerance.md).
+
 ## Repo layout
 
 ```mermaid
