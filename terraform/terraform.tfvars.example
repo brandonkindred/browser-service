@@ -30,7 +30,8 @@ postgres_deletion_protection = false
 # Global HTTPS load balancer + Cloud Armor. Created only when lb_domains is set.
 # lb_domains              = ["api.example.com"]
 # lb_blocked_region_codes = []
-# lb_waf_preview          = true
+# lb_waf_preview          = false               # block; default true only logs
+# lb_internal_scanner_ip_ranges = ["203.0.113.7/32"]
 
 # Browser egress proxy (on by default).
 # egress_allowed_domains      = [".example.com"]

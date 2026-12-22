@@ -34,9 +34,22 @@ variable "blocked_region_codes" {
 }
 
 variable "waf_preview" {
-  description = "If true, OWASP rule matches are logged but not blocked."
+  description = "If true, matches of the OWASP and ZAP rules are logged but not blocked."
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "internal_scanner_ip_ranges" {
+  description = "CIDR ranges of the internal scanner, which may send the ZAP user agent. At most 3."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition = length(var.internal_scanner_ip_ranges) <= 3 && alltrue([
+      for range in var.internal_scanner_ip_ranges : can(cidrhost(range, 0))
+    ])
+    error_message = "internal_scanner_ip_ranges takes at most 3 CIDR ranges, e.g. \"203.0.113.7/32\"."
+  }
 }
 
 variable "anonymous_rpm" {

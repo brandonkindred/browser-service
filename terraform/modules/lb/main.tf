@@ -16,6 +16,13 @@ locals {
     "rce-stable"  = 2002
     "lfi-stable"  = 2003
   }
+
+  # Cloud Armor allows 5 subexpressions per rule: two go to the header match,
+  # which leaves three for scanner ranges.
+  zap_expression = join(" && ", concat(
+    ["has(request.headers['user-agent'])", "request.headers['user-agent'].contains('ZAP/')"],
+    [for range in var.internal_scanner_ip_ranges : "!inIpRange(origin.ip, '${range}')"],
+  ))
 }
 
 resource "google_compute_security_policy" "this" {
@@ -33,6 +40,19 @@ resource "google_compute_security_policy" "this" {
         expr {
           expression = "origin.region_code.matches('^(?:${join("|", var.blocked_region_codes)})$')"
         }
+      }
+    }
+  }
+
+  # Only the listed ranges may scan with ZAP. They still face every rule below.
+  rule {
+    description = "Block ZAP scanner user agent"
+    priority    = 1500
+    action      = "deny(403)"
+    preview     = var.waf_preview
+    match {
+      expr {
+        expression = local.zap_expression
       }
     }
   }

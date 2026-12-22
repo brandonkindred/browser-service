@@ -111,15 +111,29 @@ Set `lb_domains` to create a global HTTPS load balancer in front of the API, the
 Cloud Armor applies, in order:
 
 1. Geo block for `lb_blocked_region_codes` (empty by default).
-2. OWASP `sqli`, `xss`, `rce`, `lfi` and `methodenforcement` rule sets at sensitivity 1.
-3. Rate limits per client IP: 1000 requests/min with an `Authorization` header, 100 without. The header's value is not checked here.
+2. Block for a `ZAP/` user agent, except from `lb_internal_scanner_ip_ranges`.
+3. OWASP `sqli`, `xss`, `rce`, `lfi` and `methodenforcement` rule sets at sensitivity 1.
+4. Rate limits per client IP: 1000 requests/min with an `Authorization` header, 100 without. The header's value is not checked here.
 
 Two deliberate exceptions keep the API working:
 
 - The script execution endpoints (`/v1/sessions/{id}/execute` and `/wd/hub/session/{id}/execute[/sync|/async]`) skip the `sqli`, `xss`, `rce` and `lfi` rules, because their bodies are arbitrary JavaScript.
 - `DELETE` skips `methodenforcement`, which would otherwise block closing sessions.
 
-Other request bodies can still trip a rule. To check before enforcing, set `lb_waf_preview = true` and look for matches in the load balancer's request logs.
+### Preview, then enforce
+
+`lb_waf_preview` defaults to `true`: the ZAP and OWASP rules **log but do not block**. Geo blocking and rate limits are always enforced.
+
+1. Apply and leave it in preview for one week.
+2. Watch the `bs-<environment> WAF` dashboard under Monitoring > Dashboards. "Would block" counts preview matches by rule priority.
+3. Check the matching requests for false positives. Request bodies other than scripts can trip a rule. In Logs Explorer:
+
+   ```
+   resource.type="http_load_balancer" AND jsonPayload.previewSecurityPolicy.outcome="DENY"
+   ```
+
+4. The target is under 0.01% of legitimate requests matching. Then set `lb_waf_preview = false` and apply.
+5. Run a ZAP baseline scan from outside the scanner ranges: SQLi, XSS, RCE and LFI payloads must return 403.
 
 The backend has no load balancer health check, which serverless backends don't support. Cloud Run restarts an instance that fails its `/healthz` liveness probe.
 

@@ -191,9 +191,15 @@ variable "lb_blocked_region_codes" {
 }
 
 variable "lb_waf_preview" {
-  description = "Log OWASP rule matches without blocking them. Useful while checking for false positives."
+  description = "Log OWASP and ZAP rule matches without blocking them. Leave true for the first week, then set false (see README)."
   type        = bool
-  default     = false
+  default     = true
+}
+
+variable "lb_internal_scanner_ip_ranges" {
+  description = "CIDR ranges allowed to send the ZAP user agent. At most 3."
+  type        = list(string)
+  default     = []
 }
 
 #########################
