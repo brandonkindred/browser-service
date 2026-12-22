@@ -229,15 +229,6 @@
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]BrowserFactory\.java$" checks="ParameterName"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]Coordinates\.java$" checks="GoogleNonConstantFieldName"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]Coordinates\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]Crawler\.java$" checks="LocalVariableName"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]Crawler\.java$" checks="ParameterName"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]Crawler\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CssPropertyFactory\.java$" checks="LocalVariableName"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CssPropertyFactory\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CssPropertyFactory\.java$" checks="TodoComment"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ElementNode\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]IObjectValuationAccessor\.java$" checks="AbbreviationAsWordInName"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]IObjectValuationAccessor\.java$" checks="SummaryJavadoc"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileActionFactory\.java$" checks="MissingSwitchDefault"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileActionFactory\.java$" checks="MultipleVariableDeclarations"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileDevice\.java$" checks="EmptyCatchBlock"/>
@@ -250,8 +241,6 @@
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]PageAlert\.java$" checks="NeedBraces"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]PageAlert\.java$" checks="OverloadMethodsDeclarationOrder"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]PageAlert\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]RateLimitExecutor\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ValueDomain\.java$" checks="SummaryJavadoc"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]Action\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]AlertChoice\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]AlertChoice\.java$" checks="SummaryJavadoc"/>
@@ -280,13 +269,6 @@
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]BrowserTest\.java$" checks="NeedBraces"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CoordinatesTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CoordinatesTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CrawlerTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CrawlerTest\.java$" checks="MissingJavadocMethod"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CrawlerTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CssPropertyFactoryTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]CssPropertyFactoryTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ElementNodeTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ElementNodeTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileActionFactoryTest\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileActionFactoryTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileDeviceTest\.java$" checks="AvoidStarImport"/>
@@ -299,10 +281,6 @@
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileFactoryTest\.java$" checks="VariableDeclarationUsageDistance"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]PageAlertTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]PageAlertTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]RateLimitExecutorTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]RateLimitExecutorTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ValueDomainTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ValueDomainTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]AppiumPropertiesTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]AppiumPropertiesTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]BrowserStackPropertiesTest\.java$" checks="AvoidStarImport"/>

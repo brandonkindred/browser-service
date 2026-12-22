@@ -29,20 +29,6 @@
   </Match>
 
   <Match>
-    <Class name="com.looksee.browser.Crawler"/>
-    <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
-  </Match>
-  <Match>
-    <Class name="com.looksee.browser.Crawler"/>
-    <Bug pattern="PREDICTABLE_RANDOM"/>
-  </Match>
-
-  <Match>
-    <Class name="com.looksee.browser.ElementNode"/>
-    <Bug pattern="EI_EXPOSE_REP2"/>
-  </Match>
-
-  <Match>
     <Class name="com.looksee.browser.MobileActionFactory"/>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
   </Match>
@@ -59,20 +45,6 @@
   <Match>
     <Class name="com.looksee.browser.PageAlert"/>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-  </Match>
-
-  <Match>
-    <Class name="com.looksee.browser.RateLimitExecutor"/>
-    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-  </Match>
-
-  <Match>
-    <Class name="com.looksee.browser.ValueDomain"/>
-    <Bug pattern="DMI_RANDOM_USED_ONLY_ONCE"/>
-  </Match>
-  <Match>
-    <Class name="com.looksee.browser.ValueDomain"/>
-    <Bug pattern="PREDICTABLE_RANDOM"/>
   </Match>
 
   <Match>

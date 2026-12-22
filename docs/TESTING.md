@@ -50,14 +50,9 @@ src/test/java/com/looksee/
 │   ├── BrowserFactoryTest.java          — Unsupported type errors, Chrome/Firefox hub connection,
 │   │                                      BrowserStack driver creation with all properties
 │   ├── CoordinatesTest.java             — WebElement & Point constructors, pixel ratio scaling
-│   ├── CrawlerTest.java                 — scrollDown, performAction, random location generation
-│   ├── CssPropertyFactoryTest.java      — Margin, LineHeight, and generic CSS property types
-│   ├── ElementNodeTest.java             — Tree operations: add/remove children, root/leaf checks
 │   ├── MobileActionFactoryTest.java     — Constructor validation, SEND_KEYS, SwipeDirection enum
 │   ├── MobileFactoryTest.java           — Unsupported platform errors, Android/iOS drivers,
 │   │                                      BrowserStack mobile with device defaults
-│   ├── RateLimitExecutorTest.java       — Constants, constructor, calculation verification
-│   └── ValueDomainTest.java             — Domain generation, alphabet, special characters
 ├── config/
 │   ├── AppiumPropertiesTest.java        — All properties, defaults, URL array parsing
 │   ├── BrowserStackPropertiesTest.java  — All 15 properties, null defaults
@@ -111,10 +106,6 @@ All 5 enums have complete coverage: creation from strings (case-insensitive), nu
 
 ### Other
 - **Coordinates** — Both constructors, device pixel ratio scaling, zero coordinates.
-- **ElementNode** — Tree construction, child management (by data/node), root/leaf detection, parent removal, multi-level tree traversal.
-- **ValueDomain** — Domain generation (real numbers, decimals, alphabetic, special characters), toString, getter/setter.
-- **RateLimitExecutor** — Constants verification, constructor, seconds-per-action calculation.
-- **CssPropertyFactory** — Margin, LineHeight, and fallback property handling.
 
 ## Mocking Strategy
 
