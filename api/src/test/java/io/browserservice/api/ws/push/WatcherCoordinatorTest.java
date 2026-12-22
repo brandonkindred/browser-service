@@ -1,7 +1,13 @@
 package io.browserservice.api.ws.push;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
@@ -17,6 +23,7 @@ import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -149,6 +156,41 @@ class WatcherCoordinatorTest {
 
     assertThat(coordinator.isWatching(sessionId)).isFalse();
     assertThat(connections.isTracked(sessionId)).isFalse();
+  }
+
+  @Test
+  void eachWatchedSessionSchedulesExactlyOneTaskAndCancelsItOnLastDetach() {
+    ScheduledExecutorService mockScheduler = mock(ScheduledExecutorService.class);
+    ScheduledFuture<?> future = mock(ScheduledFuture.class);
+    doReturn(future).when(mockScheduler).schedule(any(Runnable.class), anyLong(), any());
+    coordinator =
+        new WatcherCoordinator(connections, registry, locks, broadcaster, mockScheduler, props());
+    WsConnectionState a = newConnection("alice-1");
+    WsConnectionState b = newConnection("alice-2");
+
+    coordinator.onSessionAttached(sessionId, a);
+    coordinator.onSessionAttached(sessionId, b);
+
+    verify(mockScheduler).schedule(any(Runnable.class), anyLong(), any());
+    verifyNoMoreInteractions(mockScheduler);
+
+    coordinator.onSessionDetached(sessionId, a);
+    verify(future, never()).cancel(false);
+    coordinator.onSessionDetached(sessionId, b);
+    verify(future).cancel(false);
+  }
+
+  @Test
+  void pollStopsWatchingOnceTheSessionIsRemoved() throws Exception {
+    coordinator.onSessionAttached(sessionId, newConnection("alice-1"));
+    registry.remove(sessionId);
+
+    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    while (coordinator.isWatching(sessionId) && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+
+    assertThat(coordinator.isWatching(sessionId)).isFalse();
   }
 
   private static WsConnectionState newConnection(String id) {
