@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.eclipse.microprofile.config.ConfigProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -100,6 +101,14 @@ public class BrowserSessionTracker {
   // reflects reality.
   @Transactional
   public void recoverOrphanedActiveSessions(@Observes StartupEvent ev) {
+    // A standby region runs against a read-only replica, and its ACTIVE rows belong to the
+    // serving region.
+    if (ConfigProvider.getConfig()
+        .getOptionalValue("browserservice.standby", Boolean.class)
+        .orElse(false)) {
+      log.info("startup: standby, leaving browser_sessions untouched");
+      return;
+    }
     try {
       log.info("startup: scanning browser_sessions for orphaned ACTIVE rows");
       Instant now = Instant.now();

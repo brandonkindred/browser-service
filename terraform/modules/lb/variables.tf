@@ -50,3 +50,21 @@ variable "authenticated_rpm" {
   type        = number
   default     = 1000
 }
+
+variable "dr_region" {
+  description = "Standby region. Empty means none."
+  type        = string
+  default     = ""
+}
+
+variable "dr_service_name" {
+  description = "Cloud Run service in the standby region."
+  type        = string
+  default     = null
+}
+
+variable "serve_from_dr" {
+  description = "Send traffic to the standby region instead of the primary."
+  type        = bool
+  default     = false
+}

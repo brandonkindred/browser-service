@@ -56,6 +56,46 @@ resource "google_sql_database_instance" "this" {
   }
 }
 
+# Cross-region replica for disaster recovery. Promoting it (RB-010) turns it into
+# a standalone primary with its own backups.
+resource "google_sql_database_instance" "replica" {
+  count = var.replica_region != "" ? 1 : 0
+
+  name                 = "${var.instance_name}-${var.environment}-dr"
+  project              = var.project_id
+  region               = var.replica_region
+  database_version     = var.database_version
+  deletion_protection  = var.deletion_protection
+  instance_type        = var.replica_promoted ? "CLOUD_SQL_INSTANCE" : "READ_REPLICA_INSTANCE"
+  master_instance_name = var.replica_promoted ? null : google_sql_database_instance.this.name
+
+  settings {
+    tier                        = var.tier
+    disk_size                   = var.disk_size_gb
+    disk_type                   = "PD_SSD"
+    disk_autoresize             = true
+    availability_type           = var.replica_promoted ? var.availability_type : "ZONAL"
+    deletion_protection_enabled = var.deletion_protection
+
+    dynamic "backup_configuration" {
+      for_each = var.replica_promoted ? [1] : []
+      content {
+        enabled                        = true
+        point_in_time_recovery_enabled = true
+        start_time                     = "03:00"
+      }
+    }
+
+    ip_configuration {
+      ipv4_enabled                                  = false
+      private_network                               = var.network_id
+      enable_private_path_for_google_cloud_services = true
+    }
+
+    user_labels = var.labels
+  }
+}
+
 resource "google_sql_database" "app" {
   name     = var.database_name
   instance = google_sql_database_instance.this.name

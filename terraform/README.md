@@ -22,6 +22,8 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 - `modules/lb/` — global HTTPS load balancer and Cloud Armor policy.
 - `modules/proxy/` — Squid egress proxy for browser traffic.
 - `modules/redis/` — Memorystore Redis and its AUTH string in Secret Manager.
+- `modules/region_network/` — subnets, connector and NAT for a second region.
+- `dr.tf` — the warm standby (see [Disaster recovery](#disaster-recovery)).
 
 ## Prerequisites
 
@@ -179,6 +181,31 @@ Each replica runs an nginx sidecar, the only container that receives traffic. It
 - Each replica needs an extra 0.5 CPU and 256 MiB for the sidecar.
 
 To check a deployment from inside the VPC, `curl -i <replica url>/status` should return 401.
+
+## Disaster recovery
+
+Set `dr_region = "us-east4"` to run a warm standby. Failover is manual: follow [RB-010](../docs/runbooks/RB-010-regional-failover.md).
+
+```mermaid
+flowchart LR
+    LB["Global load balancer"] -->|serving| P
+    LB -.->|after failover| D
+    subgraph P["us-central1"]
+        PA[API + Selenium + proxy] --> PDB[("Cloud SQL primary")]
+        PA --> PR[("Redis")]
+    end
+    subgraph D["us-east4"]
+        DA[API + Selenium + proxy] --> DDB[("Read replica")]
+        DA --> DR[("Redis")]
+    end
+    PDB -->|async replication| DDB
+```
+
+- Same Terraform state and VPC as the primary. The region gets its own subnets, connector, NAT IPs, egress proxy, Selenium replicas, API and an empty Redis.
+- The load balancer serves one region at a time. With serverless backends in two regions it would send each user to the nearest one, and it cannot health-check them, so there is no automatic traffic shift.
+- While standing by, the DR API runs against the read-only replica with `BROWSERSERVICE_STANDBY=true` and Flyway migration off.
+- The DR region has its own static egress IPs. They appear in `egress_ip_addresses`; publish them before you need them.
+- Cost is close to a second stack. `dr_selenium_min_instances` defaults to 0 to limit it.
 
 ## Redis
 

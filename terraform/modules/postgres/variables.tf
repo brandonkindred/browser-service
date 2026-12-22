@@ -78,3 +78,15 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "replica_region" {
+  description = "Region for a cross-region read replica. Empty creates none."
+  type        = string
+  default     = ""
+}
+
+variable "replica_promoted" {
+  description = "The replica has been promoted to a standalone primary."
+  type        = bool
+  default     = false
+}

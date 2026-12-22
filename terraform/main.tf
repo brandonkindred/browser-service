@@ -26,6 +26,10 @@ locals {
     length(var.browser_service_invoker_members) == 0
   )
 
+  cors_env = length(var.browser_service_cors_allowed_origins) == 0 ? {} : {
+    CORS_ALLOWED_ORIGINS = join(",", var.browser_service_cors_allowed_origins)
+  }
+
   # Default network names include `environment` so multiple stacks can share a
   # project without collisions. tfvars can still override any of these.
   vpc_name           = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
@@ -111,6 +115,8 @@ module "postgres" {
   availability_type     = var.postgres_availability_type
   service_account_email = google_service_account.api_runtime.email
   labels                = local.base_labels
+  replica_region        = var.dr_region
+  replica_promoted      = var.dr_failover
 
   # The Cloud SQL instance can't be created until private services access
   # is established on the VPC. Depending on the whole module (rather than
@@ -275,6 +281,9 @@ module "lb" {
   domains                = var.lb_domains
   blocked_region_codes   = var.lb_blocked_region_codes
   waf_preview            = var.lb_waf_preview
+  dr_region              = var.dr_region
+  dr_service_name        = one(module.dr_browser_service[*].service_name)
+  serve_from_dr          = var.dr_failover
 
   depends_on = [google_project_service.required]
 }
@@ -313,9 +322,7 @@ module "browser_service" {
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
 
-  extra_env = length(var.browser_service_cors_allowed_origins) == 0 ? {} : {
-    CORS_ALLOWED_ORIGINS = join(",", var.browser_service_cors_allowed_origins)
-  }
+  extra_env = local.cors_env
 
   labels = local.base_labels
 
