@@ -186,7 +186,8 @@ flowchart TD
     Client([External caller])
     API["browser-service API<br/>Spring Boot · Cloud Run<br/>ingress = all"]
     PG[("Cloud SQL Postgres<br/>private IP")]
-    Secret[["Secret Manager<br/>DB password"]]
+    Secret[["Secret Manager<br/>DB password, Redis AUTH"]]
+    Redis[("Memorystore Redis<br/>private IP")]
     S0["selenium-chrome-dev-00<br/>Cloud Run · ingress = internal"]
     S1["selenium-chrome-dev-01<br/>Cloud Run · ingress = internal"]
     SN["selenium-chrome-dev-09<br/>Cloud Run · ingress = internal"]
@@ -195,16 +196,17 @@ flowchart TD
 
     subgraph VPC["VPC (Serverless VPC Access connector, egress = all-traffic)"]
         API -->|JDBC| PG
+        API -->|RESP| Redis
         API -->|/wd/hub| S0
         API -->|/wd/hub| S1
         API -->|/wd/hub| SN
     end
 
-    API -.reads DATABASE_PASSWORD.-> Secret
+    API -.reads passwords.-> Secret
     S1 -.- SN
 ```
 
-- The API reads `DATABASE_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`) is plain env injected by Terraform.
+- The API reads `DATABASE_PASSWORD` and `REDIS_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
 - Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.
 
