@@ -41,6 +41,7 @@ public class CaptureService {
   private final CaptureScreenshotCache cache;
   private final UrlSafetyValidator urlValidator;
   private final ScreenshotRenderer renderer;
+  private final SeleniumGuard guard;
   private final Duration idleTtl;
   private final Duration absoluteTtl;
 
@@ -51,13 +52,15 @@ public class CaptureService {
       CaptureScreenshotCache cache,
       UrlSafetyValidator urlValidator,
       EngineProperties props,
-      ScreenshotRenderer renderer) {
+      ScreenshotRenderer renderer,
+      SeleniumGuard guard) {
     this.registry = registry;
     this.locks = locks;
     this.drivers = drivers;
     this.cache = cache;
     this.urlValidator = urlValidator;
     this.renderer = renderer;
+    this.guard = guard;
     this.idleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
     this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
@@ -83,37 +86,40 @@ public class CaptureService {
       registry.register(handle);
 
       SessionHandle h = handle;
-      CaptureResponse response =
-          locks.doWithLock(
-              h,
-              sess -> {
-                try {
-                  DriverOps ops = sess.ops();
-                  ops.navigateTo(req.url());
-                  ops.waitForPageToLoad();
+      // Session creation above stays outside the guard, as in SessionService. A rejection
+      // here still reaches the finally block, which closes the session and frees its permit.
+      return guard.executeCapture(
+          () ->
+              locks.doWithLock(
+                  h,
+                  sess -> {
+                    try {
+                      DriverOps ops = sess.ops();
+                      ops.navigateTo(req.url());
+                      ops.waitForPageToLoad();
 
-                  ElementStateResponse element = resolveElement(sess, xpath);
+                      ElementStateResponse element = resolveElement(sess, xpath);
 
-                  ScreenshotPng shot = renderer.render(sess, strategy);
-                  byte[] pngBytes = shot.png();
-                  UUID captureId = cache.put(pngBytes, shot.width(), shot.height());
-                  CaptureScreenshotRef ref =
-                      buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
+                      ScreenshotPng shot = renderer.render(sess, strategy);
+                      byte[] pngBytes = shot.png();
+                      UUID captureId = cache.put(pngBytes, shot.width(), shot.height());
+                      CaptureScreenshotRef ref =
+                          buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
 
-                  String source = null;
-                  if (includeSource) {
-                    source = ops.getSource();
-                  }
+                      String source = null;
+                      if (includeSource) {
+                        source = ops.getSource();
+                      }
 
-                  String currentUrl = sess.driver().getCurrentUrl();
-                  return new CaptureResponse(captureId, currentUrl, ref, source, element);
-                } catch (RuntimeException e) {
-                  throw e;
-                } catch (Exception e) {
-                  throw new UpstreamUnavailableException("capture failed: " + e.getMessage(), e);
-                }
-              });
-      return response;
+                      String currentUrl = sess.driver().getCurrentUrl();
+                      return new CaptureResponse(captureId, currentUrl, ref, source, element);
+                    } catch (RuntimeException e) {
+                      throw e;
+                    } catch (Exception e) {
+                      throw new UpstreamUnavailableException(
+                          "capture failed: " + e.getMessage(), e);
+                    }
+                  }));
     } catch (RuntimeException e) {
       // If handle was created but register hadn't occurred we still need to release the permit.
       if (handle == null) {

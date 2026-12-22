@@ -44,7 +44,14 @@ class CaptureServiceMoreTest {
     cache = new CaptureScreenshotCache(props);
     service =
         new CaptureService(
-            registry, locks, drivers, cache, permissiveValidator(props), props, renderer());
+            registry,
+            locks,
+            drivers,
+            cache,
+            permissiveValidator(props),
+            props,
+            renderer(),
+            new SeleniumGuard());
   }
 
   private static ScreenshotRenderer renderer() {
