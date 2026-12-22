@@ -83,3 +83,8 @@ output "selenium_service_account" {
   description = "Service account email used by the Selenium Cloud Run replicas. No privileged role bindings — separate identity from the API for least privilege."
   value       = google_service_account.selenium_runtime.email
 }
+
+output "release_ci_variables" {
+  description = "GitHub Actions repository variables for the image release job."
+  value       = one(module.binauth[*].ci_variables)
+}

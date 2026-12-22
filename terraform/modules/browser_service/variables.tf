@@ -162,3 +162,9 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "binary_authorization" {
+  description = "Check images against the project's Binary Authorization policy."
+  type        = bool
+  default     = false
+}

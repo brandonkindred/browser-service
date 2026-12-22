@@ -262,6 +262,7 @@ flowchart TD
 ```
 
 - The database password rotates every 90 days, on the next apply ([RB-012](../docs/runbooks/RB-012-secret-rotation.md)).
+- With `enable_binary_authorization`, Cloud Run checks that CI attested the API image ([RB-013](../docs/runbooks/RB-013-image-signing.md)).
 - The API reads `DATABASE_PASSWORD`, `REDIS_PASSWORD` and `SELENIUM_GRID_TOKENS` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
 - Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.
@@ -301,7 +302,7 @@ These are intentional gaps that match the MVP scope of the service itself:
 
 - No auth on the API (`browser_service_allow_public = true`). The README of the parent project covers this in the "Explicitly out of MVP" section.
 - Outside prod, the default Cloud Run URL stays publicly reachable and bypasses Cloud Armor.
-- No CI pipeline that pushes the container image. Build + push the image manually (or wire it up in the existing GitHub Actions workflow) and point `browser_service_image` at it.
+- CI publishes the API image to GHCR and, once configured, to Artifact Registry ([RB-013](../docs/runbooks/RB-013-image-signing.md)). It doesn't deploy it: set `browser_service_image` and apply.
 
 ## Cloud SQL network exposure
 

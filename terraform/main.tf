@@ -333,6 +333,8 @@ module "browser_service" {
 
   extra_env = merge(local.cors_env, local.audit_env)
 
+  binary_authorization = var.enable_binary_authorization
+
   labels = local.base_labels
 
   # Make sure secret access IAM is in place before the service tries to read it.
@@ -354,6 +356,19 @@ module "audit" {
   dataset_id    = var.environment == "prod" ? "audit_logs" : "audit_logs_${replace(var.environment, "-", "_")}"
   service_names = compact([module.browser_service.service_name, one(module.dr_browser_service[*].service_name)])
   labels        = local.base_labels
+
+  depends_on = [google_project_service.required]
+}
+
+module "binauth" {
+  source = "./modules/binauth"
+  count  = var.enable_binary_authorization ? 1 : 0
+
+  project_id        = var.project_id
+  region            = var.region
+  name              = "bs-release-${var.environment}"
+  github_repository = var.github_repository
+  enforce           = var.binary_authorization_enforce
 
   depends_on = [google_project_service.required]
 }

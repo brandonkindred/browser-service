@@ -458,3 +458,25 @@ variable "enable_session_audit" {
   type        = bool
   default     = true
 }
+
+#########################
+# Image trust
+#########################
+
+variable "enable_binary_authorization" {
+  description = "Require a CI attestation on Cloud Run images (see docs/runbooks/RB-013-image-signing.md). The policy is one per project: enable it in one stack only."
+  type        = bool
+  default     = false
+}
+
+variable "binary_authorization_enforce" {
+  description = "Block unattested images. When false, violations are only logged."
+  type        = bool
+  default     = false
+}
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository whose CI releases images."
+  type        = string
+  default     = "brandonkindred/browser-service"
+}

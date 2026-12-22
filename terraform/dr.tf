@@ -157,6 +157,8 @@ module "dr_browser_service" {
     },
   )
 
+  binary_authorization = var.enable_binary_authorization
+
   labels = local.base_labels
 
   depends_on = [
