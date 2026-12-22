@@ -11,7 +11,8 @@ import org.jboss.logging.Logger;
 
 /**
  * Pings Redis at startup so a bad address or AUTH string shows up in the logs on deploy. Skipped
- * when {@code REDIS_HOSTS} is unset. A failure does not stop the API: nothing depends on Redis yet.
+ * when {@code REDIS_HOSTS} is unset. A failure does not stop the API: rate limiting falls back to
+ * per-pod limits.
  */
 @ApplicationScoped
 public class RedisStartupCheck {

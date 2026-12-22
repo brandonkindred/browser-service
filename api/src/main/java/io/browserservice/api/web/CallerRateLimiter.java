@@ -9,6 +9,7 @@ import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.time.Duration;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -16,8 +17,8 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Per-caller token buckets held in this pod's memory. Each pod limits independently; a shared
- * backend is needed for a fleet-wide limit (issue #85).
+ * Per-caller token buckets. With Redis configured they are shared by every pod; without it, or
+ * while Redis is unreachable, each pod limits independently from its own memory.
  */
 @ApplicationScoped
 public class CallerRateLimiter {
@@ -31,6 +32,7 @@ public class CallerRateLimiter {
   private final long burst;
   private final MeterRegistry meters;
   private final TimeMeter clock;
+  private final SharedBuckets shared;
   private final long idleEvictionNanos;
   private final ConcurrentMap<CallerId, Entry> entries = new ConcurrentHashMap<>();
   private final Set<String> taggedCallers = ConcurrentHashMap.newKeySet();
@@ -41,11 +43,18 @@ public class CallerRateLimiter {
       @ConfigProperty(name = "browserservice.rate-limit.requests-per-minute", defaultValue = "100")
           long requestsPerMinute,
       @ConfigProperty(name = "browserservice.rate-limit.burst", defaultValue = "20") long burst,
-      MeterRegistry meters) {
-    this(requestsPerMinute, burst, meters, TimeMeter.SYSTEM_NANOTIME);
+      MeterRegistry meters,
+      SharedBuckets shared) {
+    this(requestsPerMinute, burst, meters, TimeMeter.SYSTEM_NANOTIME, shared);
   }
 
-  CallerRateLimiter(long requestsPerMinute, long burst, MeterRegistry meters, TimeMeter clock) {
+  CallerRateLimiter(
+      long requestsPerMinute,
+      long burst,
+      MeterRegistry meters,
+      TimeMeter clock,
+      SharedBuckets shared) {
+    this.shared = shared;
     this.requestsPerMinute = requestsPerMinute;
     this.burst = burst;
     this.meters = meters;
@@ -60,6 +69,16 @@ public class CallerRateLimiter {
    * @return 0 if the request may proceed, otherwise the whole seconds to wait before retrying
    */
   public long tryAcquire(CallerId caller) {
+    OptionalLong sharedWait = shared.tryConsume(caller, requestsPerMinute, burst);
+    long waitNanos = sharedWait.isPresent() ? sharedWait.getAsLong() : consumeLocally(caller);
+    if (waitNanos == 0) {
+      return 0;
+    }
+    recordRejection(caller);
+    return Math.max(1, TimeUnit.NANOSECONDS.toSeconds(waitNanos + 999_999_999L));
+  }
+
+  private long consumeLocally(CallerId caller) {
     long[] waitNanos = new long[1];
     // Consuming inside compute() keeps eviction from discarding a bucket that is being drawn down.
     entries.compute(
@@ -71,11 +90,7 @@ public class CallerRateLimiter {
           entry.lastUsedNanos = clock.currentTimeNanos();
           return entry;
         });
-    if (waitNanos[0] == 0) {
-      return 0;
-    }
-    recordRejection(caller);
-    return Math.max(1, TimeUnit.NANOSECONDS.toSeconds(waitNanos[0] + 999_999_999L));
+    return waitNanos[0];
   }
 
   @Scheduled(every = "1m")
