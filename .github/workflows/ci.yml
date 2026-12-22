@@ -180,7 +180,7 @@ jobs:
       # broke without re-running CI locally.
       - name: Upload JaCoCo reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jacoco-reports
           path: |
@@ -190,7 +190,7 @@ jobs:
 
       - name: Upload lint reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: lint-reports
           path: |
@@ -204,7 +204,7 @@ jobs:
 
       - name: Upload surefire/failsafe reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: |
@@ -215,7 +215,7 @@ jobs:
 
       - name: Upload mvn output log
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mvn-output
           path: mvn-output.log
@@ -241,7 +241,7 @@ jobs:
         run: ./mvnw -B -ntp -DskipTests package
 
       - name: Upload SBOM
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sbom
           path: api/target/bom.json
@@ -266,7 +266,7 @@ jobs:
 
       - name: Upload Trivy reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-reports
           path: trivy-reports/
@@ -279,7 +279,7 @@ jobs:
 
       - name: Upload the scanned image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scanned-image
           path: image.tar.gz
