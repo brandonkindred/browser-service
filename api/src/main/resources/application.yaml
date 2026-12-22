@@ -140,6 +140,10 @@ mp:
         issuer: "https://server.example.com"
         audiences: "https://server.example.com"
 browserservice:
+  rate-limit:
+    enabled: true
+    requests-per-minute: 100
+    burst: 20
   session:
     idle-ttl-seconds: 300
     absolute-ttl-seconds: 1800
