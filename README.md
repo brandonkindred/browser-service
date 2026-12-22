@@ -205,6 +205,13 @@ Each caller (JWT `tenant_id` + `sub`) may make 100 requests per minute to `/v1/*
 - `/wd/hub` is not limited, because a single `RemoteWebDriver` script sends far more than 100 commands a minute.
 - WebSocket frames are not limited.
 
+## Supply chain
+
+- Dependabot watches Maven, GitHub Actions and Docker daily.
+- `mvn package` writes a CycloneDX SBOM to `api/target/bom.json`; CI uploads it.
+- The CI `supply-chain` job scans the built jars and the image with Trivy and fails on any finding at CVSS 7.0 or higher (`scripts/cvss-gate.sh`).
+- On `main`, an image that passed is pushed to `ghcr.io` with the SBOM attached by Cosign. The attachment is not signed (#96).
+
 ## Repo layout
 
 ```mermaid
