@@ -18,18 +18,15 @@ import io.browserservice.api.dto.ScrollOffset;
 import io.browserservice.api.dto.ScrollRequest;
 import io.browserservice.api.dto.Viewport;
 import io.browserservice.api.dto.ViewportStateResponse;
-import io.browserservice.api.error.ApiException;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
+import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import java.io.IOException;
-import java.time.temporal.ChronoUnit;
 import java.util.UUID;
-import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Point;
@@ -37,7 +34,6 @@ import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.remote.UnreachableBrowserException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -90,27 +86,7 @@ public class BrowserOperationsService {
                 }));
   }
 
-  // retryOn is narrowed to the one genuinely transient failure: UnreachableBrowserException.
-  // The breaker counts a broader set (also NoSuchSessionException) because it cares about the
-  // "Selenium dropped many sessions" pattern, but at retry-time NSE isn't transient — re-running
-  // immediately won't bring the session back. Retrying on page-state WebDriverException subclasses
-  // (UnhandledAlert, Stale, JavascriptException, …) would just burn ~14s on deterministic failures.
-  // maxDuration is a best-effort total-time budget: MP-FT stops SCHEDULING new retries past 22s
-  // but an in-flight attempt runs to completion. 22s = 3 × 7s @Timeout + 2 × ≤350ms jitter, so
-  // all three attempts can fire. @Timeout is 7s, not 5s, to clear the 5s session
-  // lock-acquire-timeout — a tied 5/5 race would mask SessionBusyException (409) as
-  // selenium_call_timeout (504).
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
-  @Timeout(value = 7, unit = ChronoUnit.SECONDS)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY_WITH_TIMEOUT)
   public PageSourceResponse getSource(UUID sessionId, CallerId caller) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -123,17 +99,7 @@ public class BrowserOperationsService {
                 }));
   }
 
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
-  @Timeout(value = 7, unit = ChronoUnit.SECONDS)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY_WITH_TIMEOUT)
   public PageStatusResponse getStatus(UUID sessionId, CallerId caller) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -158,17 +124,7 @@ public class BrowserOperationsService {
                 }));
   }
 
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
-  @Timeout(value = 7, unit = ChronoUnit.SECONDS)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY_WITH_TIMEOUT)
   public ViewportStateResponse getViewport(UUID sessionId, CallerId caller) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -197,16 +153,7 @@ public class BrowserOperationsService {
                 }));
   }
 
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY)
   public ScreenshotPng pageScreenshot(
       UUID sessionId, CallerId caller, io.browserservice.api.dto.ScreenshotStrategy strategy) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
