@@ -147,7 +147,7 @@ flowchart LR
 Chrome is pinned to the proxy by a managed policy mounted into each Selenium service, which client capabilities and command-line flags can't override.
 
 - **Allowlist:** set `egress_allowed_domains` to limit browsers to those domains. It applies to the whole stack, not per session.
-- **Logs:** Cloud Logging, log name `squid_access`. Denials are counted in the `logging.googleapis.com/user/squid_denial_total` metric, labelled by rule.
+- **Logs:** Cloud Logging, log name `squid_access_<environment>`. Denials are counted per rule in `logging.googleapis.com/user/squid_denial_total` in prod, and `squid_denial_total_<environment>` elsewhere, so environments can share a project.
 - **Boundary:** the policy controls Chrome. It doesn't stop other processes in a Selenium container, which still have direct internet egress. Use a Chrome-based `selenium_image` that reads `/etc/opt/chrome/policies`.
 
 After the first apply, check from a session: `http://metadata.google.internal/computeMetadata/v1/`, `http://10.0.0.1/` and a `fetch` of `http://169.254.169.254/` must all fail, and a public site must load.

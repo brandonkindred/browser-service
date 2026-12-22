@@ -7,6 +7,12 @@
 locals {
   port = 3128
 
+  # Log-based metrics and log names are project-wide, so environments sharing a
+  # project need their own. Prod keeps the unsuffixed metric name that
+  # dashboards and alerts use.
+  log_name    = "squid_access_${var.environment}"
+  metric_name = var.environment == "prod" ? "squid_denial_total" : "squid_denial_total_${var.environment}"
+
   allowlist_conf = length(var.allowed_domains) == 0 ? "# no domain allowlist\n" : join("\n", [
     "acl allowed_domains dstdomain ${join(" ", var.allowed_domains)}",
     "http_access deny !allowed_domains tag_allowlist",
@@ -75,6 +81,7 @@ resource "google_compute_instance_template" "proxy" {
     squid_conf     = file("${path.module}/squid.conf")
     client_cidrs   = join("\n", var.client_cidrs)
     allowlist_conf = local.allowlist_conf
+    log_name       = local.log_name
   })
 
   service_account {
@@ -184,8 +191,8 @@ resource "google_compute_firewall" "health_checks" {
 # Counts denied requests by rule, for the dashboard and alert.
 resource "google_logging_metric" "denials" {
   project = var.project_id
-  name    = "squid_denial_total"
-  filter  = "resource.type=\"gce_instance\" AND logName=\"projects/${var.project_id}/logs/squid_access\" AND jsonPayload.squid_status:\"DENIED\""
+  name    = local.metric_name
+  filter  = "resource.type=\"gce_instance\" AND logName=\"projects/${var.project_id}/logs/${local.log_name}\" AND jsonPayload.squid_status:\"DENIED\""
 
   metric_descriptor {
     metric_kind = "DELTA"

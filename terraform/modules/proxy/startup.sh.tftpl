@@ -23,7 +23,7 @@ SQUID
 cat > /etc/google-cloud-ops-agent/config.yaml <<'OPS'
 logging:
   receivers:
-    squid_access:
+    ${log_name}:
       type: files
       include_paths: [/var/log/squid/access.log]
   processors:
@@ -32,7 +32,7 @@ logging:
   service:
     pipelines:
       squid:
-        receivers: [squid_access]
+        receivers: [${log_name}]
         processors: [squid_json]
 OPS
 

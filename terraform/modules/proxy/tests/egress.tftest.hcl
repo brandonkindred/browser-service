@@ -37,6 +37,28 @@ run "chrome_cannot_bypass_the_proxy" {
   }
 }
 
+run "non_prod_metric_and_log_are_namespaced" {
+  command = apply
+
+  assert {
+    condition     = google_logging_metric.denials.name == "squid_denial_total_test" && strcontains(google_logging_metric.denials.filter, "logs/squid_access_test")
+    error_message = "Environments sharing a project must not share a metric or log."
+  }
+}
+
+run "prod_keeps_the_metric_name" {
+  command = apply
+
+  variables {
+    environment = "prod"
+  }
+
+  assert {
+    condition     = google_logging_metric.denials.name == "squid_denial_total" && strcontains(google_logging_metric.denials.filter, "logs/squid_access_prod")
+    error_message = "Prod must export squid_denial_total from its own log."
+  }
+}
+
 run "allowlist_adds_a_deny_rule" {
   command = apply
 
