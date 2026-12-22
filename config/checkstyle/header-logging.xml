@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Rejects a logger call whose arguments read a credential header. The match stays inside one
+  statement: it skips over string literals and stops at the first ";" outside one.
+-->
+<module name="Checker">
+  <module name="RegexpMultiline">
+    <property name="fileExtensions" value="java"/>
+    <property name="format"
+        value="\b(?i:log|logger)\s*\.\s*(?:trace|debug|info|warn|error|fatal|log)[a-z]*\s*\((?:&quot;(?:[^&quot;\\\n]|\\.)*+&quot;|[^;&quot;])*?(?:(?:header|getHeader|getHeaderString|getRequestHeader|getFirst|headers\(\)\s*\.\s*get|[Hh]eaders\s*\.\s*get)\s*\(\s*(?:&quot;(?i:authorization|cookie|set-cookie|x-caller-id)&quot;|(?:HttpHeaders\s*\.\s*)?(?:AUTHORIZATION|COOKIE|SET_COOKIE)\b))"/>
+    <property name="message" value="Do not log credential headers (Authorization, Cookie, Set-Cookie, X-Caller-Id)."/>
+  </module>
+</module>
