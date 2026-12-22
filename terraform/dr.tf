@@ -166,3 +166,10 @@ module "dr_browser_service" {
     google_secret_manager_secret_iam_member.dr_selenium_tokens_accessor,
   ]
 }
+
+# After promotion, adopt the database user that replication already created.
+import {
+  for_each = var.dr_failover ? toset(["replica"]) : toset([])
+  to       = module.postgres.google_sql_user.replica[0]
+  id       = "${var.project_id}/browser-service-pg-${var.environment}-dr/${var.postgres_user}"
+}

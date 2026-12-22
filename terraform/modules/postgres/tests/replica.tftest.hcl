@@ -45,4 +45,9 @@ run "promoted_replica_is_backed_up" {
     condition     = google_sql_database_instance.replica[0].settings[0].backup_configuration[0].point_in_time_recovery_enabled
     error_message = "A promoted replica needs PITR."
   }
+
+  assert {
+    condition     = length(google_sql_user.replica) == 1
+    error_message = "Password changes must reach the promoted database."
+  }
 }

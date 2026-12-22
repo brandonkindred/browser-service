@@ -109,6 +109,18 @@ resource "google_sql_user" "app" {
   project  = var.project_id
 }
 
+# A promoted replica no longer receives password changes from the old primary, so
+# its copy of the user is managed here. The user already exists (it replicated),
+# so the root module imports it.
+resource "google_sql_user" "replica" {
+  count = var.replica_region != "" && var.replica_promoted ? 1 : 0
+
+  name     = var.database_user
+  instance = google_sql_database_instance.replica[0].name
+  password = random_password.db.result
+  project  = var.project_id
+}
+
 # Store the generated password in Secret Manager so the Cloud Run service can
 # mount it as an env var without leaking it through Terraform state outputs.
 resource "google_secret_manager_secret" "db_password" {

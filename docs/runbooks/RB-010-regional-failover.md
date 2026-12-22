@@ -75,7 +75,9 @@ If the primary region is partly alive, make sure nothing still writes to the old
 
 ## 6. Reconcile Terraform
 
-Set `dr_failover = true` in the environment's tfvars and run `terraform plan`. It must not replace either database. State lives in a multi-region bucket, but the plan also reads primary-region resources, so it may fail until that region recovers. Do not apply without `dr_failover = true`: that would move traffic back to the old database.
+Set `dr_failover = true` in the environment's tfvars and run `terraform plan`. It must not replace either database. It imports the database user that replication copied to the DR instance, so that password rotation reaches it. State lives in a multi-region bucket, but the plan also reads primary-region resources, so it may fail until that region recovers. Do not apply without `dr_failover = true`: that would move traffic back to the old database.
+
+Until then, do not rotate the database password. If the old primary is gone for good, remove its resources from state (`terraform state rm module.postgres.google_sql_user.app`) so that a rotation is not blocked by it.
 
 ## Game day
 
