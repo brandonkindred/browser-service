@@ -24,7 +24,6 @@ public final class AlertWatcher implements SessionEventWatcher {
   private final SessionLocks locks;
   private final EventBroadcaster broadcaster;
   private final int periodMs;
-  private final long lockTimeoutMs;
   private final AtomicBoolean previouslyPresent = new AtomicBoolean(false);
 
   public AlertWatcher(
@@ -32,14 +31,12 @@ public final class AlertWatcher implements SessionEventWatcher {
       SessionHandle handle,
       SessionLocks locks,
       EventBroadcaster broadcaster,
-      int periodMs,
-      long lockTimeoutMs) {
+      int periodMs) {
     this.sessionId = sessionId;
     this.handle = handle;
     this.locks = locks;
     this.broadcaster = broadcaster;
     this.periodMs = periodMs;
-    this.lockTimeoutMs = lockTimeoutMs;
   }
 
   @Override
@@ -49,9 +46,7 @@ public final class AlertWatcher implements SessionEventWatcher {
 
   @Override
   public void tick() {
-    locks
-        .tryDoWithLock(handle, lockTimeoutMs, AlertService::peekAlert)
-        .ifPresent(this::emitOnRisingEdge);
+    locks.tryDoWithLock(handle, AlertService::peekAlert).ifPresent(this::emitOnRisingEdge);
   }
 
   private void emitOnRisingEdge(AlertStateResponse state) {

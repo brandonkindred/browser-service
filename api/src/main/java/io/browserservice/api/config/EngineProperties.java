@@ -40,6 +40,7 @@ public record EngineProperties(
       int consolePollMs,
       boolean navigationPushEnabled,
       int navigationPollMs,
+      // Ignored: watcher ticks never wait for the session lock.
       int watcherLockTimeoutMs,
       int maxBinaryFrameBytes) {}
 

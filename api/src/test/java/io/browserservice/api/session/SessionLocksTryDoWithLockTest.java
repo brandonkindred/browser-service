@@ -1,13 +1,24 @@
 package io.browserservice.api.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -44,7 +55,7 @@ class SessionLocksTryDoWithLockTest {
     Instant before = handle.lastUsedAt();
     Thread.sleep(10);
 
-    Optional<String> result = locks.tryDoWithLock(handle, 50, h -> "ok");
+    Optional<String> result = locks.tryDoWithLock(handle, h -> "ok");
 
     assertThat(result).contains("ok");
     assertThat(handle.lastUsedAt()).as("watcher path must NOT bump lastUsedAt").isEqualTo(before);
@@ -67,7 +78,7 @@ class SessionLocksTryDoWithLockTest {
     holder.start();
     Thread.sleep(20);
 
-    Optional<String> result = locks.tryDoWithLock(handle, 20, h -> "ok");
+    Optional<String> result = locks.tryDoWithLock(handle, h -> "ok");
 
     assertThat(result).isEmpty();
     holder.join(500);
@@ -75,7 +86,137 @@ class SessionLocksTryDoWithLockTest {
 
   @Test
   void emptyOnNullWorkResult() {
-    Optional<String> result = locks.tryDoWithLock(handle, 50, h -> null);
+    Optional<String> result = locks.tryDoWithLock(handle, h -> null);
     assertThat(result).isEmpty();
+  }
+
+  @Test
+  void skipsWhenLockHeldByCallingThread() {
+    handle.lock().lock();
+    try {
+      assertThat(locks.tryDoWithLock(handle, h -> "ok")).isEmpty();
+      assertThat(handle.lock().getHoldCount()).isEqualTo(1);
+    } finally {
+      handle.lock().unlock();
+    }
+  }
+
+  @Test
+  void skipsWithoutBargingWhenLockIsFreeButHasQueuedWaiters() {
+    ReentrantLock lock = mock(ReentrantLock.class);
+    when(lock.hasQueuedThreads()).thenReturn(true);
+    AtomicBoolean ran = new AtomicBoolean();
+
+    Optional<Boolean> result = locks.tryDoWithLock(handleWith(lock), h -> ran.getAndSet(true));
+
+    assertThat(result).isEmpty();
+    assertThat(ran).isFalse();
+    verify(lock, never()).tryLock();
+  }
+
+  @Test
+  void backsOffWhenWaiterQueuesDuringAcquisition() {
+    ReentrantLock lock = mock(ReentrantLock.class);
+    when(lock.hasQueuedThreads()).thenReturn(false, true);
+    when(lock.tryLock()).thenReturn(true);
+    AtomicBoolean ran = new AtomicBoolean();
+
+    Optional<Boolean> result = locks.tryDoWithLock(handleWith(lock), h -> ran.getAndSet(true));
+
+    assertThat(result).isEmpty();
+    assertThat(ran).isFalse();
+    verify(lock).unlock();
+  }
+
+  @Test
+  void queuedCommandRunsBeforeAnyWatcher() throws InterruptedException {
+    List<String> order = new CopyOnWriteArrayList<>();
+    AtomicBoolean stop = new AtomicBoolean();
+    Thread command =
+        new Thread(() -> locks.doWithLockVoid(handle, h -> order.add("command")), "command");
+    List<Thread> watchers = new ArrayList<>();
+    handle.lock().lock();
+    try {
+      command.start();
+      await(() -> handle.lock().hasQueuedThread(command));
+      watchers = startWatcherLoad(stop, () -> order.add("watcher"));
+    } finally {
+      handle.lock().unlock();
+    }
+    try {
+      command.join(5_000);
+      await(() -> order.contains("watcher"));
+    } finally {
+      stopAndJoin(stop, watchers);
+    }
+
+    assertThat(order).first().isEqualTo("command");
+  }
+
+  @Test
+  void commandsAreNotStarvedUnderWatcherLoad() {
+    AtomicBoolean stop = new AtomicBoolean();
+    AtomicInteger watcherRuns = new AtomicInteger();
+    List<Thread> watchers = startWatcherLoad(stop, watcherRuns::incrementAndGet);
+    int completed = 0;
+    try {
+      await(() -> watcherRuns.get() > 0);
+      for (int i = 0; i < 200; i++) {
+        // Throws SessionBusyException if the command cannot get the lock in time.
+        completed += locks.doWithLock(handle, h -> 1);
+      }
+    } finally {
+      stopAndJoin(stop, watchers);
+    }
+
+    assertThat(completed).isEqualTo(200);
+  }
+
+  private List<Thread> startWatcherLoad(AtomicBoolean stop, Runnable onRun) {
+    List<Thread> threads = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      Thread thread =
+          new Thread(
+              () -> {
+                while (!stop.get()) {
+                  locks.tryDoWithLock(
+                      handle,
+                      h -> {
+                        onRun.run();
+                        return null;
+                      });
+                  Thread.onSpinWait();
+                }
+              });
+      thread.setDaemon(true);
+      thread.start();
+      threads.add(thread);
+    }
+    return threads;
+  }
+
+  private static void stopAndJoin(AtomicBoolean stop, List<Thread> threads) {
+    stop.set(true);
+    for (Thread thread : threads) {
+      try {
+        thread.join(5_000);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+      }
+    }
+  }
+
+  private static void await(BooleanSupplier condition) {
+    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    while (!condition.getAsBoolean()) {
+      assertThat(System.nanoTime()).as("timed out waiting for condition").isLessThan(deadline);
+      Thread.onSpinWait();
+    }
+  }
+
+  private static SessionHandle handleWith(ReentrantLock lock) {
+    SessionHandle mocked = mock(SessionHandle.class);
+    when(mocked.lock()).thenReturn(lock);
+    return mocked;
   }
 }

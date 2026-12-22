@@ -72,7 +72,7 @@ class BrowserLogDrainTest {
     LogEntry e2 = new LogEntry(Level.SEVERE, 200L, "splat");
     when(driverLogs.get(LogType.BROWSER)).thenReturn(new LogEntries(List.of(e1, e2)));
 
-    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000, 50);
+    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000);
     drain.tick();
 
     ArgumentCaptor<EventFrame> captor = ArgumentCaptor.forClass(EventFrame.class);
@@ -104,7 +104,7 @@ class BrowserLogDrainTest {
         .when(broadcaster)
         .broadcast(eq(sessionId), any());
 
-    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000, 50);
+    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000);
     drain.tick();
 
     assertThat(acquired.get()).as("broadcasts must run outside the session lock").isEqualTo(2);
@@ -115,7 +115,7 @@ class BrowserLogDrainTest {
     when(driverLogs.get(LogType.BROWSER))
         .thenThrow(new UnsupportedCommandException("not supported"));
 
-    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000, 50);
+    BrowserLogDrain drain = new BrowserLogDrain(sessionId, handle, locks, broadcaster, 1000);
     drain.tick();
     drain.tick();
     drain.tick();

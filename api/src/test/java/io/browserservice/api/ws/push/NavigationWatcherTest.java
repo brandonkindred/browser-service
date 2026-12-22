@@ -70,8 +70,7 @@ class NavigationWatcherTest {
         .thenReturn(List.of("https://example.com/a", "complete")) // same — suppress
         .thenReturn(List.of("https://example.com/b", "loading"));
 
-    NavigationWatcher watcher =
-        new NavigationWatcher(sessionId, handle, locks, broadcaster, 2000, 50);
+    NavigationWatcher watcher = new NavigationWatcher(sessionId, handle, locks, broadcaster, 2000);
     watcher.tick();
     watcher.tick();
     watcher.tick();
@@ -87,8 +86,7 @@ class NavigationWatcherTest {
     when(driver.executeScript(any(String.class)))
         .thenThrow(new UnhandledAlertException("alert blocking"));
 
-    NavigationWatcher watcher =
-        new NavigationWatcher(sessionId, handle, locks, broadcaster, 2000, 50);
+    NavigationWatcher watcher = new NavigationWatcher(sessionId, handle, locks, broadcaster, 2000);
     watcher.tick();
 
     verify(broadcaster, never()).broadcast(any(), any());

@@ -1,10 +1,10 @@
 package io.browserservice.api.ws.push;
 
 /**
- * One polling pass against the bound session. Implementations read driver state under a short lock,
- * compare against their cached previous state, and emit zero or one event frame via the {@link
- * EventBroadcaster}. Implementations must be safe to call repeatedly on the shared scheduler and
- * must never block: lock contention means "skip this tick".
+ * One polling pass against the bound session. Implementations read driver state under the session
+ * lock, compare against their cached previous state, and emit zero or one event frame via the
+ * {@link EventBroadcaster}. Implementations must be safe to call repeatedly on the shared scheduler
+ * and must never wait for the lock: if it is held or has queued waiters, skip this tick.
  */
 public interface SessionEventWatcher {
 
