@@ -135,6 +135,26 @@ class SessionSocketCommandQueueTest {
     assertThat(dispatched).containsExactly("a");
   }
 
+  @Test
+  void writeLockHeldPastTheSendLimitClosesTheConnection() throws Exception {
+    ArgumentCaptor<WsConnectionState> conn = ArgumentCaptor.forClass(WsConnectionState.class);
+    socket.onTextMessage(command("a"));
+    assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+    verify(dispatcher).dispatch(conn.capture(), anyString(), any());
+
+    // Stands in for a watcher push stuck on a client that has stopped reading.
+    conn.getValue().writeLock().lock();
+    try {
+      release.countDown();
+      ArgumentCaptor<CloseReason> reason = ArgumentCaptor.forClass(CloseReason.class);
+      verify(connection, timeout(5000)).close(reason.capture());
+      assertThat(reason.getValue().getCode()).isEqualTo(SessionSocket.SEND_TIMEOUT_CODE);
+      drainPool();
+    } finally {
+      conn.getValue().writeLock().unlock();
+    }
+  }
+
   /** Waits until both workers are idle, i.e. every previously submitted step has finished. */
   private void drainPool() throws Exception {
     CountDownLatch both = new CountDownLatch(2);

@@ -25,8 +25,6 @@ import io.quarkus.websockets.next.WebSocketConnection;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.jwt.auth.principal.JWTParser;
 import io.smallrye.jwt.auth.principal.ParseException;
-import io.smallrye.mutiny.TimeoutException;
-import io.smallrye.mutiny.Uni;
 import io.vertx.core.buffer.Buffer;
 import jakarta.enterprise.context.SessionScoped;
 import jakarta.inject.Inject;
@@ -34,6 +32,7 @@ import jakarta.inject.Named;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.RejectedExecutionException;
@@ -275,11 +274,7 @@ public class SessionSocket {
     }
     try {
       String json = mapper.writeValueAsString(frame);
-      synchronized (conn.writeLock()) {
-        awaitSend(live.sendText(json));
-      }
-    } catch (TimeoutException e) {
-      closeSlowConsumer(conn, live);
+      WsOutbound.send(conn, live, sendTimeLimit(), List.of(() -> live.sendText(json)));
     } catch (Exception e) {
       log.warn("ws write failed connectionId={}: {}", conn.connectionId(), e.toString());
     }
@@ -314,36 +309,19 @@ public class SessionSocket {
     }
     // Atomic pair: header text frame + binary frame must arrive adjacent on the wire,
     // never interleaved with watcher events or another command response.
-    synchronized (conn.writeLock()) {
-      try {
-        awaitSend(live.sendText(headerJson));
-        awaitSend(live.sendBinary(Buffer.buffer(bytes)));
-      } catch (TimeoutException e) {
-        closeSlowConsumer(conn, live);
-      } catch (Exception e) {
-        log.warn("ws binary write failed connectionId={}: {}", conn.connectionId(), e.toString());
-      }
+    try {
+      WsOutbound.send(
+          conn,
+          live,
+          sendTimeLimit(),
+          List.of(() -> live.sendText(headerJson), () -> live.sendBinary(Buffer.buffer(bytes))));
+    } catch (Exception e) {
+      log.warn("ws binary write failed connectionId={}: {}", conn.connectionId(), e.toString());
     }
   }
 
-  /**
-   * Waits for a send, but not forever: command threads are shared across connections, so a client
-   * that stops reading must not be able to hold one indefinitely.
-   */
-  private void awaitSend(Uni<Void> send) {
-    send.await().atMost(Duration.ofMillis(props.sendTimeLimitMs()));
-  }
-
-  /**
-   * The peer is not draining its socket. Drop what it has queued and close without blocking on the
-   * close frame, which sits behind the stalled data.
-   */
-  private void closeSlowConsumer(WsConnectionState conn, WebSocketConnection live) {
-    log.warn("ws send timed out connectionId={}", conn.connectionId());
-    conn.commands().shutdownNow();
-    live.close(new CloseReason(SEND_TIMEOUT_CODE, "send_timeout"))
-        .subscribe()
-        .with(ok -> {}, e -> log.debug("ws close failed: {}", e.toString()));
+  private Duration sendTimeLimit() {
+    return Duration.ofMillis(props.sendTimeLimitMs());
   }
 
   private static String sha256Hex(byte[] bytes) {
