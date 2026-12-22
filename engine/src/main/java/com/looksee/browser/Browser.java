@@ -178,7 +178,9 @@ public class Browser extends AbstractWebDriverSession {
   // ==================== Scrolling ====================
 
   /**
-   * Scrolls to an element using xpath navigation hints and offset tracking.
+   * Scrolls to an element using xpath navigation hints. Elements whose xpath contains "nav" or
+   * starts with "//body/header" scroll to the top of the page; all others are centered in the
+   * viewport.
    *
    * @param xpath the xpath of the element to scroll to
    * @param elem the element to scroll to
@@ -193,12 +195,7 @@ public class Browser extends AbstractWebDriverSession {
       return;
     }
 
-    Point element_offset = elem.getLocation();
-    while (this.getScrollOffsetY() != element_offset.getY()) {
-      scrollDownFull();
-    }
-
-    getViewportScrollOffset();
+    scrollToElementCentered(elem);
   }
 
   /**
