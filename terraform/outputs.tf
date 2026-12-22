@@ -13,6 +13,11 @@ output "lb_ip_address" {
   value       = one(module.lb[*].ip_address)
 }
 
+output "egress_ip_addresses" {
+  description = "Static public IPs that browser traffic leaves from (when the egress proxy is enabled)."
+  value       = module.vpc.nat_ip_addresses
+}
+
 output "egress_proxy_url" {
   description = "Internal URL of the browser egress proxy. Null when disabled."
   value       = one(module.proxy[*].proxy_url)

@@ -88,6 +88,9 @@ module "vpc" {
   subnet_cidr    = var.subnet_cidr
   connector_cidr = var.connector_cidr
 
+  nat_ip_keys          = var.nat_ip_keys
+  nat_draining_ip_keys = var.nat_draining_ip_keys
+
   depends_on = [google_project_service.required]
 }
 

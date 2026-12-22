@@ -92,13 +92,37 @@ resource "google_compute_router" "router" {
   project = var.project_id
 }
 
+# Static egress IPs, so customers can allowlist browser traffic. Draining
+# addresses stay reserved until removed from both lists.
+resource "google_compute_address" "nat" {
+  for_each = toset(concat(var.nat_ip_keys, var.nat_draining_ip_keys))
+
+  name         = "${var.vpc_name}-nat-${each.key}"
+  region       = var.region
+  project      = var.project_id
+  address_type = "EXTERNAL"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "google_compute_router_nat" "nat" {
   name                               = "${var.vpc_name}-nat"
   router                             = google_compute_router.router.name
   region                             = var.region
   project                            = var.project_id
-  nat_ip_allocate_option             = "AUTO_ONLY"
+  nat_ip_allocate_option             = "MANUAL_ONLY"
+  nat_ips                            = [for k in var.nat_ip_keys : google_compute_address.nat[k].self_link]
+  drain_nat_ips                      = [for k in var.nat_draining_ip_keys : google_compute_address.nat[k].self_link]
   source_subnetwork_ip_ranges_to_nat = "ALL_SUBNETWORKS_ALL_IP_RANGES"
+
+  # All browser traffic leaves through a few proxy VMs, which would exhaust the
+  # default of 64 ports each.
+  enable_dynamic_port_allocation      = true
+  enable_endpoint_independent_mapping = false
+  min_ports_per_vm                    = 1024
+  max_ports_per_vm                    = 32768
 
   log_config {
     enable = false
