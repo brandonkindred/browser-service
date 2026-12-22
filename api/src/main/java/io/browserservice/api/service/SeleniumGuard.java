@@ -12,17 +12,18 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
 
 /**
  * Shared fault-tolerance guard around the WebDriver-touching operations exposed by {@link
- * BrowserOperationsService} and {@link ElementOperationsService}.
+ * BrowserOperationsService}, {@link ElementOperationsService}, {@link AlertService} and {@link
+ * CaptureService}.
  *
- * <p>Provides one circuit breaker and one bulkhead. Retry and timeout are intentionally NOT here —
- * they're per-operation policies: idempotency varies, and a one-size-fits-all timeout would kill
+ * <p>Browser, element and alert operations share one circuit breaker and bulkhead ({@link
+ * #execute}); capture has its own pair ({@link #executeCapture}). Retry and timeout are intentionally NOT here
+ * — they're per-operation policies: idempotency varies, and a one-size-fits-all timeout would kill
  * legitimate slow operations (navigation, full-page screenshots, user JS). Callers add
  * {@code @Retry} and {@code @Timeout} on the public service method when appropriate.
  *
- * <p><strong>Coverage gap:</strong> several other WebDriver call sites (notably {@code
- * CaptureService}, {@code SessionService.describe}, and the WS watchers) currently bypass this
- * guard. Widening coverage is tracked separately; treat the breaker / bulkhead as protecting
- * BrowserOperations, ElementOperations and {@link AlertService}'s request paths only.
+ * <p><strong>Coverage gap:</strong> some WebDriver call sites (notably {@code
+ * SessionService.describe} and the WS watchers) currently bypass this guard. Widening coverage is
+ * tracked separately.
  *
  * <p><strong>Known limitation:</strong> SmallRye {@code @Timeout} uses {@code Thread.interrupt()}
  * on the worker thread. Selenium's HTTP client doesn't respond to interrupts, so when a caller's
@@ -62,6 +63,31 @@ public class SeleniumGuard {
   @CircuitBreakerName("selenium")
   @Bulkhead(4)
   public <T> T execute(Supplier<T> op) {
+    return op.get();
+  }
+
+  /**
+   * Runs {@code op} under the capture circuit breaker and bulkhead, both separate from {@link
+   * #execute}: slow full-page captures must not take the slots that clicks and navigation need.
+   *
+   * <p>The breaker is deliberately not shared with {@code "selenium"}. SmallRye keeps one breaker
+   * per annotated method, and capture failures or slow half-open trial calls should not reject
+   * browser and element operations. Thresholds and {@code failOn} mirror {@link #execute}.
+   */
+  @CircuitBreaker(
+      requestVolumeThreshold = 20,
+      failureRatio = 0.5,
+      delay = 30,
+      delayUnit = ChronoUnit.SECONDS,
+      successThreshold = 2,
+      failOn = {
+        UnreachableBrowserException.class,
+        NoSuchSessionException.class,
+        UpstreamUnavailableException.class
+      })
+  @CircuitBreakerName("selenium-capture")
+  @Bulkhead(4)
+  public <T> T executeCapture(Supplier<T> op) {
     return op.get();
   }
 }
