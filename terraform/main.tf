@@ -226,6 +226,31 @@ module "selenium" {
   depends_on = [module.proxy]
 }
 
+# The API's copy of each replica's token, in the same order as the grid URLs.
+resource "google_secret_manager_secret" "selenium_tokens" {
+  project   = var.project_id
+  secret_id = "browser-service-selenium-tokens-${var.environment}"
+  labels    = local.base_labels
+
+  replication {
+    auto {}
+  }
+
+  depends_on = [google_project_service.required]
+}
+
+resource "google_secret_manager_secret_version" "selenium_tokens" {
+  secret      = google_secret_manager_secret.selenium_tokens.id
+  secret_data = join(",", module.selenium[*].auth_token)
+}
+
+resource "google_secret_manager_secret_iam_member" "selenium_tokens_accessor" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.selenium_tokens.secret_id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.api_runtime.email}"
+}
+
 # Without a load balancer, LB-only ingress would leave the API unreachable from
 # the internet. Fail the plan instead.
 resource "terraform_data" "ingress_needs_lb" {
@@ -281,7 +306,9 @@ module "browser_service" {
   redis_password_secret_name    = module.redis.auth_secret_name
   redis_password_secret_version = module.redis.auth_secret_version
 
-  selenium_grid_urls = [for s in module.selenium : s.grid_url]
+  selenium_grid_urls             = [for s in module.selenium : s.grid_url]
+  selenium_tokens_secret_name    = google_secret_manager_secret.selenium_tokens.secret_id
+  selenium_tokens_secret_version = google_secret_manager_secret_version.selenium_tokens.version
 
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
@@ -293,5 +320,10 @@ module "browser_service" {
   labels = local.base_labels
 
   # Make sure secret access IAM is in place before the service tries to read it.
-  depends_on = [module.postgres, module.redis, google_secret_manager_secret_iam_member.webdriver_api_keys_accessor]
+  depends_on = [
+    module.postgres,
+    module.redis,
+    google_secret_manager_secret_iam_member.webdriver_api_keys_accessor,
+    google_secret_manager_secret_iam_member.selenium_tokens_accessor,
+  ]
 }

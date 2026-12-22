@@ -2,6 +2,7 @@ package io.browserservice.api.webdriver;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
@@ -241,6 +242,9 @@ public class WebDriverProxyService {
         (body != null && body.length > 0)
             ? HttpRequest.BodyPublishers.ofByteArray(body)
             : HttpRequest.BodyPublishers.noBody();
+
+    SeleniumCredentials.authorizationFor(URI.create(url))
+        .ifPresent(value -> reqBuilder.header("Authorization", value));
 
     reqBuilder.method(method.toUpperCase(Locale.ROOT), bodyPublisher);
 

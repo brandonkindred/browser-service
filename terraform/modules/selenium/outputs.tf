@@ -16,3 +16,9 @@ output "grid_url" {
   description = "Fully qualified Selenium URL (scheme + host + /wd/hub) suitable for SELENIUM_GRID_URLS. Consumed verbatim by the engine."
   value       = "${google_cloud_run_service.selenium_standalone_chrome.status[0].url}/wd/hub"
 }
+
+output "auth_token" {
+  description = "Password the reverse proxy requires (user name: selenium)."
+  value       = random_password.auth_token.result
+  sensitive   = true
+}

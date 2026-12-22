@@ -168,6 +168,18 @@ Switching an existing stack from automatic to static NAT IPs drops open outbound
 
 To announce addresses before any traffic uses them, first reserve only the addresses, with the new keys added to `nat_ip_keys`: `terraform apply -target='module.vpc.google_compute_address.nat'`. The NAT is unchanged until the next full apply.
 
+## Selenium authentication
+
+Each replica runs an nginx sidecar, the only container that receives traffic. It requires HTTP Basic auth (user `selenium`) with a token unique to that replica and returns 401 otherwise. Traffic from the API is HTTPS to the replica's `run.app` URL.
+
+- Terraform generates the tokens, puts each replica's nginx config in Secret Manager, and gives the API all of them as `SELENIUM_GRID_TOKENS`, in the same order as `SELENIUM_GRID_URLS`. The API refuses to start if the counts differ.
+- The replicas share one service account, so a compromised replica's identity could read the other replicas' configs.
+- The first apply that adds the sidecar replaces Selenium revisions before the API revision. Expect failed sessions until both finish.
+- To rotate a token, `terraform apply -replace='module.selenium[0].random_password.auth_token'`, with the same brief mismatch.
+- Each replica needs an extra 0.5 CPU and 256 MiB for the sidecar.
+
+To check a deployment from inside the VPC, `curl -i <replica url>/status` should return 401.
+
 ## Redis
 
 A `STANDARD_HA` Memorystore instance holds state the API will share across instances: the session registry and rate-limit buckets. Nothing reads or writes it yet; the API only pings it at startup and logs `Connected to Redis` or the failure.
@@ -197,16 +209,16 @@ flowchart TD
     subgraph VPC["VPC (Serverless VPC Access connector, egress = all-traffic)"]
         API -->|JDBC| PG
         API -->|RESP| Redis
-        API -->|/wd/hub| S0
-        API -->|/wd/hub| S1
-        API -->|/wd/hub| SN
+        API -->|HTTPS + token| S0
+        API -->|HTTPS + token| S1
+        API -->|HTTPS + token| SN
     end
 
     API -.reads passwords.-> Secret
     S1 -.- SN
 ```
 
-- The API reads `DATABASE_PASSWORD` and `REDIS_PASSWORD` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
+- The API reads `DATABASE_PASSWORD`, `REDIS_PASSWORD` and `SELENIUM_GRID_TOKENS` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
 - Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.
 

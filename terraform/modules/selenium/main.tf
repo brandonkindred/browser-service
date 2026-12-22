@@ -2,6 +2,47 @@
 # Modeled directly on LookseeIaC/GCP/modules/selenium/main.tf so the deploy
 # pattern (one Cloud Run service per Selenium replica, fronted by HTTPS) stays
 # consistent across projects.
+# Only the API holds this token. nginx, the sole ingress container, rejects
+# every request without it, so VPC neighbours can't drive the browser.
+resource "random_password" "auth_token" {
+  length  = 48
+  special = false
+}
+
+locals {
+  authorization = "Basic ${base64encode("selenium:${random_password.auth_token.result}")}"
+}
+
+resource "google_secret_manager_secret" "proxy_config" {
+  secret_id = "${var.service_name}-proxy-config"
+  project   = var.project_id
+
+  replication {
+    auto {}
+  }
+
+  labels = var.labels
+}
+
+resource "google_secret_manager_secret_version" "proxy_config" {
+  secret = google_secret_manager_secret.proxy_config.id
+  secret_data = templatefile("${path.module}/nginx.conf.tftpl", {
+    port = var.proxy_port
+    # Matched as a regex because nginx compares plain map strings without
+    # case. Base64 of an alphanumeric token has no regex metacharacters.
+    authorization_pattern = local.authorization
+    selenium_port         = var.port
+    timeout_seconds       = var.request_timeout_seconds
+  })
+}
+
+resource "google_secret_manager_secret_iam_member" "proxy_config" {
+  project   = var.project_id
+  secret_id = google_secret_manager_secret.proxy_config.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${var.service_account_email}"
+}
+
 resource "google_cloud_run_service" "selenium_standalone_chrome" {
   name     = var.service_name
   location = var.region
@@ -22,19 +63,48 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
         "run.googleapis.com/vpc-access-egress"    = "private-ranges-only"
         "autoscaling.knative.dev/minScale"        = tostring(var.min_instances)
         "autoscaling.knative.dev/maxScale"        = tostring(var.max_instances)
+        # Start nginx only once Selenium is listening.
+        "run.googleapis.com/container-dependencies" = jsonencode({ "auth-proxy" = ["selenium"] })
       }
     }
 
     spec {
-      service_account_name = var.service_account_email
-      timeout_seconds      = var.request_timeout_seconds
+      service_account_name  = var.service_account_email
+      timeout_seconds       = var.request_timeout_seconds
       container_concurrency = var.container_concurrency
 
       containers {
-        image = var.image
+        name  = "auth-proxy"
+        image = var.proxy_image
 
         ports {
-          container_port = var.port
+          container_port = var.proxy_port
+        }
+
+        resources {
+          limits = {
+            memory = "256Mi"
+            cpu    = "500m"
+          }
+        }
+
+        volume_mounts {
+          name       = "proxy-config"
+          mount_path = "/etc/nginx/conf.d"
+        }
+      }
+
+      containers {
+        name  = "selenium"
+        image = var.image
+
+        startup_probe {
+          tcp_socket {
+            port = var.port
+          }
+          period_seconds    = 5
+          failure_threshold = 48
+          timeout_seconds   = 3
         }
 
         resources {
@@ -44,9 +114,6 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
           }
         }
 
-        # Selenium 4 uses the /status endpoint for liveness, but Cloud Run
-        # only requires the container to listen on $PORT — the standalone
-        # image already does that on 4444. Extra env left as a hook.
         # Chrome managed policy that forces all browser traffic through the
         # egress proxy.
         dynamic "volume_mounts" {
@@ -62,6 +129,17 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+      }
+
+      volumes {
+        name = "proxy-config"
+        secret {
+          secret_name = google_secret_manager_secret.proxy_config.secret_id
+          items {
+            key  = google_secret_manager_secret_version.proxy_config.version
+            path = "default.conf"
           }
         }
       }
@@ -86,6 +164,9 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
     percent         = 100
     latest_revision = true
   }
+
+  # The grant must exist before a revision mounts the secret.
+  depends_on = [google_secret_manager_secret_iam_member.proxy_config]
 
   lifecycle {
     ignore_changes = [

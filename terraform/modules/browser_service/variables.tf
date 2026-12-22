@@ -134,6 +134,16 @@ variable "selenium_grid_urls" {
   type        = list(string)
 }
 
+variable "selenium_tokens_secret_name" {
+  description = "Secret holding one Selenium proxy token per grid URL, comma-separated."
+  type        = string
+}
+
+variable "selenium_tokens_secret_version" {
+  description = "Pinned version of the Selenium tokens secret."
+  type        = string
+}
+
 variable "webdriver_api_keys_secret_name" {
   description = "Short name of the Secret Manager secret holding WEBDRIVER_API_KEYS (`key:tenant_id:subject` triples for /wd/hub). Empty leaves the variable unset."
   type        = string

@@ -1,15 +1,20 @@
 package com.looksee.browser;
 
 import com.looksee.browser.config.BrowserStackProperties;
+import com.looksee.browser.config.SeleniumCredentials;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.util.Optional;
+import org.openqa.selenium.Capabilities;
 import org.openqa.selenium.ImmutableCapabilities;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.chrome.ChromeOptions;
 import org.openqa.selenium.remote.DesiredCapabilities;
+import org.openqa.selenium.remote.HttpCommandExecutor;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.openqa.selenium.remote.UnreachableBrowserException;
+import org.openqa.selenium.remote.http.ClientConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -88,9 +93,27 @@ public final class BrowserFactory {
     chrome_options.addArguments("--headless=new");
 
     log.debug("Requesting chrome remote driver from hub");
-    RemoteWebDriver driver = new RemoteWebDriver(hub_node_url, chrome_options);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, chrome_options);
 
     return driver;
+  }
+
+  /** Connects to a hub, sending its credential (if any) with every command. */
+  private static RemoteWebDriver newRemoteDriver(URL hub, Capabilities capabilities) {
+    Optional<String> authorization = SeleniumCredentials.authorizationFor(hub);
+    if (authorization.isEmpty()) {
+      return new RemoteWebDriver(hub, capabilities);
+    }
+    ClientConfig config =
+        ClientConfig.defaultConfig()
+            .baseUrl(hub)
+            .withFilter(
+                next ->
+                    request -> {
+                      request.setHeader("Authorization", authorization.get());
+                      return next.execute(request);
+                    });
+    return new RemoteWebDriver(new HttpCommandExecutor(config), capabilities);
   }
 
   /**
@@ -107,7 +130,7 @@ public final class BrowserFactory {
 
     ImmutableCapabilities capabilities = new ImmutableCapabilities("browserName", "firefox");
 
-    RemoteWebDriver driver = new RemoteWebDriver(hub_node_url, capabilities);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities);
     driver.manage().window().maximize();
 
     return driver;
