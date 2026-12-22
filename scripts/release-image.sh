@@ -40,8 +40,10 @@ released="$GCP_IMAGE_REPOSITORY@$digest"
 # sign-and-create fails on a digest that is already attested, e.g. on a re-run.
 project=${GCP_ATTESTOR#projects/}
 project=${project%%/*}
-if [[ -n $(gcloud container binauthz attestations list --project "$project" \
-  --attestor "$GCP_ATTESTOR" --artifact-url "$released" --format 'value(name)') ]]; then
+# Its own statement, so that a failed lookup stops the script.
+existing=$(gcloud container binauthz attestations list --project "$project" \
+  --attestor "$GCP_ATTESTOR" --artifact-url "$released" --format 'value(name)')
+if [[ -n $existing ]]; then
   echo "already attested $released"
   exit 0
 fi

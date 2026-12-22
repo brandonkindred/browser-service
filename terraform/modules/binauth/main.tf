@@ -168,6 +168,14 @@ resource "google_container_analysis_note_iam_member" "release" {
   member  = "serviceAccount:${google_service_account.release.email}"
 }
 
+# Lets the release job see that a digest is already attested.
+resource "google_container_analysis_note_iam_member" "release_lookup" {
+  project = var.project_id
+  note    = google_container_analysis_note.attestor.name
+  role    = "roles/containeranalysis.notes.occurrences.viewer"
+  member  = "serviceAccount:${google_service_account.release.email}"
+}
+
 resource "google_project_iam_member" "release_occurrences" {
   project = var.project_id
   role    = "roles/containeranalysis.occurrences.editor"
