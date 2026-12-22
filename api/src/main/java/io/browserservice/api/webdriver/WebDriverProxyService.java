@@ -54,6 +54,8 @@ public class WebDriverProxyService {
   // Field injection, so tests can build the service without one.
   @Inject SessionAudit audit;
 
+  private final CapabilityGuard capabilityGuard = new CapabilityGuard();
+
   /** Constructs the proxy service from configuration and the shared session registry. */
   public WebDriverProxyService(EngineProperties props, SessionRegistry sessionRegistry) {
     String urls = props.selenium().urls();
@@ -84,12 +86,13 @@ public class WebDriverProxyService {
 
   /** Creates a new WebDriver session on the grid and tracks it for the caller. */
   public ProxyResponse createSession(byte[] body, CallerId caller) {
+    byte[] checked = capabilityGuard.sanitize(body);
     acquirePermit.run();
 
     boolean shouldRelease = true;
     try {
       String selectedUrl = selectGridUrl();
-      ProxyResponse response = forwardToUrl(selectedUrl, "POST", "/session", body);
+      ProxyResponse response = forwardToUrl(selectedUrl, "POST", "/session", checked);
 
       if (response.statusCode() >= 200 && response.statusCode() < 300) {
         String wdSessionId = extractSessionId(response.body());

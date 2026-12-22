@@ -32,6 +32,9 @@ locals {
     # Neither WebRTC's UDP nor QUIC goes through an HTTP proxy.
     WebRtcIPHandling = "disable_non_proxied_udp"
     QuicAllowed      = false
+    # A replica serves one tenant after another: pages and sessions must not
+    # read its filesystem.
+    URLBlocklist = ["file://*"]
   })
 }
 
