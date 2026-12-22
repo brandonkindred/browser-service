@@ -85,6 +85,13 @@ mp:
       audiences: "${OIDC_AUDIENCE:browser-service}"
       publickey:
         location: "${OIDC_JWKS_URI:${OIDC_ISSUER_URI:https://securetoken.google.com/replace-me}/.well-known/jwks.json}"
+'%prod':
+  quarkus:
+    http:
+      cors:
+        origins: "${CORS_ALLOWED_ORIGINS:}"
+    swagger-ui:
+      always-include: false
 '%dev':
   quarkus:
     datasource:

@@ -200,6 +200,10 @@ module "browser_service" {
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
 
+  extra_env = length(var.browser_service_cors_allowed_origins) == 0 ? {} : {
+    CORS_ALLOWED_ORIGINS = join(",", var.browser_service_cors_allowed_origins)
+  }
+
   labels = local.base_labels
 
   # Make sure secret access IAM is in place before the service tries to read it.
