@@ -4,10 +4,13 @@ resource "google_cloud_run_service" "api" {
   project  = var.project_id
 
   metadata {
-    annotations = {
-      "run.googleapis.com/ingress"     = var.ingress
-      "run.googleapis.com/client-name" = "terraform"
-    }
+    annotations = merge(
+      {
+        "run.googleapis.com/ingress"     = var.ingress
+        "run.googleapis.com/client-name" = "terraform"
+      },
+      var.disable_invoker_check ? { "run.googleapis.com/invoker-iam-disabled" = "true" } : {},
+    )
     labels = var.labels
   }
 

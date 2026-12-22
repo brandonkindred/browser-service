@@ -8,6 +8,24 @@ locals {
     var.labels,
   )
 
+  # Prod accepts traffic only through the load balancer; other environments
+  # stay directly reachable.
+  is_prod      = terraform.workspace == "prod" || var.environment == "prod"
+  api_ingress  = local.is_prod ? "internal-and-cloud-load-balancing" : "all"
+  allow_public = coalesce(var.browser_service_allow_public, !local.is_prod)
+
+  # The load balancer can't present a Google identity token, so without the
+  # allUsers binding Cloud Run's invoker check would 403 everything it forwards.
+  # Turn that check off only where ingress already limits callers to the load
+  # balancer and the operator hasn't named specific invokers. The API still
+  # authenticates every request itself.
+  disable_invoker_check = (
+    local.api_ingress == "internal-and-cloud-load-balancing" &&
+    length(var.lb_domains) > 0 &&
+    !local.allow_public &&
+    length(var.browser_service_invoker_members) == 0
+  )
+
   # Default network names include `environment` so multiple stacks can share a
   # project without collisions. tfvars can still override any of these.
   vpc_name           = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
@@ -157,6 +175,17 @@ module "selenium" {
   labels          = local.base_labels
 }
 
+# Without a load balancer, LB-only ingress would leave the API unreachable from
+# the internet. Fail the plan instead.
+resource "terraform_data" "ingress_needs_lb" {
+  lifecycle {
+    precondition {
+      condition     = local.api_ingress == "all" || length(var.lb_domains) > 0
+      error_message = "prod restricts the API to load balancer traffic: set lb_domains."
+    }
+  }
+}
+
 # Public entry point. Skipped until lb_domains is set, because a managed
 # certificate needs a domain.
 module "lb" {
@@ -187,7 +216,9 @@ module "browser_service" {
   max_instances         = var.browser_service_max_instances
   memory                = var.browser_service_memory
   cpu                   = var.browser_service_cpu
-  allow_public          = var.browser_service_allow_public
+  ingress               = local.api_ingress
+  allow_public          = local.allow_public
+  disable_invoker_check = local.disable_invoker_check
   invoker_members       = var.browser_service_invoker_members
 
   database_url                     = "jdbc:postgresql://${module.postgres.private_ip_address}:5432/${module.postgres.database_name}"

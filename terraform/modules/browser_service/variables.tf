@@ -82,6 +82,12 @@ variable "allow_public" {
   default     = true
 }
 
+variable "disable_invoker_check" {
+  description = "Skip Cloud Run's run.invoker IAM check. Only for services whose ingress already excludes direct internet traffic."
+  type        = bool
+  default     = false
+}
+
 variable "invoker_members" {
   description = "Additional IAM principals granted roles/run.invoker on the API. Useful when `allow_public = false` to grant specific service accounts / groups."
   type        = list(string)
