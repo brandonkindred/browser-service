@@ -9,21 +9,17 @@ import io.browserservice.api.dto.ElementStateResponse;
 import io.browserservice.api.dto.ElementTouchRequest;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.dto.Rect;
-import io.browserservice.api.error.ApiException;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
-import java.time.temporal.ChronoUnit;
+import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import java.util.Map;
 import java.util.UUID;
-import org.eclipse.microprofile.faulttolerance.Retry;
-import org.eclipse.microprofile.faulttolerance.Timeout;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
-import org.openqa.selenium.remote.UnreachableBrowserException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -45,17 +41,7 @@ public class ElementOperationsService {
     this.renderer = renderer;
   }
 
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
-  @Timeout(value = 7, unit = ChronoUnit.SECONDS)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY_WITH_TIMEOUT)
   public ElementStateResponse find(UUID sessionId, CallerId caller, FindElementRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -116,16 +102,7 @@ public class ElementOperationsService {
         });
   }
 
-  @Retry(
-      maxRetries = 2,
-      delay = 250,
-      delayUnit = ChronoUnit.MILLIS,
-      jitter = 100,
-      jitterDelayUnit = ChronoUnit.MILLIS,
-      maxDuration = 22,
-      durationUnit = ChronoUnit.SECONDS,
-      retryOn = UnreachableBrowserException.class,
-      abortOn = ApiException.class)
+  @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY)
   public ScreenshotPng elementScreenshot(
       UUID sessionId, CallerId caller, ElementScreenshotRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);

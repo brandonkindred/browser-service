@@ -19,8 +19,8 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * #execute}); capture has its own pair ({@link #executeCapture}). Retry and timeout are
  * intentionally NOT here — they're per-operation policies: idempotency varies, and a
  * one-size-fits-all timeout would kill legitimate slow operations (navigation, full-page
- * screenshots, user JS). Callers add {@code @Retry} and {@code @Timeout} on the public service
- * method when appropriate.
+ * screenshots, user JS). Callers apply a {@link WebDriverRetryPolicies} policy to the public
+ * service method when appropriate.
  *
  * <p><strong>Coverage gap:</strong> some WebDriver call sites (notably {@code
  * SessionService.describe} and the WS watchers) currently bypass this guard. Widening coverage is
