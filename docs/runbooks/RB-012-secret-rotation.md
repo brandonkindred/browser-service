@@ -67,6 +67,9 @@ Earlier secret versions are kept. Disable them once you no longer need to roll b
 
 ### First apply of this feature
 
+The plan should say the existing secret version `will no longer be managed by Terraform`, **not**
+destroyed. It stays enabled, so you can roll back to it.
+
 It rotates the password once and deploys a new API revision in the same run. The old revision cannot
 open new database connections until the new one takes over, and the rollout ends its browser
 sessions, as any deploy does. Apply it in a quiet window, with an API image that includes

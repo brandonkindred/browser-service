@@ -29,7 +29,7 @@ output "password_secret_name" {
 
   # A revision that mounts "latest" needs a version and the grant to exist.
   depends_on = [
-    google_secret_manager_secret_version.db_password,
+    google_secret_manager_secret_version.db_password_current,
     google_secret_manager_secret_iam_member.accessor,
   ]
 }
@@ -41,7 +41,7 @@ output "password_secret_id" {
 
 output "password_secret_version" {
   description = "Specific version id of the Secret Manager secret created in this run."
-  value       = google_secret_manager_secret_version.db_password.id
+  value       = google_secret_manager_secret_version.db_password_current.id
 }
 
 output "replica_private_ip_address" {

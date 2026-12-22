@@ -29,7 +29,7 @@ run "rotates_every_90_days" {
   }
 
   assert {
-    condition     = google_secret_manager_secret_version.db_password.deletion_policy == "ABANDON"
+    condition     = google_secret_manager_secret_version.db_password_current.deletion_policy == "ABANDON"
     error_message = "Old versions must stay readable for rollback."
   }
 

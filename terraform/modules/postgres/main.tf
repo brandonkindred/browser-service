@@ -161,7 +161,17 @@ resource "google_secret_manager_secret" "db_password" {
   labels = var.labels
 }
 
-resource "google_secret_manager_secret_version" "db_password" {
+# Versions created before rotation have deletion_policy "DELETE" in state, so
+# replacing one would destroy it. Forget it instead: it stays enabled.
+removed {
+  from = google_secret_manager_secret_version.db_password
+
+  lifecycle {
+    destroy = false
+  }
+}
+
+resource "google_secret_manager_secret_version" "db_password_current" {
   secret      = google_secret_manager_secret.db_password.id
   secret_data = random_password.db.result
 
