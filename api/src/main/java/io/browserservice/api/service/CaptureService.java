@@ -101,6 +101,7 @@ public class CaptureService {
                     try {
                       DriverOps ops = sess.ops();
                       ops.navigateTo(req.url());
+                      sess.auditUrl(req.url());
                       ops.waitForPageToLoad();
 
                       ElementStateResponse element = resolveElement(sess, xpath);

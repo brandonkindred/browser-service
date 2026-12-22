@@ -74,9 +74,12 @@ public class BrowserOperationsService {
                   try {
                     DriverOps ops = h.ops();
                     ops.navigateTo(req.url());
+                    // Under the lock, so later operations see the URL in execution order.
+                    h.auditUrl(req.url());
                     ops.waitForPageToLoad();
                     return new NavigateResponse(h.driver().getCurrentUrl(), NavigateStatus.LOADED);
                   } catch (TimeoutException e) {
+                    h.auditUrl(req.url());
                     return new NavigateResponse(safeUrl(h.driver()), NavigateStatus.TIMEOUT);
                   } catch (WebDriverException e) {
                     // Real driver failures (UnreachableBrowserException etc.) must reach the

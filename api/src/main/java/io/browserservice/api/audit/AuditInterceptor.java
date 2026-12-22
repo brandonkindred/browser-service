@@ -42,35 +42,44 @@ public class AuditInterceptor {
     Target target = Target.of(context.getParameters());
     // Only the owner's events may read or change the URL the session remembers.
     SessionHandle handle = lookUpOwned(target);
-    String url = target.url != null || handle == null ? target.url : handle.auditUrl();
+    AuditContext.takeUrl();
 
     Object result;
     try {
       result = context.proceed();
     } catch (SsrfBlockedException e) {
-      write(audited, target, url, AuditOutcome.BLOCKED, e.reason().name());
+      write(audited, target, handle, AuditOutcome.BLOCKED, e.reason().name());
       throw e;
     } catch (SessionForbiddenException e) {
-      write(audited, target, url, AuditOutcome.DENIED, e.getClass().getSimpleName());
+      write(audited, target, handle, AuditOutcome.DENIED, e.getClass().getSimpleName());
       throw e;
     } catch (Exception e) {
       // The class name only: messages can carry URLs or page content.
-      write(audited, target, url, AuditOutcome.FAILURE, e.getClass().getSimpleName());
+      write(audited, target, handle, AuditOutcome.FAILURE, e.getClass().getSimpleName());
       throw e;
-    }
-    // Remembered only once the browser has been sent there: a rejected URL was never loaded.
-    if (handle != null && target.url != null) {
-      handle.auditUrl(target.url);
     }
     if (!audited.failuresOnly()) {
       if (result instanceof NavigateResponse navigation
           && navigation.status() != NavigateStatus.LOADED) {
-        write(audited, target, url, AuditOutcome.FAILURE, navigation.status().name());
+        write(audited, target, handle, AuditOutcome.FAILURE, navigation.status().name());
       } else {
-        write(audited, target, url, AuditOutcome.SUCCESS, null);
+        write(audited, target, handle, AuditOutcome.SUCCESS, null);
       }
     }
     return result;
+  }
+
+  // The URL asked for, else the one seen under the session lock, else (never locked) the current
+  // one.
+  private static String urlFor(Target target, SessionHandle handle) {
+    String observed = AuditContext.takeUrl();
+    if (target.url != null || handle == null) {
+      return target.url;
+    }
+    if (observed == null) {
+      return handle.auditUrl();
+    }
+    return observed.isEmpty() ? null : observed;
   }
 
   private SessionHandle lookUpOwned(Target target) {
@@ -85,7 +94,8 @@ public class AuditInterceptor {
   }
 
   private void write(
-      Audited audited, Target target, String url, AuditOutcome outcome, String reason) {
+      Audited audited, Target target, SessionHandle handle, AuditOutcome outcome, String reason) {
+    String url = urlFor(target, handle);
     String sessionId = target.sessionId == null ? null : target.sessionId.toString();
     for (AuditType type : audited.value()) {
       audit.record(type, audited.action(), outcome, target.caller, sessionId, url, reason);

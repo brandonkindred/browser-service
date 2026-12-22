@@ -2,6 +2,8 @@ package io.browserservice.api.audit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -25,6 +27,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import org.jboss.logmanager.LogContext;
@@ -125,6 +132,52 @@ class SessionAuditTrailTest {
     assertThat(close.get("request_id").asText()).isEqualTo("req-close");
     assertThat(close.get("client_ip").asText()).isEqualTo("203.0.113.9");
     assertThat(close.get("target_url").asText()).isEqualTo(navigate.get("target_url").asText());
+  }
+
+  @Test
+  void queuedOperationIsRecordedAgainstThePageItRanOn() throws Exception {
+    CountDownLatch navigating = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    Browser browser = mock(Browser.class);
+    when(browser.getDriver()).thenReturn(mock(WebDriver.class));
+    doAnswer(
+            call -> {
+              navigating.countDown();
+              return release.await(5, TimeUnit.SECONDS);
+            })
+        .when(browser)
+        .navigateTo(anyString());
+    SessionHandle handle =
+        SessionHandle.desktop(
+            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    registry.acquirePermit();
+    registry.register(handle);
+    String session = "/v1/sessions/" + handle.id();
+    ExecutorService pool = Executors.newFixedThreadPool(2);
+    try {
+      final Future<?> navigate =
+          pool.submit(
+              () -> post("alice", session + "/navigate", "{\"url\":\"" + PAGE + "\"}", 200));
+      assertThat(navigating.await(5, TimeUnit.SECONDS)).isTrue();
+      final Future<?> remove =
+          pool.submit(() -> post("alice", session + "/dom/remove", "{\"preset\":\"GDPR\"}", 204));
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+      while (!handle.lock().hasQueuedThreads() && System.nanoTime() < deadline) {
+        Thread.onSpinWait();
+      }
+      release.countDown();
+      navigate.get(5, TimeUnit.SECONDS);
+      remove.get(5, TimeUnit.SECONDS);
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+      registry.remove(handle.id());
+    }
+
+    assertThat(events(handle.id().toString()))
+        .filteredOn(e -> "DOM_ACTION".equals(e.get("event_type").asText()))
+        .extracting(e -> e.path("target_url").asText())
+        .containsExactly("http://93.184.216.34/account?token=***");
   }
 
   private static void post(String subject, String path, String body, int status) {

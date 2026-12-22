@@ -1,5 +1,6 @@
 package io.browserservice.api.session;
 
+import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionBusyException;
 import java.util.Optional;
@@ -32,6 +33,7 @@ public class SessionLocks {
       handle.touch();
       return work.execute(handle);
     } finally {
+      AuditContext.observeUrl(handle.auditUrl());
       handle.lock().unlock();
     }
   }
