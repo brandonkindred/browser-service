@@ -188,6 +188,17 @@
               </goals>
               <phase>verify</phase>
             </execution>
+            <execution>
+              <!-- Fails the build when a logger call reads a credential header. -->
+              <id>checkstyle-header-logging</id>
+              <goals>
+                <goal>check</goal>
+              </goals>
+              <phase>verify</phase>
+              <configuration>
+                <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/header-logging.xml</configLocation>
+              </configuration>
+            </execution>
           </executions>
         </plugin>
         <plugin>

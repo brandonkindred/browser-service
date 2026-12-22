@@ -8,6 +8,8 @@ quarkus:
       proxy-address-forwarding: true
     access-log:
       enabled: true
+      pattern: "%h %l %u %t \"%r\" %s %b Authorization: %{i,Authorization} | Cookie:\
+        \ %{i,Cookie} | Set-Cookie: %{o,Set-Cookie} | X-Caller-Id: %{i,X-Caller-Id}"
     auth:
       permission:
         public-ops:
@@ -74,6 +76,8 @@ quarkus:
       max-message-size: 16777216
       activate-session-context: "always"
   log:
+    console:
+      filter: "access-log-redaction"
     category:
       io.smallrye.openapi.runtime.scanner.spi:
         level: "ERROR"
