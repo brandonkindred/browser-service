@@ -311,3 +311,14 @@ variable "postgres_deletion_protection" {
   type        = bool
   default     = true
 }
+
+variable "browser_service_cors_allowed_origins" {
+  description = "Exact origins (e.g. \"https://app.example.com\") allowed to call the API from a browser. Empty means same-origin only. Wildcards and regex entries are rejected."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for o in var.browser_service_cors_allowed_origins : can(regex("^https?://[^*/,\\s]+$", o))])
+    error_message = "Each origin must be scheme://host[:port], with no wildcard, path or trailing slash."
+  }
+}

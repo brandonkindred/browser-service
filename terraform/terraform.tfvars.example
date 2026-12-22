@@ -35,3 +35,6 @@ labels = {
 # separated). Look-see authenticates with one of these. Prefer passing it via
 # TF_VAR_webdriver_api_keys rather than committing it to a tfvars file.
 # webdriver_api_keys = "sk_live_change_me:looksee:looksee"
+
+# Browser origins allowed to call the API cross-origin. Empty (default) = same-origin only.
+# browser_service_cors_allowed_origins = ["https://app.example.com"]
