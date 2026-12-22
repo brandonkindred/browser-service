@@ -13,6 +13,8 @@ public class SsrfBlockedException extends ApiException {
 
   private static final long serialVersionUID = 1L;
 
+  private final SsrfBlockReason blockReason;
+
   /** Builds the 400-mapped exception with {@code reason} surfaced in {@code details}. */
   public SsrfBlockedException(SsrfBlockReason reason) {
     this(reason, null);
@@ -26,5 +28,11 @@ public class SsrfBlockedException extends ApiException {
         "URL blocked by SSRF guard",
         Map.of("reason", reason.wireValue()),
         cause);
+    this.blockReason = reason;
+  }
+
+  /** Which guard rule stopped the URL. */
+  public SsrfBlockReason reason() {
+    return blockReason;
   }
 }

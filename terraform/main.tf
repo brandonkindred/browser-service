@@ -30,6 +30,12 @@ locals {
     CORS_ALLOWED_ORIGINS = join(",", var.browser_service_cors_allowed_origins)
   }
 
+  # Which X-Forwarded-For entry the API records as the client: the load balancer
+  # adds one of its own after it.
+  audit_env = {
+    BROWSERSERVICE_AUDIT_TRUSTED_PROXY_HOPS = length(var.lb_domains) > 0 ? "2" : "1"
+  }
+
   # Default network names include `environment` so multiple stacks can share a
   # project without collisions. tfvars can still override any of these.
   vpc_name    = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
@@ -54,6 +60,8 @@ resource "google_project_service" "required" {
     "logging.googleapis.com",
     "monitoring.googleapis.com",
     "redis.googleapis.com",
+    "pubsub.googleapis.com",
+    "bigquery.googleapis.com",
   ])
 
   project            = var.project_id
@@ -324,7 +332,7 @@ module "browser_service" {
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
 
-  extra_env = local.cors_env
+  extra_env = merge(local.cors_env, local.audit_env)
 
   labels = local.base_labels
 
@@ -335,4 +343,18 @@ module "browser_service" {
     google_secret_manager_secret_iam_member.webdriver_api_keys_accessor,
     google_secret_manager_secret_iam_member.selenium_tokens_accessor,
   ]
+}
+
+module "audit" {
+  source = "./modules/audit"
+  count  = var.enable_session_audit ? 1 : 0
+
+  project_id    = var.project_id
+  name          = "bs-${var.environment}"
+  location      = var.region
+  dataset_id    = var.environment == "prod" ? "audit_logs" : "audit_logs_${replace(var.environment, "-", "_")}"
+  service_names = compact([module.browser_service.service_name, one(module.dr_browser_service[*].service_name)])
+  labels        = local.base_labels
+
+  depends_on = [google_project_service.required]
 }

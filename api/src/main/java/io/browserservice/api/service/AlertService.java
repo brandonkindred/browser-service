@@ -1,6 +1,8 @@
 package io.browserservice.api.service;
 
 import com.looksee.browser.enums.AlertChoice;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.session.CallerId;
@@ -41,6 +43,7 @@ public class AlertService {
   }
 
   /** Not retried: accept / dismiss are not idempotent. */
+  @Audited(value = AuditType.DOM_ACTION, action = "alert.respond")
   public void respond(UUID sessionId, CallerId caller, AlertRespondRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     guard.execute(

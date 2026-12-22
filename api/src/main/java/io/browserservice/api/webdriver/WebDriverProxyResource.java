@@ -1,5 +1,10 @@
 package io.browserservice.api.webdriver;
 
+import io.browserservice.api.audit.AuditOutcome;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.SessionAudit;
+import io.browserservice.api.audit.WebDriverAudit;
+import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.session.CallerId;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
@@ -12,6 +17,7 @@ import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.Optional;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -49,6 +55,10 @@ public class WebDriverProxyResource {
 
   @Inject WebDriverProxyService proxyService;
 
+  @Inject SessionAudit audit;
+
+  @Inject WebDriverAudit commands;
+
   @Context ContainerRequestContext requestContext;
 
   /** Creates a new browser session on the Selenium Grid via the W3C WebDriver protocol. */
@@ -57,7 +67,7 @@ public class WebDriverProxyResource {
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Create a new WebDriver session", operationId = "wdCreateSession")
   public Response createSession(byte[] body) {
-    ProxyResponse resp = proxyService.createSession(body, caller());
+    ProxyResponse resp = createAudited(body);
     return toJaxrsResponse(resp);
   }
 
@@ -67,7 +77,7 @@ public class WebDriverProxyResource {
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Delete a WebDriver session", operationId = "wdDeleteSession")
   public Response deleteSession(@PathParam("sessionId") String sessionId) {
-    ProxyResponse resp = proxyService.forward("DELETE", sessionId, null, null, caller());
+    ProxyResponse resp = forwardAudited("DELETE", sessionId, null, null);
     return toJaxrsResponse(resp);
   }
 
@@ -78,7 +88,7 @@ public class WebDriverProxyResource {
   @Operation(hidden = true)
   public Response getSessionCommand(
       @PathParam("sessionId") String sessionId, @PathParam("subPath") String subPath) {
-    ProxyResponse resp = proxyService.forward("GET", sessionId, subPath, null, caller());
+    ProxyResponse resp = forwardAudited("GET", sessionId, subPath, null);
     return toJaxrsResponse(resp);
   }
 
@@ -89,7 +99,7 @@ public class WebDriverProxyResource {
   @Operation(hidden = true)
   public Response postSessionCommand(
       @PathParam("sessionId") String sessionId, @PathParam("subPath") String subPath, byte[] body) {
-    ProxyResponse resp = proxyService.forward("POST", sessionId, subPath, body, caller());
+    ProxyResponse resp = forwardAudited("POST", sessionId, subPath, body);
     return toJaxrsResponse(resp);
   }
 
@@ -100,7 +110,7 @@ public class WebDriverProxyResource {
   @Operation(hidden = true)
   public Response deleteSessionCommand(
       @PathParam("sessionId") String sessionId, @PathParam("subPath") String subPath) {
-    ProxyResponse resp = proxyService.forward("DELETE", sessionId, subPath, null, caller());
+    ProxyResponse resp = forwardAudited("DELETE", sessionId, subPath, null);
     return toJaxrsResponse(resp);
   }
 
@@ -122,6 +132,80 @@ public class WebDriverProxyResource {
   public Response getStatus() {
     ProxyResponse resp = proxyService.forwardStatus();
     return toJaxrsResponse(resp);
+  }
+
+  // Any failure is recorded and rethrown unchanged.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private ProxyResponse createAudited(byte[] body) {
+    CallerId caller = caller();
+    ProxyResponse response;
+    try {
+      response = proxyService.createSession(body, caller);
+    } catch (RuntimeException e) {
+      recordCreate(AuditOutcome.FAILURE, caller, null, e.getClass().getSimpleName());
+      throw e;
+    }
+    boolean created = response.statusCode() < 300;
+    recordCreate(
+        created ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
+        caller,
+        created ? WebDriverProxyService.extractSessionId(response.body()) : null,
+        created ? null : "http_" + response.statusCode());
+    return response;
+  }
+
+  private void recordCreate(
+      AuditOutcome outcome, CallerId caller, String sessionId, String reason) {
+    audit.record(AuditType.CREATE, "wd.session.create", outcome, caller, sessionId, null, reason);
+  }
+
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private ProxyResponse forwardAudited(
+      String method, String sessionId, String subPath, byte[] body) {
+    CallerId caller = caller();
+    Optional<WebDriverAudit.Command> command = commands.classify(method, subPath);
+    if (command.isEmpty()) {
+      return proxyService.forward(method, sessionId, subPath, body, caller);
+    }
+    // Looked up before forwarding: a DELETE removes the session.
+    WebDriverSession session = proxyService.findSession(sessionId).orElse(null);
+    String url = session == null ? null : session.auditUrl();
+    if ("url".equals(subPath)) {
+      url = commands.navigationUrl(body);
+      if (session != null && session.owner().equals(caller)) {
+        session.auditUrl(url);
+      }
+    }
+    ProxyResponse response;
+    try {
+      response = proxyService.forward(method, sessionId, subPath, body, caller);
+    } catch (SessionForbiddenException e) {
+      record(command.get(), AuditOutcome.DENIED, caller, sessionId, url, "SessionForbidden");
+      throw e;
+    } catch (RuntimeException e) {
+      String reason = e.getClass().getSimpleName();
+      record(command.get(), AuditOutcome.FAILURE, caller, sessionId, url, reason);
+      throw e;
+    }
+    boolean ok = response.statusCode() < 400;
+    record(
+        command.get(),
+        ok ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
+        caller,
+        sessionId,
+        url,
+        ok ? null : "http_" + response.statusCode());
+    return response;
+  }
+
+  private void record(
+      WebDriverAudit.Command command,
+      AuditOutcome outcome,
+      CallerId caller,
+      String sessionId,
+      String url,
+      String reason) {
+    audit.record(command.type(), command.action(), outcome, caller, sessionId, url, reason);
   }
 
   private CallerId caller() {

@@ -2,6 +2,8 @@ package io.browserservice.api.service;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.Audited;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CreateSessionRequest;
 import io.browserservice.api.dto.ScrollOffset;
@@ -52,6 +54,7 @@ public class SessionService {
     this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
 
+  @Audited(value = AuditType.CREATE, action = "session.create", failuresOnly = true)
   public SessionResponse create(CreateSessionRequest req, CallerId caller) {
     registry.acquirePermit();
     SessionHandle handle = null;
@@ -92,6 +95,7 @@ public class SessionService {
     return locks.doWithLock(handle, this::toStateLocked);
   }
 
+  @Audited(value = AuditType.CLOSE, action = "session.close", failuresOnly = true)
   public void close(UUID id, CallerId caller) {
     SessionHandle handle = requireOwner(id, caller);
     registry.remove(handle.id());

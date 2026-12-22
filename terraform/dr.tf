@@ -151,6 +151,7 @@ module "dr_browser_service" {
   # startup.
   extra_env = merge(
     local.cors_env,
+    local.audit_env,
     {
       BROWSERSERVICE_STANDBY          = tostring(!var.dr_failover)
       QUARKUS_FLYWAY_MIGRATE_AT_START = tostring(var.dr_failover)

@@ -71,6 +71,16 @@
   </Match>
 
   <Match>
+    <Class name="io.browserservice.api.audit.SessionAudit"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+
+  <Match>
+    <Class name="io.browserservice.api.audit.WebDriverAudit"/>
+    <Bug pattern="EI_EXPOSE_REP2"/>
+  </Match>
+
+  <Match>
     <Class name="io.browserservice.api.config.WebSocketConfig"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>

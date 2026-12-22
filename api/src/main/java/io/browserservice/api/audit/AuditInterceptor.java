@@ -1,0 +1,105 @@
+package io.browserservice.api.audit;
+
+import io.browserservice.api.dto.CaptureRequest;
+import io.browserservice.api.dto.NavigateRequest;
+import io.browserservice.api.dto.NavigateResponse;
+import io.browserservice.api.dto.NavigateStatus;
+import io.browserservice.api.error.SessionForbiddenException;
+import io.browserservice.api.security.SsrfBlockedException;
+import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRegistry;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.inject.Instance;
+import jakarta.interceptor.AroundInvoke;
+import jakarta.interceptor.Interceptor;
+import jakarta.interceptor.InvocationContext;
+import java.util.UUID;
+
+/**
+ * Records {@link Audited} operations. Its priority puts it outside the fault-tolerance interceptor,
+ * so a retried call is recorded once, with its final outcome.
+ */
+@Audited
+@Interceptor
+@Priority(Interceptor.Priority.APPLICATION)
+public class AuditInterceptor {
+
+  private final SessionAudit audit;
+  private final Instance<SessionRegistry> registry;
+
+  /** Creates the interceptor. */
+  public AuditInterceptor(SessionAudit audit, Instance<SessionRegistry> registry) {
+    this.audit = audit;
+    this.registry = registry;
+  }
+
+  // Every failure is recorded and rethrown unchanged.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  @AroundInvoke
+  Object around(InvocationContext context) throws Exception {
+    Audited audited = context.getMethod().getAnnotation(Audited.class);
+    Target target = Target.of(context.getParameters());
+    SessionHandle handle = lookUp(target.sessionId);
+    if (handle != null && target.url != null) {
+      handle.auditUrl(target.url);
+    }
+    String url = target.url != null || handle == null ? target.url : handle.auditUrl();
+
+    Object result;
+    try {
+      result = context.proceed();
+    } catch (SsrfBlockedException e) {
+      write(audited, target, url, AuditOutcome.BLOCKED, e.reason().name());
+      throw e;
+    } catch (SessionForbiddenException e) {
+      write(audited, target, url, AuditOutcome.DENIED, e.getClass().getSimpleName());
+      throw e;
+    } catch (Exception e) {
+      // The class name only: messages can carry URLs or page content.
+      write(audited, target, url, AuditOutcome.FAILURE, e.getClass().getSimpleName());
+      throw e;
+    }
+    if (!audited.failuresOnly()) {
+      if (result instanceof NavigateResponse navigation
+          && navigation.status() != NavigateStatus.LOADED) {
+        write(audited, target, url, AuditOutcome.FAILURE, navigation.status().name());
+      } else {
+        write(audited, target, url, AuditOutcome.SUCCESS, null);
+      }
+    }
+    return result;
+  }
+
+  private SessionHandle lookUp(UUID sessionId) {
+    return sessionId == null ? null : registry.get().find(sessionId).orElse(null);
+  }
+
+  private void write(
+      Audited audited, Target target, String url, AuditOutcome outcome, String reason) {
+    String sessionId = target.sessionId == null ? null : target.sessionId.toString();
+    for (AuditType type : audited.value()) {
+      audit.record(type, audited.action(), outcome, target.caller, sessionId, url, reason);
+    }
+  }
+
+  private record Target(UUID sessionId, CallerId caller, String url) {
+    static Target of(Object... parameters) {
+      UUID sessionId = null;
+      CallerId caller = null;
+      String url = null;
+      for (Object parameter : parameters) {
+        if (parameter instanceof UUID id) {
+          sessionId = id;
+        } else if (parameter instanceof CallerId id) {
+          caller = id;
+        } else if (parameter instanceof NavigateRequest request) {
+          url = request.url();
+        } else if (parameter instanceof CaptureRequest request) {
+          url = request.url();
+        }
+      }
+      return new Target(sessionId, caller, url);
+    }
+  }
+}

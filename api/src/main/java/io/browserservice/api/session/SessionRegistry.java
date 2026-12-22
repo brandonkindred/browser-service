@@ -1,5 +1,6 @@
 package io.browserservice.api.session;
 
+import io.browserservice.api.audit.AuditedRegistry;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
@@ -62,6 +63,7 @@ public class SessionRegistry {
     capacity.release();
   }
 
+  @AuditedRegistry
   public void register(SessionHandle handle) {
     sessions.put(handle.id(), handle);
   }
@@ -86,6 +88,7 @@ public class SessionRegistry {
     return List.copyOf(sessions.values());
   }
 
+  @AuditedRegistry
   public boolean remove(UUID id) {
     SessionHandle h = sessions.remove(id);
     if (h == null) {

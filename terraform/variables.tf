@@ -448,3 +448,13 @@ variable "dr_selenium_min_instances" {
   type        = number
   default     = 0
 }
+
+#########################
+# Audit trail
+#########################
+
+variable "enable_session_audit" {
+  description = "Collect session audit events into BigQuery (see docs/data-handling.md). The table holds PII and is deletion protected."
+  type        = bool
+  default     = true
+}

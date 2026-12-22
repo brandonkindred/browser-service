@@ -3,6 +3,9 @@ package io.browserservice.api.webdriver;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.looksee.browser.config.SeleniumCredentials;
+import io.browserservice.api.audit.AuditOutcome;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
@@ -10,6 +13,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
+import jakarta.inject.Inject;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -46,6 +50,9 @@ public class WebDriverProxyService {
   private final Duration readTimeout;
   private final Duration sessionIdleTtl;
   private final AtomicInteger urlIndex = new AtomicInteger();
+
+  // Field injection, so tests can build the service without one.
+  @Inject SessionAudit audit;
 
   /** Constructs the proxy service from configuration and the shared session registry. */
   public WebDriverProxyService(EngineProperties props, SessionRegistry sessionRegistry) {
@@ -181,6 +188,7 @@ public class WebDriverProxyService {
       }
       if (deleteGridSession(session)) {
         releasePermit.run();
+        recordExpiry(session);
         log.info("reaped idle WebDriver session: wdSessionId={}", entry.getKey());
       } else {
         wdSessions.put(entry.getKey(), session);
@@ -188,6 +196,19 @@ public class WebDriverProxyService {
             "grid delete failed for idle session; re-inserted for retry: wdSessionId={}",
             entry.getKey());
       }
+    }
+  }
+
+  private void recordExpiry(WebDriverSession session) {
+    if (audit != null) {
+      audit.record(
+          AuditType.CLOSE,
+          "wd.session.expire",
+          AuditOutcome.SUCCESS,
+          session.owner(),
+          session.webdriverSessionId(),
+          session.auditUrl(),
+          null);
     }
   }
 

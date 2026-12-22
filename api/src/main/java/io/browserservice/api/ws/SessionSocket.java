@@ -1,6 +1,8 @@
 package io.browserservice.api.ws;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.browserservice.api.audit.AuditContext;
+import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.ErrorDetail;
 import io.browserservice.api.error.CommandQueueFullException;
@@ -75,9 +77,13 @@ public class SessionSocket {
   private final WebSocketConnection connection;
   private final OpenConnections openConnections;
   private final JWTParser jwtParser;
+  private final ClientAddress clientAddress;
 
   private WsConnectionState state;
   private ScheduledFuture<?> watchdog;
+  private String tokenId;
+  private String clientIp;
+  private String forwardedFor;
 
   @Inject
   public SessionSocket(
@@ -89,7 +95,8 @@ public class SessionSocket {
       EngineProperties props,
       WebSocketConnection connection,
       OpenConnections openConnections,
-      JWTParser jwtParser) {
+      JWTParser jwtParser,
+      ClientAddress clientAddress) {
     this.dispatcher = dispatcher;
     this.mapper = mapper;
     this.scheduler = webSocketScheduler;
@@ -99,6 +106,7 @@ public class SessionSocket {
     this.connection = connection;
     this.openConnections = openConnections;
     this.jwtParser = jwtParser;
+    this.clientAddress = clientAddress;
   }
 
   @OnOpen
@@ -114,6 +122,7 @@ public class SessionSocket {
         throw new IllegalArgumentException("tenant_id claim is not a string");
       }
       caller = CallerId.of(tenant, jwt.getSubject());
+      this.tokenId = jwt.getTokenID();
     } catch (ParseException | IllegalArgumentException e) {
       // Should be unreachable: CallerIdUpgradeCheck rejected the upgrade if
       // either the JWT was invalid or the required claims were missing. Treat
@@ -122,6 +131,9 @@ public class SessionSocket {
       safeClose(new CloseReason(CALLER_UNIDENTIFIED, "caller_unidentified"));
       return;
     }
+
+    this.forwardedFor = connection.handshakeRequest().header("X-Forwarded-For");
+    this.clientIp = clientAddress.resolve(forwardedFor, null);
 
     String connectionId = UUID.randomUUID().toString();
     this.state =
@@ -196,6 +208,7 @@ public class SessionSocket {
   private void dispatch(WsConnectionState conn, String payload) {
     String requestId = UUID.randomUUID().toString();
     MDC.put(RequestIdFilter.MDC_KEY, requestId);
+    AuditContext.set(tokenId, clientIp, forwardedFor);
     CommandFrame frame = null;
     try {
       try {
@@ -232,6 +245,7 @@ public class SessionSocket {
       writeFrame(conn, ResponseFrame.failure(cmdId, m.body()));
     } finally {
       MDC.remove(RequestIdFilter.MDC_KEY);
+      AuditContext.clear();
     }
   }
 

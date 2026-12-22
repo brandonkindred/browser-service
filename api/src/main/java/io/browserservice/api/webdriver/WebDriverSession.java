@@ -14,6 +14,7 @@ public final class WebDriverSession {
   private final String pinnedGridUrl;
   private final Instant created;
   private volatile Instant lastUsed;
+  private volatile String lastUrl;
 
   /** Creates a new tracked session with timestamps set to now. */
   public WebDriverSession(String wdSessionId, CallerId sessionOwner, String gridUrl) {
@@ -47,6 +48,15 @@ public final class WebDriverSession {
   /** Returns the instant when this session was last used. */
   public Instant lastUsedAt() {
     return lastUsed;
+  }
+
+  /** Last URL navigated to, for the audit trail. */
+  public String auditUrl() {
+    return lastUrl;
+  }
+
+  void auditUrl(String url) {
+    this.lastUrl = url;
   }
 
   /** Refreshes the last-used timestamp to now. */

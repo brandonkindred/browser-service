@@ -3,6 +3,8 @@ package io.browserservice.api.service;
 import com.looksee.browser.ActionFactory;
 import com.looksee.browser.MobileActionFactory;
 import com.looksee.browser.ScreenshotPng;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.ElementActionRequest;
 import io.browserservice.api.dto.ElementScreenshotRequest;
 import io.browserservice.api.dto.ElementStateResponse;
@@ -66,6 +68,7 @@ public class ElementOperationsService {
                 }));
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "element.action")
   public void action(UUID sessionId, CallerId caller, ElementActionRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     if (handle.isMobile()) {
@@ -84,6 +87,7 @@ public class ElementOperationsService {
         });
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "touch.tap")
   public void touch(UUID sessionId, CallerId caller, ElementTouchRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     if (!handle.isMobile()) {
@@ -102,6 +106,7 @@ public class ElementOperationsService {
         });
   }
 
+  @Audited(value = AuditType.SCREENSHOT, action = "screenshot.element")
   @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY)
   public ScreenshotPng elementScreenshot(
       UUID sessionId, CallerId caller, ElementScreenshotRequest req) {
