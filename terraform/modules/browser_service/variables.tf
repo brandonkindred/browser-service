@@ -109,11 +109,6 @@ variable "database_password_secret_name" {
   type        = string
 }
 
-variable "database_password_secret_version" {
-  description = "Specific Secret Manager version (e.g. \"1\") of the DB password secret. Pinning to a version (not 'latest') keeps Cloud Run's mounted credential in lock-step with the password Terraform created — a stray manual `secret-version add` won't silently break the API's auth."
-  type        = string
-}
-
 variable "redis_url" {
   description = "Redis connection URL (redis://host:port), without credentials."
   type        = string

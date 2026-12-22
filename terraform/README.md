@@ -261,6 +261,7 @@ flowchart TD
     S1 -.- SN
 ```
 
+- The database password rotates every 90 days, on the next apply ([RB-012](../docs/runbooks/RB-012-secret-rotation.md)).
 - The API reads `DATABASE_PASSWORD`, `REDIS_PASSWORD` and `SELENIUM_GRID_TOKENS` from Secret Manager; everything else (`DATABASE_URL`, `DATABASE_USERNAME`, `SELENIUM_GRID_URLS`, `REDIS_HOSTS`) is plain env injected by Terraform.
 - Selenium services run with `ingress = "internal"` so they're only reachable from the VPC (the browser-service runs through the VPC connector, so it can hit them).
 - Outside prod the API runs with `ingress = "all"` and an `allUsers` invoker binding. See [API ingress](#api-ingress) for prod.

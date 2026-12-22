@@ -47,6 +47,8 @@ public class JwtParserProducer {
     info.setIssuedBy(issuer);
     info.setExpectedAudience(parseAudiences(audiences));
     info.setPublicKeyLocation(publicKeyLocation);
+    // Same as quarkus-oidc on REST: an unknown key id refetches the JWKS at most every 10 minutes.
+    info.setForcedJwksRefreshInterval(10);
     return new DefaultJWTParser(info);
   }
 

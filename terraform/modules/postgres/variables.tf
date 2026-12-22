@@ -90,3 +90,9 @@ variable "replica_promoted" {
   type        = bool
   default     = false
 }
+
+variable "password_rotation_days" {
+  description = "Age at which the next apply replaces the database password."
+  type        = number
+  default     = 90
+}

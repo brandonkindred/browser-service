@@ -51,6 +51,7 @@ quarkus:
     password: "${DATABASE_PASSWORD:browser_service}"
     jdbc:
       url: "${DATABASE_URL:jdbc:postgresql://localhost:5432/browser_service}"
+      max-lifetime: "30M"
   hibernate-orm:
     database:
       generation: "validate"
@@ -107,7 +108,12 @@ mp:
       publickey:
         location: "${OIDC_JWKS_URI:${OIDC_ISSUER_URI:https://securetoken.google.com/replace-me}/.well-known/jwks.json}"
 '%prod':
+  browserservice:
+    database:
+      password-file: "${DATABASE_PASSWORD_FILE:}"
   quarkus:
+    datasource:
+      credentials-provider: "secret-file"
     http:
       cors:
         origins: "${CORS_ALLOWED_ORIGINS:}"

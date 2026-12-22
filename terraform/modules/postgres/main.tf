@@ -1,4 +1,20 @@
+terraform {
+  required_providers {
+    time = {
+      source  = "hashicorp/time"
+      version = ">= 0.9.0, < 1.0.0"
+    }
+  }
+}
+
+# Rotation happens on the first apply after this expires (RB-012).
+resource "time_rotating" "db_password" {
+  rotation_days = var.password_rotation_days
+}
+
 resource "random_password" "db" {
+  keepers = { rotation = time_rotating.db_password.id }
+
   length  = 32
   special = true
   # Cloud SQL accepts most special chars but exclude ones that complicate
@@ -52,6 +68,12 @@ resource "google_sql_database_instance" "this" {
       enable_private_path_for_google_cloud_services = true
     }
 
+    # Every connection is logged, so a reconnect after rotation can be seen.
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
+
     user_labels = var.labels
   }
 }
@@ -76,6 +98,11 @@ resource "google_sql_database_instance" "replica" {
     disk_autoresize             = true
     availability_type           = var.replica_promoted ? var.availability_type : "ZONAL"
     deletion_protection_enabled = var.deletion_protection
+
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
 
     dynamic "backup_configuration" {
       for_each = var.replica_promoted ? [1] : []
@@ -137,6 +164,17 @@ resource "google_secret_manager_secret" "db_password" {
 resource "google_secret_manager_secret_version" "db_password" {
   secret      = google_secret_manager_secret.db_password.id
   secret_data = random_password.db.result
+
+  # Earlier versions stay readable, for rollback and for instances still
+  # holding one.
+  deletion_policy = "ABANDON"
+
+  # The API reads "latest", so publish only once the database accepts it.
+  depends_on = [google_sql_user.app, google_sql_user.replica]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "google_secret_manager_secret_iam_member" "accessor" {

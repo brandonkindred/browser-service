@@ -75,9 +75,20 @@ resource "google_cloud_run_service" "api" {
           value_from {
             secret_key_ref {
               name = var.database_password_secret_name
-              key  = var.database_password_secret_version
+              key  = "latest"
             }
           }
+        }
+
+        # Read for every new connection, so a rotated password needs no restart.
+        env {
+          name  = "DATABASE_PASSWORD_FILE"
+          value = "/secrets/database/password"
+        }
+
+        volume_mounts {
+          name       = "database-password"
+          mount_path = "/secrets/database"
         }
 
         env {
@@ -128,6 +139,17 @@ resource "google_cloud_run_service" "api" {
           content {
             name  = env.key
             value = env.value
+          }
+        }
+      }
+
+      volumes {
+        name = "database-password"
+        secret {
+          secret_name = var.database_password_secret_name
+          items {
+            key  = "latest"
+            path = "password"
           }
         }
       }
