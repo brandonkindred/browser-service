@@ -20,6 +20,7 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 - `modules/selenium/` — one Cloud Run service per Selenium replica (LookseeIaC-shaped).
 - `modules/browser_service/` — Cloud Run service for the API.
 - `modules/lb/` — global HTTPS load balancer and Cloud Armor policy.
+- `modules/proxy/` — Squid egress proxy for browser traffic.
 
 ## Prerequisites
 
@@ -132,6 +133,25 @@ Prod needs `lb_domains`; the plan fails without it. Internet clients, including 
 
 With no `allUsers` binding and no `browser_service_invoker_members`, prod also disables Cloud Run's invoker IAM check, because the load balancer cannot present an identity token. The boundary is then ingress (only the load balancer and VPC-internal callers) plus the API's own authentication. Naming invoker members keeps the check on, and callers must then send a Google identity token in addition to passing app authentication.
 
+## Browser egress proxy
+
+Every Selenium browser sends its traffic through Squid, which returns 403 for private (RFC1918, `100.64.0.0/10`, `fc00::/7`), loopback, link-local and metadata destinations. This also covers requests made by JavaScript run through `/sessions/{id}/execute`.
+
+```mermaid
+flowchart LR
+  B[Chrome on Selenium] -->|internal LB :3128| S[Squid]
+  S -->|Cloud NAT| I([Public sites])
+  S -.403.-> P[Private, loopback, metadata]
+```
+
+Chrome is pinned to the proxy by a managed policy mounted into each Selenium service, which client capabilities and command-line flags can't override.
+
+- **Allowlist:** set `egress_allowed_domains` to limit browsers to those domains. It applies to the whole stack, not per session.
+- **Logs:** Cloud Logging, log name `squid_access_<environment>`. Denials are counted per rule in `logging.googleapis.com/user/squid_denial_total` in prod, and `squid_denial_total_<environment>` elsewhere, so environments can share a project.
+- **Boundary:** the policy controls Chrome. It doesn't stop other processes in a Selenium container, which still have direct internet egress. Use a Chrome-based `selenium_image` that reads `/etc/opt/chrome/policies`.
+
+After the first apply, check from a session: `http://metadata.google.internal/computeMetadata/v1/`, `http://10.0.0.1/` and a `fetch` of `http://169.254.169.254/` must all fail, and a public site must load.
+
 ## How the pieces connect
 
 ```mermaid
@@ -185,6 +205,7 @@ The default footprint isn't free:
 - 10 Cloud Run Selenium services with `min_instances = 1` (each holds one warm Chrome container).
 - 1 Cloud Run browser-service API with `min_instances = 1`.
 - 1 Serverless VPC Access connector (2× e2-micro).
+- 2 `e2-small` Squid instances plus an internal load balancer (`egress_proxy_instance_count`).
 
 For dev / smoke testing, drop `selenium_instance_count` to `1` and set both API and Selenium `min_instances` to `0` (override in `terraform.tfvars` via the relevant variables).
 

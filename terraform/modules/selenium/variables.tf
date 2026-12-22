@@ -86,6 +86,18 @@ variable "invoker_members" {
   default     = []
 }
 
+variable "chrome_policy_secret_name" {
+  description = "Secret holding a Chrome managed policy to mount. Empty mounts nothing."
+  type        = string
+  default     = ""
+}
+
+variable "chrome_policy_secret_version" {
+  description = "Pinned version of the Chrome policy secret."
+  type        = string
+  default     = ""
+}
+
 variable "environment_variables" {
   description = "Extra environment variables to inject into the Selenium container."
   type        = map(string)

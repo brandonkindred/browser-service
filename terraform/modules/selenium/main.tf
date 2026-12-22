@@ -47,11 +47,35 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
         # Selenium 4 uses the /status endpoint for liveness, but Cloud Run
         # only requires the container to listen on $PORT — the standalone
         # image already does that on 4444. Extra env left as a hook.
+        # Chrome managed policy that forces all browser traffic through the
+        # egress proxy.
+        dynamic "volume_mounts" {
+          for_each = var.chrome_policy_secret_name != "" ? [1] : []
+          content {
+            name       = "chrome-policy"
+            mount_path = "/etc/opt/chrome/policies/managed"
+          }
+        }
+
         dynamic "env" {
           for_each = var.environment_variables
           content {
             name  = env.key
             value = env.value
+          }
+        }
+      }
+
+      dynamic "volumes" {
+        for_each = var.chrome_policy_secret_name != "" ? [1] : []
+        content {
+          name = "chrome-policy"
+          secret {
+            secret_name = var.chrome_policy_secret_name
+            items {
+              key  = var.chrome_policy_secret_version
+              path = "proxy.json"
+            }
           }
         }
       }

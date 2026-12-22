@@ -197,6 +197,28 @@ variable "lb_waf_preview" {
 }
 
 #########################
+# Browser egress proxy
+#########################
+
+variable "enable_egress_proxy" {
+  description = "Route all browser traffic through a Squid proxy that blocks internal destinations. Disabling it removes the SSRF perimeter; only do so in throwaway environments."
+  type        = bool
+  default     = true
+}
+
+variable "egress_allowed_domains" {
+  description = "If non-empty, browsers may only reach these domains. A leading dot includes subdomains."
+  type        = list(string)
+  default     = []
+}
+
+variable "egress_proxy_instance_count" {
+  description = "Number of Squid instances."
+  type        = number
+  default     = 2
+}
+
+#########################
 # Selenium (Cloud Run, fan-out)
 #########################
 
