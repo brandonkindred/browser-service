@@ -32,8 +32,8 @@ locals {
 
   # Default network names include `environment` so multiple stacks can share a
   # project without collisions. tfvars can still override any of these.
-  vpc_name           = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
-  subnet_name        = coalesce(var.subnet_name, "browser-service-subnet-${var.environment}")
+  vpc_name    = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
+  subnet_name = coalesce(var.subnet_name, "browser-service-subnet-${var.environment}")
   # Serverless VPC Access connector names are capped at 25 chars, so this
   # default uses a short prefix. The `environment` variable is validated at
   # 12 chars, which keeps `bs-conn-<env>` (8 + env) safely under the limit.
@@ -281,9 +281,11 @@ module "lb" {
   domains                = var.lb_domains
   blocked_region_codes   = var.lb_blocked_region_codes
   waf_preview            = var.lb_waf_preview
-  dr_region              = var.dr_region
-  dr_service_name        = one(module.dr_browser_service[*].service_name)
-  serve_from_dr          = var.dr_failover
+
+  internal_scanner_ip_ranges = var.lb_internal_scanner_ip_ranges
+  dr_region                  = var.dr_region
+  dr_service_name            = one(module.dr_browser_service[*].service_name)
+  serve_from_dr              = var.dr_failover
 
   depends_on = [google_project_service.required]
 }
