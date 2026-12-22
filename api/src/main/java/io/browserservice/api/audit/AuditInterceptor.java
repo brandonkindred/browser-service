@@ -40,10 +40,8 @@ public class AuditInterceptor {
   Object around(InvocationContext context) throws Exception {
     Audited audited = context.getMethod().getAnnotation(Audited.class);
     Target target = Target.of(context.getParameters());
-    SessionHandle handle = lookUp(target.sessionId);
-    if (handle != null && target.url != null) {
-      handle.auditUrl(target.url);
-    }
+    // Only the owner's events may read or change the URL the session remembers.
+    SessionHandle handle = lookUpOwned(target);
     String url = target.url != null || handle == null ? target.url : handle.auditUrl();
 
     Object result;
@@ -60,6 +58,10 @@ public class AuditInterceptor {
       write(audited, target, url, AuditOutcome.FAILURE, e.getClass().getSimpleName());
       throw e;
     }
+    // Remembered only once the browser has been sent there: a rejected URL was never loaded.
+    if (handle != null && target.url != null) {
+      handle.auditUrl(target.url);
+    }
     if (!audited.failuresOnly()) {
       if (result instanceof NavigateResponse navigation
           && navigation.status() != NavigateStatus.LOADED) {
@@ -71,8 +73,15 @@ public class AuditInterceptor {
     return result;
   }
 
-  private SessionHandle lookUp(UUID sessionId) {
-    return sessionId == null ? null : registry.get().find(sessionId).orElse(null);
+  private SessionHandle lookUpOwned(Target target) {
+    if (target.sessionId == null) {
+      return null;
+    }
+    return registry
+        .get()
+        .find(target.sessionId)
+        .filter(handle -> handle.owner().equals(target.caller))
+        .orElse(null);
   }
 
   private void write(

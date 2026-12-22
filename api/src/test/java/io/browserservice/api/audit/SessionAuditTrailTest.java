@@ -84,7 +84,7 @@ class SessionAuditTrailTest {
 
     post("alice", session + "/navigate", "{\"url\":\"" + PAGE + "\"}", 200);
     post("alice", session + "/navigate", "{\"url\":\"http://169.254.169.254/latest\"}", 400);
-    post("mallory", session + "/navigate", "{\"url\":\"" + PAGE + "\"}", 403);
+    post("mallory", session + "/navigate", "{\"url\":\"http://93.184.216.35/evil\"}", 403);
     post("alice", session + "/dom/remove", "{\"preset\":\"GDPR\"}", 204);
     given()
         .header("Authorization", "Bearer " + TestTokens.mint("alice"))
@@ -116,11 +116,15 @@ class SessionAuditTrailTest {
     assertThat(events.get(2).get("reason").asText()).isEqualTo("METADATA");
     assertThat(events.get(3).get("caller_id").asText()).isEqualTo("test-tenant:mallory");
 
+    // Neither the blocked URL nor another caller's replaces the one the owner loaded.
+    assertThat(events.get(4).get("target_url").asText())
+        .isEqualTo(navigate.get("target_url").asText());
+
     JsonNode close = events.get(5);
     assertThat(close.get("action").asText()).isEqualTo("session.close");
     assertThat(close.get("request_id").asText()).isEqualTo("req-close");
     assertThat(close.get("client_ip").asText()).isEqualTo("203.0.113.9");
-    assertThat(close.get("target_url").asText()).startsWith("http://");
+    assertThat(close.get("target_url").asText()).isEqualTo(navigate.get("target_url").asText());
   }
 
   private static void post(String subject, String path, String body, int status) {

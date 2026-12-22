@@ -167,15 +167,13 @@ public class WebDriverProxyResource {
     if (command.isEmpty()) {
       return proxyService.forward(method, sessionId, subPath, body, caller);
     }
-    // Looked up before forwarding: a DELETE removes the session.
-    WebDriverSession session = proxyService.findSession(sessionId).orElse(null);
-    String url = session == null ? null : session.auditUrl();
-    if ("url".equals(subPath)) {
-      url = commands.navigationUrl(body);
-      if (session != null && session.owner().equals(caller)) {
-        session.auditUrl(url);
-      }
-    }
+    // Looked up before forwarding: a DELETE removes the session. Only the owner's events may read
+    // or change the URL it remembers.
+    WebDriverSession session =
+        proxyService.findSession(sessionId).filter(s -> s.owner().equals(caller)).orElse(null);
+    boolean navigation = "url".equals(subPath);
+    String url =
+        navigation ? commands.navigationUrl(body) : session == null ? null : session.auditUrl();
     ProxyResponse response;
     try {
       response = proxyService.forward(method, sessionId, subPath, body, caller);
@@ -188,6 +186,9 @@ public class WebDriverProxyResource {
       throw e;
     }
     boolean ok = response.statusCode() < 400;
+    if (ok && navigation && session != null) {
+      session.auditUrl(url);
+    }
     record(
         command.get(),
         ok ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,

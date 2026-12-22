@@ -49,8 +49,9 @@ The table is partitioned by day on `timestamp` and clustered by `caller_id`.
 | `request_id` | STRING | | `X-Request-Id`, or one per WebSocket command. Empty for expiry. |
 | `insert_id` | STRING | | Cloud Logging entry id. |
 
-`target_url` is the URL the client asked for. If a click or script then moves the page, later events
-still carry the requested URL. User info and known secret query parameters (`token`, `api_key` and so
+On a `NAVIGATE` row, `target_url` is the URL the client asked for. Later rows repeat the last URL the
+session's owner navigated to successfully. If a click or script then moves the page, they still carry
+that URL. User info and known secret query parameters (`token`, `api_key` and so
 on) and JWTs are masked. **Other personal data in a URL is kept**, so treat the column as PII.
 
 ### Client address
