@@ -197,6 +197,22 @@ variable "lb_waf_preview" {
 }
 
 #########################
+# Static egress IPs
+#########################
+
+variable "nat_ip_keys" {
+  description = "Suffixes of the static NAT IPs in service (at least 2). See the README before changing: customers allowlist these addresses."
+  type        = list(string)
+  default     = ["a", "b"]
+}
+
+variable "nat_draining_ip_keys" {
+  description = "Suffixes of NAT IPs being retired."
+  type        = list(string)
+  default     = []
+}
+
+#########################
 # Browser egress proxy
 #########################
 

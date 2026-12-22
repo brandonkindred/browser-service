@@ -27,3 +27,8 @@ output "private_vpc_connection" {
   description = "Service networking connection (used as a depends_on target for Cloud SQL private IP)."
   value       = google_service_networking_connection.private_vpc_connection.id
 }
+
+output "nat_ip_addresses" {
+  description = "Static egress IPs in service."
+  value       = [for k in var.nat_ip_keys : google_compute_address.nat[k].address]
+}

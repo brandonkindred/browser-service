@@ -46,3 +46,25 @@ variable "connector_cidr" {
     error_message = "connector_cidr must be a valid /28 CIDR block (e.g. 10.8.0.0/28). Serverless VPC Access connectors require exactly /28."
   }
 }
+
+variable "nat_ip_keys" {
+  description = "Suffixes of the static NAT IPs in service, one address each."
+  type        = list(string)
+  default     = ["a", "b"]
+
+  validation {
+    condition     = length(distinct(var.nat_ip_keys)) >= 2
+    error_message = "Keep at least 2 NAT IPs in service for redundancy."
+  }
+}
+
+variable "nat_draining_ip_keys" {
+  description = "Suffixes being retired: no new connections, existing ones finish."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = length(setintersection(var.nat_draining_ip_keys, var.nat_ip_keys)) == 0
+    error_message = "A NAT IP can't be both in service and draining."
+  }
+}

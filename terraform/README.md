@@ -152,6 +152,21 @@ Chrome is pinned to the proxy by a managed policy mounted into each Selenium ser
 
 After the first apply, check from a session: `http://metadata.google.internal/computeMetadata/v1/`, `http://10.0.0.1/` and a `fetch` of `http://169.254.169.254/` must all fail, and a public site must load.
 
+## Static egress IPs
+
+Browser traffic leaves through Squid and then Cloud NAT, from the addresses in `terraform output egress_ip_addresses` (two by default). Customers allowlist them; publish them in [`docs/egress-ips.md`](../docs/egress-ips.md). With `enable_egress_proxy = false`, browsers don't use these IPs.
+
+Switching an existing stack from automatic to static NAT IPs drops open outbound connections, so apply it in a quiet period.
+
+**Changing IPs.** Never just rename or remove a key: that releases an address customers still allow.
+
+1. Add new keys alongside the old ones, e.g. `nat_ip_keys = ["a", "b", "c", "d"]`, apply, and publish the new addresses.
+2. Give customers time to add them. Traffic may use the new addresses as soon as step 1 applies, so announce first if they can't tolerate failures.
+3. Move the old keys: `nat_ip_keys = ["c", "d"]`, `nat_draining_ip_keys = ["a", "b"]`, and apply. New connections use only the new addresses.
+4. Once old connections have ended, set `nat_draining_ip_keys = []` and apply to release the old addresses.
+
+To announce addresses before any traffic uses them, first reserve only the addresses, with the new keys added to `nat_ip_keys`: `terraform apply -target='module.vpc.google_compute_address.nat'`. The NAT is unchanged until the next full apply.
+
 ## How the pieces connect
 
 ```mermaid
