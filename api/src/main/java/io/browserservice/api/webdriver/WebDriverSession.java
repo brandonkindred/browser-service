@@ -2,6 +2,8 @@ package io.browserservice.api.webdriver;
 
 import io.browserservice.api.session.CallerId;
 import java.time.Instant;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Tracks a WebDriver session created through the proxy endpoint. Maps the grid's WebDriver session
@@ -15,6 +17,7 @@ public final class WebDriverSession {
   private final Instant created;
   private volatile Instant lastUsed;
   private volatile String lastUrl;
+  private final Lock commandOrder = new ReentrantLock();
 
   /** Creates a new tracked session with timestamps set to now. */
   public WebDriverSession(String wdSessionId, CallerId sessionOwner, String gridUrl) {
@@ -48,6 +51,11 @@ public final class WebDriverSession {
   /** Returns the instant when this session was last used. */
   public Instant lastUsedAt() {
     return lastUsed;
+  }
+
+  /** Held around an audited command so the URL it records is the page it ran on. */
+  Lock auditLock() {
+    return commandOrder;
   }
 
   /** Last URL navigated to, for the audit trail. */

@@ -159,7 +159,6 @@ public class WebDriverProxyResource {
     audit.record(AuditType.CREATE, "wd.session.create", outcome, caller, sessionId, null, reason);
   }
 
-  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private ProxyResponse forwardAudited(
       String method, String sessionId, String subPath, byte[] body) {
     CallerId caller = caller();
@@ -171,6 +170,27 @@ public class WebDriverProxyResource {
     // or change the URL it remembers.
     WebDriverSession session =
         proxyService.findSession(sessionId).filter(s -> s.owner().equals(caller)).orElse(null);
+    // Audited commands of a session run one at a time. Closing does not wait for them.
+    if (session == null || command.get().type() == AuditType.CLOSE) {
+      return forwardAndRecord(command.get(), session, method, sessionId, subPath, body);
+    }
+    session.auditLock().lock();
+    try {
+      return forwardAndRecord(command.get(), session, method, sessionId, subPath, body);
+    } finally {
+      session.auditLock().unlock();
+    }
+  }
+
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private ProxyResponse forwardAndRecord(
+      WebDriverAudit.Command command,
+      WebDriverSession session,
+      String method,
+      String sessionId,
+      String subPath,
+      byte[] body) {
+    CallerId caller = caller();
     boolean navigation = "url".equals(subPath);
     String url =
         navigation ? commands.navigationUrl(body) : session == null ? null : session.auditUrl();
@@ -178,11 +198,11 @@ public class WebDriverProxyResource {
     try {
       response = proxyService.forward(method, sessionId, subPath, body, caller);
     } catch (SessionForbiddenException e) {
-      record(command.get(), AuditOutcome.DENIED, caller, sessionId, url, "SessionForbidden");
+      record(command, AuditOutcome.DENIED, caller, sessionId, url, "SessionForbidden");
       throw e;
     } catch (RuntimeException e) {
       String reason = e.getClass().getSimpleName();
-      record(command.get(), AuditOutcome.FAILURE, caller, sessionId, url, reason);
+      record(command, AuditOutcome.FAILURE, caller, sessionId, url, reason);
       throw e;
     }
     boolean ok = response.statusCode() < 400;
@@ -190,7 +210,7 @@ public class WebDriverProxyResource {
       session.auditUrl(url);
     }
     record(
-        command.get(),
+        command,
         ok ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
         caller,
         sessionId,
