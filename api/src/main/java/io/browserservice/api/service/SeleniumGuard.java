@@ -20,9 +20,9 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * {@code @Retry} and {@code @Timeout} on the public service method when appropriate.
  *
  * <p><strong>Coverage gap:</strong> several other WebDriver call sites (notably {@code
- * CaptureService}, {@code AlertService}, {@code SessionService.describe}, and the WS watchers)
- * currently bypass this guard. Widening coverage is tracked separately; treat the breaker /
- * bulkhead as protecting BrowserOperations / ElementOperations only.
+ * CaptureService}, {@code SessionService.describe}, and the WS watchers) currently bypass this
+ * guard. Widening coverage is tracked separately; treat the breaker / bulkhead as protecting
+ * BrowserOperations, ElementOperations and {@link AlertService}'s request paths only.
  *
  * <p><strong>Known limitation:</strong> SmallRye {@code @Timeout} uses {@code Thread.interrupt()}
  * on the worker thread. Selenium's HTTP client doesn't respond to interrupts, so when a caller's
