@@ -10,7 +10,7 @@ fi
 
 findings=$(jq -r '
   .Results[]? | .Vulnerabilities[]?
-  | ([.CVSS[]? | .V40Score, .V3Score | numbers] | max) as $score
+  | ([.CVSS[]? | .V40Score, .V3Score, .V2Score | numbers] | max) as $score
   | select(if $score == null then .Severity == "HIGH" or .Severity == "CRITICAL"
            else $score >= 7.0 end)
   | [.VulnerabilityID, ($score // .Severity | tostring), .PkgName, .InstalledVersion,

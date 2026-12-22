@@ -272,6 +272,21 @@ jobs:
           path: trivy-reports/
           if-no-files-found: warn
 
+      # publish-image pushes these bytes: a rebuild could pull newer base images.
+      - name: Save the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: docker save browser-service-api:ci | gzip > image.tar.gz
+
+      - name: Upload the scanned image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: scanned-image
+          path: image.tar.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
   publish-image:
     name: publish-image
     # Only main, and only an image whose scans passed.
@@ -285,24 +300,29 @@ jobs:
     env:
       COSIGN_IMAGE: gcr.io/projectsigstore/cosign@sha256:68839b7f13dac5a6744a5d8818e984dd39183374e37855c19e14d623d9bc9037 # v2.6.1
     steps:
-      - uses: actions/checkout@v4
-
       - uses: actions/download-artifact@v4
         with:
           name: sbom
           path: sbom
 
-      - name: Build and push image
+      - uses: actions/download-artifact@v4
+        with:
+          name: scanned-image
+
+      - name: Push the scanned image
         run: |
+          docker load -i image.tar.gz
           echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
-          docker build -t "ghcr.io/${{ github.repository }}:${{ github.sha }}" .
+          docker tag browser-service-api:ci "ghcr.io/${{ github.repository }}:${{ github.sha }}"
           docker push "ghcr.io/${{ github.repository }}:${{ github.sha }}"
 
       # Attaches the SBOM only. Signing and attestations belong to issue #96.
       - name: Attach SBOM with Cosign
         run: |
+          # A loaded image can carry digests for other names too: take the ghcr.io one.
           ref="$(docker image inspect "ghcr.io/${{ github.repository }}:${{ github.sha }}" \
-            --format '{{index .RepoDigests 0}}')"
+            --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+            | grep -m1 "^ghcr.io/${{ github.repository }}@")"
           docker run --rm --user "$(id -u)" -e DOCKER_CONFIG=/docker \
             -v "$HOME/.docker:/docker:ro" -v "$PWD/sbom:/sbom:ro" \
             "$COSIGN_IMAGE" attach sbom --sbom /sbom/bom.json --type cyclonedx "$ref"
