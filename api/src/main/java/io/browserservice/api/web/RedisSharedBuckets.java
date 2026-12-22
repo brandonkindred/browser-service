@@ -23,12 +23,17 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * Bucket4j buckets in Redis, stored under {@code bucket:<tenant>:<subject>} and expired once they
- * would be full again. Does nothing when {@code REDIS_HOSTS} is unset.
+ * Bucket4j buckets in Redis, stored under {@code bucket:<rpm>-<burst>:<tenant>:<subject>} and
+ * expired once they would be full again. Does nothing when {@code REDIS_HOSTS} is unset.
+ *
+ * <p>The limits are part of the key because Redis keeps a bucket's original configuration; a
+ * changed setting therefore starts fresh buckets instead of being ignored for active callers.
  *
  * <p>A Redis failure must not stall or fail requests: calls time out quickly, the answer is then
  * "unavailable" (so the caller limits locally), and Redis is left alone for a short while.
@@ -45,6 +50,7 @@ public class RedisSharedBuckets implements SharedBuckets {
 
   private final Optional<RedisURI> uri;
   private final Counter errors;
+  private final Lock connecting = new ReentrantLock();
   private RedisClient client;
   private volatile ProxyManager<String> buckets;
   private volatile long retryAtNanos = System.nanoTime();
@@ -70,10 +76,14 @@ public class RedisSharedBuckets implements SharedBuckets {
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   @Override
   public OptionalLong tryConsume(CallerId caller, long requestsPerMinute, long burst) {
-    if (uri.isEmpty() || System.nanoTime() - retryAtNanos < 0) {
+    if (uri.isEmpty() || backingOff()) {
       return OptionalLong.empty();
     }
     try {
+      ProxyManager<String> store = connect();
+      if (store == null) {
+        return OptionalLong.empty();
+      }
       BucketConfiguration configuration =
           BucketConfiguration.builder()
               .addLimit(
@@ -81,9 +91,11 @@ public class RedisSharedBuckets implements SharedBuckets {
                       limit.capacity(burst).refillGreedy(requestsPerMinute, Duration.ofMinutes(1)))
               .build();
       ConsumptionProbe probe =
-          connect()
+          store
               .builder()
-              .build(KEY_PREFIX + caller.value(), () -> configuration)
+              .build(
+                  KEY_PREFIX + requestsPerMinute + "-" + burst + ":" + caller.value(),
+                  () -> configuration)
               .tryConsumeAndReturnRemaining(1);
       return OptionalLong.of(probe.isConsumed() ? 0 : probe.getNanosToWaitForRefill());
     } catch (RuntimeException e) {
@@ -94,15 +106,25 @@ public class RedisSharedBuckets implements SharedBuckets {
     }
   }
 
+  private boolean backingOff() {
+    return System.nanoTime() - retryAtNanos < 0;
+  }
+
+  /**
+   * Returns the store, connecting on first use. Only one thread connects at a time; the rest get
+   * {@code null} at once rather than queueing behind an attempt that may be about to time out.
+   */
   // The connection lives as long as the client, whose shutdown closes it.
   @SuppressWarnings("PMD.CloseResource")
   private ProxyManager<String> connect() {
     ProxyManager<String> current = buckets;
-    if (current != null) {
+    if (current != null || !connecting.tryLock()) {
       return current;
     }
-    synchronized (this) {
-      if (buckets == null) {
+    boolean failed = true;
+    try {
+      // The attempt this thread raced with may have just failed.
+      if (buckets == null && !backingOff()) {
         if (client == null) {
           client = RedisClient.create(uri.orElseThrow());
           client.setOptions(
@@ -121,7 +143,14 @@ public class RedisSharedBuckets implements SharedBuckets {
                 .requestTimeout(TIMEOUT)
                 .build();
       }
+      failed = false;
       return buckets;
+    } finally {
+      // Set the back-off before releasing the lock, so no waiting thread retries straight away.
+      if (failed) {
+        retryAtNanos = System.nanoTime() + RETRY_AFTER_FAILURE_NANOS;
+      }
+      connecting.unlock();
     }
   }
 

@@ -201,7 +201,7 @@ Circuit breakers, bulkheads, retries and timeouts around WebDriver calls are doc
 
 Each caller (JWT `tenant_id` + `sub`) may make 100 requests per minute to `/v1/*`, with a burst of 20. Beyond that the API answers `429` with `Retry-After` and counts `bs_rate_limit_exceeded_total{caller}`. Tune with `browserservice.rate-limit.{enabled,requests-per-minute,burst}`.
 
-- With `REDIS_HOSTS` set (Terraform does this), buckets live in Redis under `bucket:*` and the limit holds across pods. Without it, or while Redis is unreachable, each pod limits independently, so a caller can reach up to N times the limit across N instances.
+- With `REDIS_HOSTS` set (Terraform does this), buckets live in Redis under `bucket:*` and the limit holds across pods. Changing the limits starts fresh buckets. Without it, or while Redis is unreachable, each pod limits independently, so a caller can reach up to N times the limit across N instances.
 - `/wd/hub` is not limited, because a single `RemoteWebDriver` script sends far more than 100 commands a minute.
 - WebSocket frames are not limited.
 
