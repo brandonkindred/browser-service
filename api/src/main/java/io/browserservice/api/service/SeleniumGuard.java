@@ -22,19 +22,11 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * screenshots, user JS). Callers apply a {@link WebDriverRetryPolicies} policy to the public
  * service method when appropriate.
  *
- * <p><strong>Coverage gap:</strong> some WebDriver call sites (notably {@code
- * SessionService.describe} and the WS watchers) currently bypass this guard. Widening coverage is
- * tracked separately.
+ * <p><strong>Not covered:</strong> {@code SessionService}, the WS watchers and the WebDriver proxy
+ * do not run under this guard.
  *
- * <p><strong>Known limitation:</strong> SmallRye {@code @Timeout} uses {@code Thread.interrupt()}
- * on the worker thread. Selenium's HTTP client doesn't respond to interrupts, so when a caller's
- * {@code @Timeout} fires, the underlying Selenium call keeps running until its own HTTP read
- * timeout (60s by default; see {@code browserservice.selenium.read-timeout-ms}). During that gap
- * the bulkhead permit and per-session lock are still held by the zombie thread. Subsequent requests
- * to the same session can see {@code SessionBusyException}, and four concurrent zombies fully
- * saturate the bulkhead. Mitigations would require moving the guard to {@code @Asynchronous} (with
- * the cost of ThreadLocal/context-propagation work) or lowering the Selenium HTTP read timeout
- * (with the cost of killing legitimate slow operations).
+ * <p>Timeouts, retries, bulkheads and their limitations are described in {@code
+ * docs/fault-tolerance.md}.
  */
 @ApplicationScoped
 public class SeleniumGuard {
