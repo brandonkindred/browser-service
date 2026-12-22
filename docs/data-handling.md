@@ -1,0 +1,78 @@
+# Data handling
+
+## Session audit trail
+
+Every session lifecycle event is recorded in BigQuery, table `audit_logs.session_events` in prod
+(`audit_logs_<environment>.session_events` elsewhere). Rows are kept for 7 years.
+
+```mermaid
+flowchart LR
+    API[API on Cloud Run] -- JSON line on stdout --> Logging[Cloud Logging]
+    Logging -- log sink --> Topic[Pub/Sub topic]
+    Topic -- message transform --> BQ[(BigQuery session_events)]
+    Topic -. rejected 20 times .-> DLQ[Dead letter]
+```
+
+Terraform: `terraform/modules/audit`. Delivery is at least once, so deduplicate on `insert_id`.
+
+### What is recorded
+
+| Event type | Written for |
+|---|---|
+| `CREATE` | A session starts, including the short-lived one behind `/v1/capture`. Also failed attempts. |
+| `NAVIGATE` | Navigation, including a capture's. URLs stopped by the SSRF guard appear with outcome `BLOCKED`. |
+| `DOM_ACTION` | Element actions, touch, scroll, mouse move, DOM removal, script execution, alert response. |
+| `SCREENSHOT` | Page and element screenshots, and captures. |
+| `CLOSE` | The client closes the session, or it expires. |
+
+REST, WebSocket and `/wd/hub` are all covered. Reads (page source, status, viewport, element find,
+alert state) are not events. Script bodies, typed input and page content are never recorded.
+
+### Schema
+
+The table is partitioned by day on `timestamp` and clustered by `caller_id`.
+
+| Column | Type | PII | Meaning |
+|---|---|---|---|
+| `timestamp` | TIMESTAMP | | When the event happened (UTC). |
+| `event_type` | STRING | | See above. |
+| `action` | STRING | | Operation, e.g. `element.action` or `wd.url`. |
+| `outcome` | STRING | | `SUCCESS`, `FAILURE`, `BLOCKED` (SSRF guard) or `DENIED` (not the session's owner). |
+| `reason` | STRING | | SSRF block reason, navigation status or exception class. |
+| `caller_id` | STRING | yes | `tenant_id:sub`. |
+| `tenant_id` | STRING | | Tenant. |
+| `session_id` | STRING | | Browser session. Empty on the `NAVIGATE` and `SCREENSHOT` rows of a capture: join on `request_id`. |
+| `jti` | STRING | | Access token id. Empty for `/wd/hub` (API keys) and expiry. |
+| `client_ip` | STRING | yes | See [client address](#client-address). |
+| `forwarded_for` | STRING | yes | Raw `X-Forwarded-For`. |
+| `target_url` | STRING | yes | URL navigated to. Later events of the session repeat the last one. |
+| `request_id` | STRING | | `X-Request-Id`, or one per WebSocket command. Empty for expiry. |
+| `insert_id` | STRING | | Cloud Logging entry id. |
+
+On a `NAVIGATE` row, `target_url` is the URL the client asked for. Later rows repeat the last URL the
+session's owner navigated to successfully. If a click or script then moves the page, they still carry
+that URL. User info and known secret query parameters (`token`, `api_key` and so
+on) and JWTs are masked. **Other personal data in a URL is kept**, so treat the column as PII.
+
+### Client address
+
+Clients can put anything at the start of `X-Forwarded-For`. The API takes the entry
+`browserservice.audit.trusted-proxy-hops` from the end: `1` for Cloud Run alone, `2` behind the load
+balancer. Terraform sets this from `lb_domains`. Outside prod the `run.app` URL stays reachable
+beside the load balancer, and requests sent there can forge `client_ip`.
+
+### Querying
+
+```sql
+SELECT * FROM `audit_logs.session_events`
+WHERE caller_id = 'tenant:subject' AND DATE(timestamp) = CURRENT_DATE()
+ORDER BY timestamp;
+```
+
+### Access and copies
+
+- Column descriptions and the `contains_pii` table label mark personal data. They do not restrict
+  access: that is whoever has BigQuery read access on the dataset.
+- The same lines are also kept in Cloud Logging's `_Default` bucket for its retention period
+  (30 days unless changed). Restrict log access accordingly.
+- Deleting one person's rows before they expire needs a manual `DELETE` statement.

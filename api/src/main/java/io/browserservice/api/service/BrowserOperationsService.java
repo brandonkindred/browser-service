@@ -4,6 +4,8 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.ScreenshotPng;
 import com.looksee.browser.utils.HtmlUtils;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.DomRemovePreset;
 import io.browserservice.api.dto.DomRemoveRequest;
 import io.browserservice.api.dto.ExecuteRequest;
@@ -58,6 +60,7 @@ public class BrowserOperationsService {
     this.renderer = renderer;
   }
 
+  @Audited(value = AuditType.NAVIGATE, action = "navigate")
   public NavigateResponse navigate(UUID sessionId, CallerId caller, NavigateRequest req) {
     // Authorize first so an unauthenticated caller can't use differential 400 vs 403 responses
     // to probe whether arbitrary hostnames resolve to internal IPs.
@@ -71,9 +74,12 @@ public class BrowserOperationsService {
                   try {
                     DriverOps ops = h.ops();
                     ops.navigateTo(req.url());
+                    // Under the lock, so later operations see the URL in execution order.
+                    h.auditUrl(req.url());
                     ops.waitForPageToLoad();
                     return new NavigateResponse(h.driver().getCurrentUrl(), NavigateStatus.LOADED);
                   } catch (TimeoutException e) {
+                    h.auditUrl(req.url());
                     return new NavigateResponse(safeUrl(h.driver()), NavigateStatus.TIMEOUT);
                   } catch (WebDriverException e) {
                     // Real driver failures (UnreachableBrowserException etc.) must reach the
@@ -140,6 +146,7 @@ public class BrowserOperationsService {
                 }));
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "scroll")
   public ScrollOffset scroll(UUID sessionId, CallerId caller, ScrollRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(
@@ -153,6 +160,7 @@ public class BrowserOperationsService {
                 }));
   }
 
+  @Audited(value = AuditType.SCREENSHOT, action = "screenshot.page")
   @ApplyFaultTolerance(WebDriverRetryPolicies.RETRY)
   public ScreenshotPng pageScreenshot(
       UUID sessionId, CallerId caller, io.browserservice.api.dto.ScreenshotStrategy strategy) {
@@ -171,6 +179,7 @@ public class BrowserOperationsService {
                 }));
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "dom.remove")
   public void removeDom(UUID sessionId, CallerId caller, DomRemoveRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     if (handle.isMobile()) {
@@ -197,6 +206,7 @@ public class BrowserOperationsService {
         });
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "mouse.move")
   public void moveMouse(UUID sessionId, CallerId caller, MouseMoveRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     if (handle.isMobile()) {
@@ -223,6 +233,7 @@ public class BrowserOperationsService {
         });
   }
 
+  @Audited(value = AuditType.DOM_ACTION, action = "script.execute")
   public ExecuteResponse executeScript(UUID sessionId, CallerId caller, ExecuteRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
     return guard.execute(

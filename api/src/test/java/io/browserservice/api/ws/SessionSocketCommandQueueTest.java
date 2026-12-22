@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import io.quarkus.websockets.next.CloseReason;
@@ -82,7 +83,8 @@ class SessionSocketCommandQueueTest {
             props(),
             connection,
             openConnections,
-            jwtParser);
+            jwtParser,
+            new ClientAddress(1));
     socket.onOpen();
   }
 

@@ -25,6 +25,7 @@ public final class SessionHandle {
   private final BrowserType browserType;
   private final Instant createdAt;
   private volatile Instant lastUsedAt;
+  private volatile String auditUrl;
   private final Duration idleTtl;
   private final Duration absoluteTtl;
   private final ElementHandleRegistry elements;
@@ -65,6 +66,15 @@ public final class SessionHandle {
       Duration idleTtl,
       Duration absoluteTtl) {
     return new SessionHandle(UUID.randomUUID(), owner, null, device, type, idleTtl, absoluteTtl);
+  }
+
+  /** Last URL requested through navigate, for the audit trail. */
+  public String auditUrl() {
+    return auditUrl;
+  }
+
+  public void auditUrl(String url) {
+    this.auditUrl = url;
   }
 
   public UUID id() {

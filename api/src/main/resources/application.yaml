@@ -88,7 +88,14 @@ quarkus:
   log:
     console:
       filter: "access-log-redaction"
+    handler:
+      console:
+        audit:
+          format: "%s%n"
     category:
+      browserservice.audit:
+        handlers: "audit"
+        use-parent-handlers: false
       io.smallrye.openapi.runtime.scanner.spi:
         level: "ERROR"
         min-level: "ERROR"
@@ -140,6 +147,8 @@ mp:
         issuer: "https://server.example.com"
         audiences: "https://server.example.com"
 browserservice:
+  audit:
+    trusted-proxy-hops: 1
   rate-limit:
     enabled: true
     requests-per-minute: 100

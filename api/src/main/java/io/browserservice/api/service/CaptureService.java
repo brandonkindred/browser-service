@@ -4,6 +4,8 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.ScreenshotPng;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.Audited;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
@@ -65,6 +67,9 @@ public class CaptureService {
     this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
 
+  @Audited(
+      value = {AuditType.NAVIGATE, AuditType.SCREENSHOT},
+      action = "capture")
   public CaptureResponse capture(CaptureRequest req, CallerId caller) {
     urlValidator.validate(req.url());
     ScreenshotStrategy strategy =
@@ -96,6 +101,7 @@ public class CaptureService {
                     try {
                       DriverOps ops = sess.ops();
                       ops.navigateTo(req.url());
+                      sess.auditUrl(req.url());
                       ops.waitForPageToLoad();
 
                       ElementStateResponse element = resolveElement(sess, xpath);

@@ -20,6 +20,7 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 - `modules/selenium/` — one Cloud Run service per Selenium replica (LookseeIaC-shaped).
 - `modules/browser_service/` — Cloud Run service for the API.
 - `modules/lb/` — global HTTPS load balancer and Cloud Armor policy.
+- `modules/audit/` — session audit trail into BigQuery (see [data handling](../docs/data-handling.md)).
 - `modules/proxy/` — Squid egress proxy for browser traffic.
 - `modules/redis/` — Memorystore Redis and its AUTH string in Secret Manager.
 - `modules/region_network/` — subnets, connector and NAT for a second region.
@@ -39,6 +40,7 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
    - `roles/iam.serviceAccountAdmin`
    - `roles/iam.serviceAccountUser` (needed to attach the runtime service account to Cloud Run revisions — `iam.serviceAccounts.actAs`)
    - `roles/iam.securityAdmin`
+   - `roles/logging.configWriter`, `roles/pubsub.admin` and `roles/bigquery.admin` (audit trail; skip with `enable_session_audit = false`)
 4. A published browser-service container image — Artifact Registry, GHCR, or Docker Hub all work. Set `browser_service_image` to its pullable reference.
 
 ## Usage

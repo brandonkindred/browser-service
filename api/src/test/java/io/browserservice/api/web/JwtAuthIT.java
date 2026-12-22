@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 @QuarkusTestResource(OidcWiremockTestResource.class)
 @TestProfile(JwtAuthIT.AuthTestProfile.class)
-class JwtAuthIT {
+public class JwtAuthIT {
 
   @Test
   void unauthenticatedRequestIsRejected() {
@@ -154,6 +154,7 @@ class JwtAuthIT {
     given().when().get("/metrics").then().statusCode(org.hamcrest.Matchers.not(equalTo(401)));
   }
 
+  /** H2 and mocked OIDC: no external services. */
   public static class AuthTestProfile implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
