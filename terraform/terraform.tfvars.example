@@ -51,3 +51,7 @@ labels = {
 # Redis memory sizing.
 # redis_max_active_sessions     = 1000
 # redis_rate_limit_bucket_count = 100000
+
+# Warm standby region (see docs/runbooks/RB-010-regional-failover.md).
+# dr_region                 = "us-east4"
+# dr_selenium_min_instances = 0

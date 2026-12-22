@@ -42,3 +42,8 @@ output "password_secret_version_number" {
   description = "Version number (e.g. \"1\") of the Secret Manager secret created in this run. Pinned by callers so a stray secret-version add doesn't desync the runtime credential."
   value       = google_secret_manager_secret_version.db_password.version
 }
+
+output "replica_private_ip_address" {
+  description = "Private IP of the DR replica. Null without one; unchanged by promotion."
+  value       = one(google_sql_database_instance.replica[*].private_ip_address)
+}

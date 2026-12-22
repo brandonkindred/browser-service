@@ -398,3 +398,47 @@ variable "redis_rate_limit_bucket_count" {
   type        = number
   default     = 100000
 }
+
+#########################
+# Disaster recovery
+#########################
+
+variable "dr_region" {
+  description = "Region for the warm standby (e.g. us-east4). Empty (the default) creates none."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.dr_region != var.region
+    error_message = "dr_region must differ from region."
+  }
+}
+
+variable "dr_failover" {
+  description = "Serve from the DR region: promotes the database replica, lets the DR API write, and points the load balancer at it. Follow RB-010."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = !var.dr_failover || var.dr_region != ""
+    error_message = "dr_failover needs dr_region."
+  }
+}
+
+variable "dr_subnet_cidr" {
+  description = "Subnet range in the DR region."
+  type        = string
+  default     = "10.20.0.0/20"
+}
+
+variable "dr_connector_cidr" {
+  description = "/28 range for the DR VPC connector."
+  type        = string
+  default     = "10.9.0.0/28"
+}
+
+variable "dr_selenium_min_instances" {
+  description = "Warm instances per standby Selenium replica."
+  type        = number
+  default     = 0
+}

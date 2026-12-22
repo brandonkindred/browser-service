@@ -134,6 +134,23 @@ resource "google_compute_region_network_endpoint_group" "api" {
   }
 }
 
+# Standby region. Always registered, attached to the backend only on failover.
+resource "google_compute_region_network_endpoint_group" "dr" {
+  count = var.dr_region != "" ? 1 : 0
+
+  project               = var.project_id
+  name                  = "${var.name}-neg-dr"
+  region                = var.dr_region
+  network_endpoint_type = "SERVERLESS"
+
+  cloud_run {
+    service = var.dr_service_name
+  }
+}
+
+# Exactly one region at a time: with two serverless backends the load balancer
+# would send each user to the nearest, including to a read-only standby.
+#
 # No health_checks or timeout_sec: serverless NEG backends support neither.
 # Instance health is covered by the Cloud Run liveness probe on /healthz.
 resource "google_compute_backend_service" "api" {
@@ -143,7 +160,7 @@ resource "google_compute_backend_service" "api" {
   security_policy       = google_compute_security_policy.this.id
 
   backend {
-    group = google_compute_region_network_endpoint_group.api.id
+    group = var.serve_from_dr ? google_compute_region_network_endpoint_group.dr[0].id : google_compute_region_network_endpoint_group.api.id
   }
 
   log_config {
