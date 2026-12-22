@@ -109,3 +109,15 @@ variable "labels" {
   type        = map(string)
   default     = {}
 }
+
+variable "proxy_image" {
+  description = "nginx image for the authenticating reverse proxy."
+  type        = string
+  default     = "nginx:1.27-alpine"
+}
+
+variable "proxy_port" {
+  description = "Ingress port of the authenticating reverse proxy. Must differ from the Selenium port."
+  type        = number
+  default     = 8080
+}

@@ -1,5 +1,6 @@
 package io.browserservice.api.service;
 
+import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.HubStatus;
 import io.browserservice.api.dto.ReadinessResponse;
@@ -11,6 +12,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -65,8 +67,14 @@ public class ReadinessService {
               baseUrl.endsWith("/")
                   ? baseUrl.substring(0, baseUrl.length() - 1) + statusPath
                   : baseUrl + statusPath);
-      HttpRequest req = HttpRequest.newBuilder(uri).GET().timeout(PROBE_TIMEOUT).build();
-      HttpResponse<Void> resp = http.send(req, HttpResponse.BodyHandlers.discarding());
+      HttpRequest.Builder req = HttpRequest.newBuilder(uri).GET().timeout(PROBE_TIMEOUT);
+      Optional<String> authorization = SeleniumCredentials.authorizationFor(uri);
+      authorization.ifPresent(value -> req.header("Authorization", value));
+      HttpResponse<Void> resp = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
+      // A rejected credential means the hub is unusable, even though it answered.
+      if (authorization.isPresent() && resp.statusCode() == 401) {
+        return false;
+      }
       return resp.statusCode() >= 200 && resp.statusCode() < 500;
     } catch (Exception e) {
       log.debug("readiness probe failed for {}: {}", baseUrl, e.toString());

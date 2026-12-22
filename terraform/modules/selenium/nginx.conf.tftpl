@@ -1,0 +1,23 @@
+# Rendered by Terraform. Contains this replica's credential.
+map $http_authorization $selenium_authorized {
+  default 0;
+  "~^${authorization_pattern}$" 1;
+}
+
+server {
+  listen ${port};
+  client_max_body_size 64m;
+
+  location / {
+    if ($selenium_authorized = 0) {
+      return 401;
+    }
+
+    proxy_pass http://127.0.0.1:${selenium_port};
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header Connection "";
+    proxy_set_header Authorization "";
+    proxy_read_timeout ${timeout_seconds}s;
+  }
+}

@@ -86,6 +86,16 @@ resource "google_cloud_run_service" "api" {
         }
 
         env {
+          name = "SELENIUM_GRID_TOKENS"
+          value_from {
+            secret_key_ref {
+              name = var.selenium_tokens_secret_name
+              key  = var.selenium_tokens_secret_version
+            }
+          }
+        }
+
+        env {
           name  = "REDIS_HOSTS"
           value = var.redis_url
         }
