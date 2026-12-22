@@ -13,6 +13,11 @@ output "lb_ip_address" {
   value       = one(module.lb[*].ip_address)
 }
 
+output "egress_proxy_url" {
+  description = "Internal URL of the browser egress proxy. Null when disabled."
+  value       = one(module.proxy[*].proxy_url)
+}
+
 output "browser_service_name" {
   description = "Cloud Run service name for the browser-service API."
   value       = module.browser_service.service_name

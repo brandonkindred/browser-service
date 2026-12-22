@@ -32,6 +32,10 @@ postgres_deletion_protection = false
 # lb_blocked_region_codes = []
 # lb_waf_preview          = true
 
+# Browser egress proxy (on by default).
+# egress_allowed_domains      = [".example.com"]
+# egress_proxy_instance_count = 1
+
 labels = {
   owner = "platform"
 }

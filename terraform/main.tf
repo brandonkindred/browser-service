@@ -47,6 +47,8 @@ resource "google_project_service" "required" {
     "servicenetworking.googleapis.com",
     "iam.googleapis.com",
     "artifactregistry.googleapis.com",
+    "logging.googleapis.com",
+    "monitoring.googleapis.com",
   ])
 
   project            = var.project_id
@@ -146,6 +148,28 @@ resource "google_secret_manager_secret_iam_member" "webdriver_api_keys_accessor"
   member    = "serviceAccount:${google_service_account.api_runtime.email}"
 }
 
+# Every browser request leaves through this proxy, which denies private,
+# loopback, link-local and metadata destinations.
+module "proxy" {
+  source = "./modules/proxy"
+  count  = var.enable_egress_proxy ? 1 : 0
+
+  project_id                    = var.project_id
+  region                        = var.region
+  environment                   = var.environment
+  name                          = "bs-proxy-${var.environment}"
+  network_id                    = module.vpc.network_id
+  subnet_id                     = module.vpc.subnet_id
+  client_cidrs                  = [var.connector_cidr]
+  browser_service_account_email = google_service_account.selenium_runtime.email
+  allowed_domains               = var.egress_allowed_domains
+  instance_count                = var.egress_proxy_instance_count
+  labels                        = local.base_labels
+
+  # Instances install packages through Cloud NAT at boot.
+  depends_on = [google_project_service.required, module.vpc]
+}
+
 # Fan out N Selenium standalone-chrome Cloud Run services. Each is the same
 # pattern as LookseeIaC/GCP/modules/selenium, just provisioned `count` times
 # with a stable per-replica name.
@@ -173,6 +197,12 @@ module "selenium" {
   # iam.allowedPolicyMemberDomains, set selenium_invoker_members = [].
   invoker_members = var.selenium_invoker_members
   labels          = local.base_labels
+
+  chrome_policy_secret_name    = var.enable_egress_proxy ? module.proxy[0].chrome_policy_secret_name : ""
+  chrome_policy_secret_version = var.enable_egress_proxy ? module.proxy[0].chrome_policy_secret_version : ""
+
+  # The secret's IAM grant must exist before a revision mounts it.
+  depends_on = [module.proxy]
 }
 
 # Without a load balancer, LB-only ingress would leave the API unreachable from

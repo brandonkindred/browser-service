@@ -1,0 +1,41 @@
+#!/bin/bash
+# The quoted heredocs keep the shell from expanding anything in the config files.
+set -euo pipefail
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get install -y squid curl
+
+curl -sSfO https://dl.google.com/cloudagents/add-google-cloud-ops-agent-repo.sh
+bash add-google-cloud-ops-agent-repo.sh --also-install
+
+cat > /etc/squid/clients.txt <<'CLIENTS'
+${client_cidrs}
+CLIENTS
+
+cat > /etc/squid/allowlist.conf <<'ALLOWLIST'
+${allowlist_conf}
+ALLOWLIST
+
+cat > /etc/squid/squid.conf <<'SQUID'
+${squid_conf}
+SQUID
+
+cat > /etc/google-cloud-ops-agent/config.yaml <<'OPS'
+logging:
+  receivers:
+    squid_access:
+      type: files
+      include_paths: [/var/log/squid/access.log]
+  processors:
+    squid_json:
+      type: parse_json
+  service:
+    pipelines:
+      squid:
+        receivers: [squid_access]
+        processors: [squid_json]
+OPS
+
+squid -k parse
+systemctl restart squid
+systemctl restart google-cloud-ops-agent
