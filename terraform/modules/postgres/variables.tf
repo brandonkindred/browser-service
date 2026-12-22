@@ -37,9 +37,14 @@ variable "disk_size_gb" {
 }
 
 variable "availability_type" {
-  description = "ZONAL for single-zone (cheaper) or REGIONAL for HA."
+  description = "REGIONAL for a standby in a second zone with automatic failover, or ZONAL for single-zone (cheaper)."
   type        = string
-  default     = "ZONAL"
+  default     = "REGIONAL"
+
+  validation {
+    condition     = contains(["REGIONAL", "ZONAL"], var.availability_type)
+    error_message = "availability_type must be REGIONAL or ZONAL."
+  }
 }
 
 variable "network_id" {

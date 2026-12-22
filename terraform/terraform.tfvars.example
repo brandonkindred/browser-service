@@ -21,6 +21,9 @@ selenium_cpu_allocation    = "2"
 postgres_tier         = "db-custom-1-3840"
 postgres_disk_size_gb = 20
 
+# Defaults to REGIONAL (HA). Uncomment in dev to roughly halve the instance cost.
+# postgres_availability_type = "ZONAL"
+
 # Set false in non-prod environments so `terraform destroy` actually works.
 postgres_deletion_protection = false
 
