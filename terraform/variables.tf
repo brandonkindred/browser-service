@@ -382,3 +382,19 @@ variable "browser_service_cors_allowed_origins" {
     error_message = "Each origin must be scheme://host[:port], with no wildcard, path or trailing slash."
   }
 }
+
+#########################
+# Memorystore Redis
+#########################
+
+variable "redis_max_active_sessions" {
+  description = "Peak concurrent sessions, used to size Redis memory."
+  type        = number
+  default     = 1000
+}
+
+variable "redis_rate_limit_bucket_count" {
+  description = "Peak live rate-limit buckets, used to size Redis memory."
+  type        = number
+  default     = 100000
+}

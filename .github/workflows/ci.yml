@@ -36,7 +36,7 @@ jobs:
       - name: Test module policies
         working-directory: terraform/modules
         run: |
-          for module in postgres lb proxy vpc; do
+          for module in postgres lb proxy vpc redis; do
             terraform -chdir="$module" init -backend=false -input=false
             terraform -chdir="$module" test
           done

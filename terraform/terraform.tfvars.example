@@ -47,3 +47,7 @@ labels = {
 
 # Browser origins allowed to call the API cross-origin. Empty (default) = same-origin only.
 # browser_service_cors_allowed_origins = ["https://app.example.com"]
+
+# Redis memory sizing.
+# redis_max_active_sessions     = 1000
+# redis_rate_limit_bucket_count = 100000
