@@ -10,6 +10,7 @@ resource "google_cloud_run_service" "api" {
         "run.googleapis.com/client-name" = "terraform"
       },
       var.disable_invoker_check ? { "run.googleapis.com/invoker-iam-disabled" = "true" } : {},
+      var.binary_authorization ? { "run.googleapis.com/binary-authorization" = "default" } : {},
     )
     labels = var.labels
   }

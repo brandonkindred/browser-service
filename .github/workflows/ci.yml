@@ -36,7 +36,7 @@ jobs:
       - name: Test module policies
         working-directory: terraform/modules
         run: |
-          for module in postgres lb proxy vpc redis selenium region_network audit; do
+          for module in postgres lb proxy vpc redis selenium region_network audit binauth; do
             terraform -chdir="$module" init -backend=false -input=false
             terraform -chdir="$module" test
           done
@@ -237,6 +237,9 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Test the release script
+        run: scripts/release-image-test.sh
+
       - name: Package and generate SBOM
         run: ./mvnw -B -ntp -DskipTests package
 
@@ -297,6 +300,9 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write # keyless signing
+    outputs:
+      digest: ${{ steps.push.outputs.digest }}
     env:
       COSIGN_IMAGE: gcr.io/projectsigstore/cosign@sha256:68839b7f13dac5a6744a5d8818e984dd39183374e37855c19e14d623d9bc9037 # v2.6.1
     steps:
@@ -310,19 +316,96 @@ jobs:
           name: scanned-image
 
       - name: Push the scanned image
+        id: push
         run: |
           docker load -i image.tar.gz
           echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
           docker tag browser-service-api:ci "ghcr.io/${{ github.repository }}:${{ github.sha }}"
           docker push "ghcr.io/${{ github.repository }}:${{ github.sha }}"
-
-      # Attaches the SBOM only. Signing and attestations belong to issue #96.
-      - name: Attach SBOM with Cosign
-        run: |
           # A loaded image can carry digests for other names too: take the ghcr.io one.
           ref="$(docker image inspect "ghcr.io/${{ github.repository }}:${{ github.sha }}" \
             --format '{{range .RepoDigests}}{{println .}}{{end}}' \
             | grep -m1 "^ghcr.io/${{ github.repository }}@")"
+          echo "digest=${ref#*@}" >> "$GITHUB_OUTPUT"
+
+      - name: Attach SBOM with Cosign
+        run: |
+          ref="ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}"
           docker run --rm --user "$(id -u)" -e DOCKER_CONFIG=/docker \
             -v "$HOME/.docker:/docker:ro" -v "$PWD/sbom:/sbom:ro" \
             "$COSIGN_IMAGE" attach sbom --sbom /sbom/bom.json --type cyclonedx "$ref"
+
+      - name: Install Cosign from the pinned image
+        run: |
+          id="$(docker create "$COSIGN_IMAGE")"
+          docker cp "$id:/ko-app/cosign" "$RUNNER_TEMP/cosign"
+          docker rm "$id" > /dev/null
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Sign the image (keyless)
+        run: cosign sign --yes "ghcr.io/${{ github.repository }}@${{ steps.push.outputs.digest }}"
+
+  # SLSA Build L3: the provenance comes from an isolated reusable workflow.
+  # It has to be referenced by tag, not by commit, for verification to work.
+  provenance:
+    name: provenance
+    needs: publish-image
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      packages: write
+    uses: slsa-framework/slsa-github-generator/.github/workflows/generator_container_slsa3.yml@v2.1.0
+    with:
+      image: ghcr.io/${{ github.repository }}
+      digest: ${{ needs.publish-image.outputs.digest }}
+      registry-username: ${{ github.actor }}
+    secrets:
+      registry-password: ${{ secrets.GITHUB_TOKEN }}
+
+  # Verifies what was published. With the GCP variables set (terraform output
+  # release_ci_variables), also copies it to Artifact Registry and attests it.
+  release-image:
+    name: release-image
+    needs: [publish-image, provenance]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+      id-token: write # GCP workload identity
+    env:
+      COSIGN_IMAGE: gcr.io/projectsigstore/cosign@sha256:68839b7f13dac5a6744a5d8818e984dd39183374e37855c19e14d623d9bc9037 # v2.6.1
+      GCP_IMAGE_REPOSITORY: ${{ vars.GCP_IMAGE_REPOSITORY }}
+      GCP_ATTESTOR: ${{ vars.GCP_ATTESTOR }}
+      GCP_ATTESTOR_KEY_VERSION: ${{ vars.GCP_ATTESTOR_KEY_VERSION }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Cosign from the pinned image
+        run: |
+          id="$(docker create "$COSIGN_IMAGE")"
+          docker cp "$id:/ko-app/cosign" "$RUNNER_TEMP/cosign"
+          docker rm "$id" > /dev/null
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Log in to GHCR
+        run: echo '${{ secrets.GITHUB_TOKEN }}' | docker login ghcr.io -u '${{ github.actor }}' --password-stdin
+
+      - uses: google-github-actions/auth@v2
+        if: vars.GCP_IMAGE_REPOSITORY != ''
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        if: vars.GCP_IMAGE_REPOSITORY != ''
+        with:
+          install_components: beta
+
+      - name: Log in to Artifact Registry
+        if: vars.GCP_IMAGE_REPOSITORY != ''
+        run: gcloud auth configure-docker "${GCP_IMAGE_REPOSITORY%%/*}" --quiet
+
+      - name: Verify, copy and attest
+        run: scripts/release-image.sh "ghcr.io/${{ github.repository }}@${{ needs.publish-image.outputs.digest }}"
