@@ -15,7 +15,8 @@ public class GlobalExceptionHandler implements ExceptionMapper<Throwable> {
   // Keeping this explicit (rather than blanket-reading details on every error) prevents a future
   // ApiException that happens to put "retry_after_seconds" in details from accidentally growing a
   // Retry-After header.
-  private static final Set<String> RETRY_AFTER_CODES = Set.of("selenium_circuit_open");
+  private static final Set<String> RETRY_AFTER_CODES =
+      Set.of("selenium_circuit_open", RateLimitExceededException.CODE);
 
   @Override
   public Response toResponse(Throwable ex) {
