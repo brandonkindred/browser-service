@@ -11,20 +11,14 @@ A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 
 
 ## Layout
 
-```
-terraform/
-├── main.tf                          # Wires modules + enables APIs + creates the runtime service account.
-├── variables.tf                     # Top-level input variables.
-├── outputs.tf                       # API URL, grid URLs, DB info.
-├── providers.tf
-├── versions.tf
-├── terraform.tfvars.example
-└── modules/
-    ├── vpc/                         # Network, subnet, VPC connector, private services access.
-    ├── postgres/                    # Cloud SQL Postgres (private IP) + DB password in Secret Manager.
-    ├── selenium/                    # One Cloud Run service per Selenium replica (LookseeIaC-shaped).
-    └── browser_service/             # Cloud Run service for the Spring Boot API.
-```
+- `main.tf` — wires the modules, enables APIs, creates the runtime service accounts.
+- `variables.tf` / `outputs.tf` — top-level inputs; API URL, grid URLs, DB info.
+- `backend.tf` — GCS remote state (see [Remote state](#remote-state)).
+- `bootstrap/` — creates the state buckets; run once per project.
+- `modules/vpc/` — network, subnet, VPC connector, private services access.
+- `modules/postgres/` — Cloud SQL Postgres (private IP) and the DB password in Secret Manager.
+- `modules/selenium/` — one Cloud Run service per Selenium replica (LookseeIaC-shaped).
+- `modules/browser_service/` — Cloud Run service for the API.
 
 ## Prerequisites
 
@@ -49,7 +43,8 @@ cd terraform
 cp terraform.tfvars.example terraform.tfvars
 $EDITOR terraform.tfvars         # set project_id, image, etc.
 
-terraform init
+terraform init -backend-config="bucket=<project_id>-tfstate-dev"   # buckets: see "Remote state"
+terraform workspace select -or-create dev
 terraform plan
 terraform apply
 ```
@@ -70,6 +65,39 @@ Notes on the smoke-test request:
 - A bearer token is required: every `/v1/*` request carries an OIDC-signed JWT in `Authorization: Bearer <jwt>`. The `OIDC_ISSUER_URI` and `OIDC_AUDIENCE` env vars must be set on the Cloud Run service so quarkus-oidc knows which issuer to validate against; the token's `sub` + `tenant_id` claims become the caller identity. Issuers whose JWKS does **not** live at `${OIDC_ISSUER_URI}/.well-known/jwks.json` (Firebase / GCP Identity Platform publish keys under the `securetoken@system.gserviceaccount.com` JWKS endpoint; Keycloak uses `${issuer}/protocol/openid-connect/certs`) also need `OIDC_JWKS_URI` set explicitly — the WebSocket pipeline uses smallrye-jwt, which has no OIDC discovery and would otherwise reject WS upgrades for tokens that REST accepts.
 - Field names are snake-case on the wire (`browser_type`, not `browser`) because the API serializes with `SNAKE_CASE`.
 - Enum values are uppercase: `BrowserType` ∈ {`CHROME`, `FIREFOX`, `SAFARI`, `IE`, `ANDROID`, `IOS`}.
+
+## Remote state
+
+State lives in GCS, one versioned bucket per environment: `<project_id>-tfstate-dev`, `-staging` and `-prod`. Within a bucket, each workspace has its own object, `browser-service/<workspace>.tfstate`.
+
+Create the buckets once per project:
+
+```bash
+terraform -chdir=bootstrap init
+terraform -chdir=bootstrap apply -var="project_id=<project_id>"
+```
+
+The bootstrap config keeps its state in a local file (`bootstrap/terraform.tfstate`, git-ignored). Keep that file: without it you have to `terraform import` the buckets before changing them.
+
+Then pick an environment. Use the same name for the bucket suffix, the workspace and the `environment` variable:
+
+```bash
+terraform init -reconfigure -backend-config="bucket=<project_id>-tfstate-prod"
+terraform workspace select -or-create prod
+terraform apply -var="environment=prod"
+```
+
+`-reconfigure` switches buckets without copying state from one into the other. If you have local state from before this backend existed and want to keep it, run `terraform init -migrate-state` instead, from the workspace that state belongs to.
+
+**Locking.** The backend takes a lock for every operation that can write state. By default a second concurrent `apply` fails immediately with `Error acquiring the state lock`. To make it wait for the first one to finish, pass a timeout:
+
+```bash
+terraform apply -lock-timeout=20m
+```
+
+Only use `terraform force-unlock <lock_id>` after confirming that no run is still active.
+
+**Destroy protection.** The prod bucket has `prevent_destroy = true`, so `terraform destroy` in `bootstrap/` fails while that resource block is in the config. No bucket sets `force_destroy`, so a bucket holding state can't be deleted through Terraform.
 
 ## How the pieces connect
 
@@ -133,7 +161,6 @@ These are intentional gaps that match the MVP scope of the service itself:
 - No auth on the API (`browser_service_allow_public = true`). The README of the parent project covers this in the "Explicitly out of MVP" section.
 - No Cloud Armor / load balancer in front of the API — Cloud Run's default URL is the entry point.
 - No CI pipeline that pushes the container image. Build + push the image manually (or wire it up in the existing GitHub Actions workflow) and point `browser_service_image` at it.
-- No remote Terraform state backend. For shared environments, configure a GCS backend in `versions.tf` (`terraform { backend "gcs" { ... } }`).
 
 ## Secrets in Terraform state
 
@@ -141,7 +168,7 @@ Terraform manages the DB user, the generated password, and the Secret Manager ve
 
 For any non-throwaway environment:
 
-- **Use a GCS remote backend** with bucket-level IAM (read access restricted to the same principals who can run `terraform apply`).
+- **Restrict the state bucket with IAM** (read access limited to the same principals who can run `terraform apply`). State is stored in GCS; see [Remote state](#remote-state).
 - **Enable bucket-level CMEK** so the state object is encrypted with a key whose access is auditable.
 - **Don't commit `terraform.tfstate*` to the repo** — `.gitignore` already excludes it.
 - **Switch to Cloud SQL IAM auth** if you want to drop the password from state entirely. That requires app-side changes (Cloud SQL JDBC connector with IAM authentication) and is out of scope for this terraform PR.
