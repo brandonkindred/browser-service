@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: hashicorp/setup-terraform@v3
         with:
@@ -54,7 +54,7 @@ jobs:
     env:
       REDIS_TEST_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -229,7 +229,7 @@ jobs:
       # Pinned by digest: a moved tag must not change what runs here.
       TRIVY_IMAGE: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 # 0.77.0
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v4
         with:
@@ -380,7 +380,7 @@ jobs:
       GCP_ATTESTOR: ${{ vars.GCP_ATTESTOR }}
       GCP_ATTESTOR_KEY_VERSION: ${{ vars.GCP_ATTESTOR_KEY_VERSION }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Cosign from the pinned image
         run: |
