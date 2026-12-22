@@ -1,6 +1,7 @@
 package io.browserservice.api.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -20,13 +21,16 @@ import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.NoAlertPresentException;
+import org.openqa.selenium.NoSuchSessionException;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.remote.UnreachableBrowserException;
 
 class AlertServiceTest {
 
@@ -35,6 +39,7 @@ class AlertServiceTest {
 
   private SessionRegistry registry;
   private SessionLocks locks;
+  private SeleniumGuard guard;
   private AlertService service;
 
   @BeforeEach
@@ -49,7 +54,8 @@ class AlertServiceTest {
             Mockito.mock(DriverFactory.class),
             Mockito.mock(BrowserSessionTracker.class),
             props);
-    service = new AlertService(sessionService, locks);
+    guard = Mockito.spy(new SeleniumGuard());
+    service = new AlertService(sessionService, locks, guard);
   }
 
   @Test
@@ -190,6 +196,76 @@ class AlertServiceTest {
     service.respond(id, ALICE, new AlertRespondRequest(AlertChoice.ACCEPT, null));
     // No throw; no verification target.
     assertThat(true).isTrue();
+  }
+
+  @Test
+  void getAlertAndRespondRunUnderTheGuard() {
+    Browser browser = mock(Browser.class);
+    WebDriver driver = mock(WebDriver.class, Mockito.RETURNS_DEEP_STUBS);
+    when(browser.getDriver()).thenReturn(driver);
+    UUID id = register(browser);
+
+    service.getAlert(id, ALICE);
+    service.respond(id, ALICE, new AlertRespondRequest(AlertChoice.ACCEPT, null));
+
+    verify(guard, Mockito.times(2)).execute(Mockito.any());
+  }
+
+  @Test
+  void restPathsPropagateTransportFailuresFromAlertLookup() {
+    for (RuntimeException failure : transportFailures()) {
+      Browser browser = mock(Browser.class);
+      WebDriver driver = mock(WebDriver.class, Mockito.RETURNS_DEEP_STUBS);
+      when(browser.getDriver()).thenReturn(driver);
+      when(driver.switchTo().alert()).thenThrow(failure);
+      UUID id = register(browser);
+
+      assertThatThrownBy(() -> service.getAlert(id, ALICE)).isSameAs(failure);
+      assertThatThrownBy(
+              () -> service.respond(id, ALICE, new AlertRespondRequest(AlertChoice.ACCEPT, null)))
+          .isSameAs(failure);
+    }
+  }
+
+  @Test
+  void restPathsPropagateTransportFailuresFromAlertCalls() {
+    for (RuntimeException failure : transportFailures()) {
+      Browser browser = mock(Browser.class);
+      WebDriver driver = mock(WebDriver.class, Mockito.RETURNS_DEEP_STUBS);
+      when(browser.getDriver()).thenReturn(driver);
+      Alert alert = mock(Alert.class);
+      when(driver.switchTo().alert()).thenReturn(alert);
+      when(alert.getText()).thenThrow(failure);
+      Mockito.doThrow(failure).when(alert).sendKeys("x");
+      UUID id = register(browser);
+
+      assertThatThrownBy(() -> service.getAlert(id, ALICE)).isSameAs(failure);
+      assertThatThrownBy(
+              () -> service.respond(id, ALICE, new AlertRespondRequest(AlertChoice.ACCEPT, "x")))
+          .isSameAs(failure);
+      verify(alert, never()).accept();
+    }
+  }
+
+  @Test
+  void peekAlertSwallowsTransportFailures() {
+    for (RuntimeException failure : transportFailures()) {
+      Browser browser = mock(Browser.class);
+      WebDriver driver = mock(WebDriver.class, Mockito.RETURNS_DEEP_STUBS);
+      when(browser.getDriver()).thenReturn(driver);
+      Alert alert = mock(Alert.class);
+      when(driver.switchTo().alert()).thenReturn(alert).thenThrow(failure);
+      when(alert.getText()).thenThrow(failure);
+      SessionHandle handle = registry.get(register(browser));
+
+      assertThat(AlertService.peekAlert(handle)).isEqualTo(new AlertStateResponse(true, null));
+      assertThat(AlertService.peekAlert(handle)).isEqualTo(new AlertStateResponse(false, null));
+    }
+  }
+
+  private static List<RuntimeException> transportFailures() {
+    return List.of(
+        new UnreachableBrowserException("gone"), new NoSuchSessionException("no session"));
   }
 
   private UUID register(Browser browser) {
