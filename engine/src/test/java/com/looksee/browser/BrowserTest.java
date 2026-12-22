@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -314,6 +315,7 @@ public class BrowserTest {
     when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,0");
     browser.scrollToElement("//body/nav/a", mockElement);
     verify(driver).executeScript("window.scrollTo(0, 0)");
+    verify(driver, never()).executeScript(contains("scrollIntoView"), eq(mockElement));
   }
 
   @Test
@@ -321,6 +323,7 @@ public class BrowserTest {
     when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,0");
     browser.scrollToElement("//body/header/div", mockElement);
     verify(driver).executeScript("window.scrollTo(0, 0)");
+    verify(driver, never()).executeScript(contains("scrollIntoView"), eq(mockElement));
   }
 
   @Test
@@ -381,15 +384,16 @@ public class BrowserTest {
 
   @Test
   public void testScrollToElementWithNonNavXpath() {
-    // Element already at offset - loop should terminate immediately
-    when(mockElement.getLocation()).thenReturn(new Point(0, 0));
-    when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,0");
+    // Scroll offset never matches the element position; the call must still return after one scroll
+    when(mockElement.getLocation()).thenReturn(new Point(0, 500));
+    when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,120");
 
-    browser.setScrollOffsetY(0);
-    browser.scrollToElement("//body/div/section", mockElement);
+    assertTimeoutPreemptively(
+        Duration.ofSeconds(5), () -> browser.scrollToElement("//body/div/section", mockElement));
 
-    // getViewportScrollOffset should be called
-    verify(driver, atLeastOnce()).executeScript(contains("pageXOffset"));
+    verify(driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", mockElement);
+    verify(driver, never()).executeScript("window.scrollTo(0, 0)");
+    assertEquals(120, browser.getScrollOffsetY());
   }
 
   @Test
