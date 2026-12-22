@@ -39,6 +39,17 @@ resource "google_cloud_run_service" "api" {
           container_port = var.port
         }
 
+        # /healthz has no dependency checks, so a database outage does not
+        # restart the instance and drop its in-memory sessions.
+        liveness_probe {
+          http_get {
+            path = "/healthz"
+          }
+          initial_delay_seconds = 60
+          period_seconds        = 30
+          failure_threshold     = 3
+        }
+
         resources {
           limits = {
             memory = var.memory

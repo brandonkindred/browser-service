@@ -8,6 +8,11 @@ output "browser_service_webdriver_url" {
   value       = "${module.browser_service.service_url}/wd/hub"
 }
 
+output "lb_ip_address" {
+  description = "Load balancer IP to point lb_domains at. Null when no load balancer is created."
+  value       = one(module.lb[*].ip_address)
+}
+
 output "browser_service_name" {
   description = "Cloud Run service name for the browser-service API."
   value       = module.browser_service.service_name

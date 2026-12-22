@@ -175,6 +175,28 @@ variable "browser_service_invoker_members" {
 }
 
 #########################
+# Load balancer + Cloud Armor
+#########################
+
+variable "lb_domains" {
+  description = "Domains served by the global HTTPS load balancer. Empty (the default) creates no load balancer."
+  type        = list(string)
+  default     = []
+}
+
+variable "lb_blocked_region_codes" {
+  description = "ISO 3166-1 alpha-2 country codes Cloud Armor rejects with 403."
+  type        = list(string)
+  default     = []
+}
+
+variable "lb_waf_preview" {
+  description = "Log OWASP rule matches without blocking them. Useful while checking for false positives."
+  type        = bool
+  default     = false
+}
+
+#########################
 # Selenium (Cloud Run, fan-out)
 #########################
 
