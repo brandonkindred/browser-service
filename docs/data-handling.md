@@ -76,3 +76,29 @@ ORDER BY timestamp;
 - The same lines are also kept in Cloud Logging's `_Default` bucket for its retention period
   (30 days unless changed). Restrict log access accordingly.
 - Deleting one person's rows before they expire needs a manual `DELETE` statement.
+
+## Browser isolation between tenants
+
+A Selenium replica runs one session at a time (`SE_NODE_MAX_SESSIONS=1`), but serves one tenant after
+another. What keeps them apart:
+
+| Data | Protection |
+|---|---|
+| Cookies, localStorage, cache | ChromeDriver creates a new profile under `/tmp` for each session and deletes it when the session ends. No code sets `--user-data-dir`. |
+| Profile chosen by a client | `/wd/hub` accepts only listed browser options and switches, so a client cannot point Chrome at a shared directory or run commands on the replica. |
+| Replica filesystem, including downloads | The Chrome managed policy blocks `file://`. It is mounted with the egress proxy (`enable_egress_proxy`, on by default). |
+| The replica itself | Cloud Run second generation execution environment (a microVM). |
+
+A session that is not closed cleanly (the browser or replica crashes) can leave its profile in `/tmp`
+until the replica restarts. No later session is pointed at it.
+
+### Chrome's sandbox
+
+The stock `selenium/standalone-chrome` image starts Chrome with `--no-sandbox`, so a compromised page
+that escapes the renderer gets the whole container, including what a later session will use.
+`docker/selenium-sandboxed` builds the same image without the flag. It is opt-in, because Chrome does
+not start where the host refuses user namespaces and that has not been verified on Cloud Run:
+
+1. Build the image, push it to Artifact Registry, and set `selenium_image` to it in a non-production
+   environment.
+2. Open a session. If it starts, `ps` in the container shows no `--no-sandbox`.

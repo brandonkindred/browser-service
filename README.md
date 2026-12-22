@@ -306,6 +306,11 @@ Each triple maps a key to a caller identity (`tenant_id:subject`). The same 10-c
 
 > `/wd/hub/status` is unauthenticated — useful for health checks.
 
+> Grid browsers are shared between tenants, one session at a time, so a new session accepts only
+> common `goog:chromeOptions` and switches. Anything that could reach beyond the session
+> (`--user-data-dir`, `binary`, extensions, remote debugging) gets a `400`. The list is in
+> [`CapabilityGuard`](api/src/main/java/io/browserservice/api/webdriver/CapabilityGuard.java).
+
 ### Java (Selenium 4)
 
 **Basic Auth in the URL** — the most Selenium-native approach:

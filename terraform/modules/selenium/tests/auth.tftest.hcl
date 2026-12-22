@@ -40,3 +40,24 @@ run "only_the_proxy_takes_ingress" {
     error_message = "The token must be long."
   }
 }
+
+run "one_session_in_a_microvm" {
+  command = apply
+
+  variables {
+    environment_variables = { SE_NODE_MAX_SESSIONS = "4" }
+  }
+
+  assert {
+    condition     = google_cloud_run_service.selenium_standalone_chrome.template[0].metadata[0].annotations["run.googleapis.com/execution-environment"] == "gen2"
+    error_message = "Selenium must run in the second generation execution environment."
+  }
+
+  assert {
+    condition = flatten([
+      for c in google_cloud_run_service.selenium_standalone_chrome.template[0].spec[0].containers :
+      [for e in c.env : e.value if e.name == "SE_NODE_MAX_SESSIONS"]
+    ]) == ["1"]
+    error_message = "A replica must take one session at a time."
+  }
+}

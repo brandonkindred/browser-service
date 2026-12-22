@@ -61,8 +61,11 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
       annotations = {
         "run.googleapis.com/vpc-access-connector" = var.vpc_connector_name
         "run.googleapis.com/vpc-access-egress"    = "private-ranges-only"
-        "autoscaling.knative.dev/minScale"        = tostring(var.min_instances)
-        "autoscaling.knative.dev/maxScale"        = tostring(var.max_instances)
+        # Second generation is a microVM with a full Linux kernel, which
+        # Chrome's own sandbox needs. (gVisor is the first generation.)
+        "run.googleapis.com/execution-environment" = "gen2"
+        "autoscaling.knative.dev/minScale"         = tostring(var.min_instances)
+        "autoscaling.knative.dev/maxScale"         = tostring(var.max_instances)
         # Start nginx only once Selenium is listening.
         "run.googleapis.com/container-dependencies" = jsonencode({ "auth-proxy" = ["selenium"] })
       }
@@ -125,7 +128,8 @@ resource "google_cloud_run_service" "selenium_standalone_chrome" {
         }
 
         dynamic "env" {
-          for_each = var.environment_variables
+          # One session per replica, whatever the caller passes in.
+          for_each = merge(var.environment_variables, { SE_NODE_MAX_SESSIONS = "1" })
           content {
             name  = env.key
             value = env.value
