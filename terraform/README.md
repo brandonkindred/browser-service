@@ -139,6 +139,7 @@ flowchart TD
 | `selenium_instance_count` | `10` | Number of Selenium Cloud Run replicas. |
 | `selenium_image` | `selenium/standalone-chrome:4.27.0` | Override to match LookseeIaC's pinned `3.141.59` if you need legacy parity. |
 | `postgres_tier` | `db-custom-1-3840` | Bump for prod. |
+| `postgres_availability_type` | `REGIONAL` | HA with zonal failover. Set `ZONAL` in dev to save cost. |
 | `postgres_deletion_protection` | `true` | Set `false` in dev so `terraform destroy` works. |
 
 See `variables.tf` for the full list (autoscaling bounds, CPU/memory allocations, ingress, etc.).
@@ -147,7 +148,7 @@ See `variables.tf` for the full list (autoscaling bounds, CPU/memory allocations
 
 The default footprint isn't free:
 
-- 1 Cloud SQL Postgres `db-custom-1-3840` instance (~$50/mo idle).
+- 1 Cloud SQL Postgres `db-custom-1-3840` instance, `REGIONAL` by default (~$100/mo idle; ~$50/mo with `postgres_availability_type = "ZONAL"`).
 - 10 Cloud Run Selenium services with `min_instances = 1` (each holds one warm Chrome container).
 - 1 Cloud Run browser-service API with `min_instances = 1`.
 - 1 Serverless VPC Access connector (2× e2-micro).
@@ -177,6 +178,14 @@ That test covers this config, not instances changed or created outside it. To au
 gcloud sql instances list --project=<project_id> \
   --filter='settings.ipConfiguration.ipv4Enabled=true' --format='value(name)'
 ```
+
+## Cloud SQL availability and recovery
+
+- `REGIONAL` availability: a standby in a second zone takes over if the primary zone fails. This is not cross-region DR.
+- Point-in-time recovery is on, with 7 daily backups retained.
+- Maintenance window: Sunday 08:00 UTC, `stable` track.
+
+Changing availability on an existing instance restarts it, so apply that change in a quiet period.
 
 ## Secrets in Terraform state
 

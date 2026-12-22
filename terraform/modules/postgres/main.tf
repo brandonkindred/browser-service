@@ -31,6 +31,19 @@ resource "google_sql_database_instance" "this" {
       enabled                        = true
       point_in_time_recovery_enabled = true
       start_time                     = "03:00"
+
+      backup_retention_settings {
+        retained_backups = 7
+        retention_unit   = "COUNT"
+      }
+    }
+
+    # Sunday 08:00 UTC (early Sunday morning in the Americas), clear of the
+    # backup window that opens at 03:00.
+    maintenance_window {
+      day          = 7
+      hour         = 8
+      update_track = "stable"
     }
 
     ip_configuration {

@@ -84,6 +84,7 @@ module "postgres" {
   tier                  = var.postgres_tier
   disk_size_gb          = var.postgres_disk_size_gb
   deletion_protection   = var.postgres_deletion_protection
+  availability_type     = var.postgres_availability_type
   service_account_email = google_service_account.api_runtime.email
   labels                = local.base_labels
 

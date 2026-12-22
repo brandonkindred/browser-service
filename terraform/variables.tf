@@ -300,6 +300,12 @@ variable "postgres_disk_size_gb" {
   }
 }
 
+variable "postgres_availability_type" {
+  description = "Cloud SQL availability: REGIONAL (zonal failover, roughly double the instance cost) or ZONAL. Keep REGIONAL for prod."
+  type        = string
+  default     = "REGIONAL"
+}
+
 variable "postgres_deletion_protection" {
   description = "Whether Cloud SQL deletion protection is enabled. Keep on for prod."
   type        = bool
