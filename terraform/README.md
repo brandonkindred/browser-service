@@ -162,6 +162,22 @@ These are intentional gaps that match the MVP scope of the service itself:
 - No Cloud Armor / load balancer in front of the API — Cloud Run's default URL is the entry point.
 - No CI pipeline that pushes the container image. Build + push the image manually (or wire it up in the existing GitHub Actions workflow) and point `browser_service_image` at it.
 
+## Cloud SQL network exposure
+
+Cloud SQL has a private IP only. `modules/postgres/tests/private_ip.tftest.hcl` fails CI if the module gains a public IPv4 address or an authorized network:
+
+```bash
+terraform -chdir=modules/postgres init -backend=false
+terraform -chdir=modules/postgres test
+```
+
+That test covers this config, not instances changed or created outside it. To audit a live project, this command must print nothing:
+
+```bash
+gcloud sql instances list --project=<project_id> \
+  --filter='settings.ipConfiguration.ipv4Enabled=true' --format='value(name)'
+```
+
 ## Secrets in Terraform state
 
 Terraform manages the DB user, the generated password, and the Secret Manager version, so the password ends up in state in three places (`random_password.db.result`, `google_sql_user.app.password`, `google_secret_manager_secret_version.db_password.secret_data`). This is inherent to provisioning credentials with Terraform; the only way to avoid it is to externalize secret generation entirely (e.g. let an out-of-band tool create the SQL user + secret and then `terraform import` them).

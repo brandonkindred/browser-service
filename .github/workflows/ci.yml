@@ -14,6 +14,30 @@ permissions:
   pull-requests: write
 
 jobs:
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      - name: Validate
+        working-directory: terraform
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+      # Policy tests use mocked providers: no GCP credentials needed.
+      - name: Test Cloud SQL policy
+        working-directory: terraform/modules/postgres
+        run: |
+          terraform init -backend=false -input=false
+          terraform test
+
   build:
     name: build
     runs-on: ubuntu-latest
