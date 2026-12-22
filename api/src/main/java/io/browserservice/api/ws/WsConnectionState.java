@@ -2,7 +2,6 @@ package io.browserservice.api.ws;
 
 import io.browserservice.api.session.CallerId;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -23,7 +22,7 @@ public final class WsConnectionState {
   private final CallerId caller;
   private final String connectionId;
   private final String wsConnectionId;
-  private final ExecutorService commands;
+  private final SerialExecutor commands;
   private final Semaphore queue;
   private final AtomicLong lastActivityNanos;
 
@@ -40,7 +39,7 @@ public final class WsConnectionState {
       CallerId caller,
       String connectionId,
       String wsConnectionId,
-      ExecutorService commands,
+      SerialExecutor commands,
       Semaphore queue) {
     this.caller = caller;
     this.connectionId = connectionId;
@@ -63,7 +62,7 @@ public final class WsConnectionState {
     return wsConnectionId;
   }
 
-  public ExecutorService commands() {
+  public SerialExecutor commands() {
     return commands;
   }
 

@@ -17,6 +17,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.ws.SerialExecutor;
 import io.browserservice.api.ws.WsConnectionState;
 import io.browserservice.api.ws.WsSessionConnections;
 import java.time.Duration;
@@ -198,7 +199,7 @@ class WatcherCoordinatorTest {
         CallerId.of("test-tenant", "alice"),
         id,
         "ws-" + id,
-        Executors.newSingleThreadExecutor(),
+        new SerialExecutor(Runnable::run),
         new Semaphore(8));
   }
 
