@@ -29,6 +29,16 @@ run "rules_and_redirect" {
     error_message = "Rate limits must be 1000 rpm authenticated and 100 rpm anonymous."
   }
 
+  # The Cloud Armor API rejects capturing groups, which a mocked plan can't see.
+  assert {
+    condition = alltrue(flatten([
+      for r in google_compute_security_policy.this.rule : [
+        for m in r.match : [for e in m.expr : !can(regex("matches\\('[^']*\\([^?]", e.expression))]
+      ]
+    ]))
+    error_message = "Cloud Armor regexes must use non-capturing groups."
+  }
+
   assert {
     condition     = google_compute_url_map.http_redirect.default_url_redirect[0].https_redirect
     error_message = "HTTP must redirect to HTTPS."

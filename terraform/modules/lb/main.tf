@@ -8,7 +8,7 @@
 locals {
   # WebDriver script execution carries arbitrary JavaScript in the body, which
   # the injection rule sets would reject by design.
-  script_paths = "^(/v1/sessions/[^/]+|/wd/hub/session/[^/]+)/execute(/sync|/async)?$"
+  script_paths = "^(?:/v1/sessions/[^/]+|/wd/hub/session/[^/]+)/execute(?:/sync|/async)?$"
 
   injection_rules = {
     "sqli-stable" = 2000
@@ -31,7 +31,7 @@ resource "google_compute_security_policy" "this" {
       preview     = false
       match {
         expr {
-          expression = "origin.region_code.matches('^(${join("|", var.blocked_region_codes)})$')"
+          expression = "origin.region_code.matches('^(?:${join("|", var.blocked_region_codes)})$')"
         }
       }
     }
