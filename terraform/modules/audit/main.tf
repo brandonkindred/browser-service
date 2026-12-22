@@ -11,6 +11,10 @@ terraform {
       # message_transforms
       version = ">= 6.30.0, < 7.0.0"
     }
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = ">= 6.30.0, < 7.0.0"
+    }
   }
 }
 
@@ -40,6 +44,14 @@ locals {
 
 data "google_project" "this" {
   project_id = var.project_id
+}
+
+# Google creates the Pub/Sub service agent on first use, and roles cannot be
+# granted to one that does not exist yet. Ask for it before the grants below.
+resource "google_project_service_identity" "pubsub" {
+  provider = google-beta
+  project  = var.project_id
+  service  = "pubsub.googleapis.com"
 }
 
 resource "google_bigquery_dataset" "audit" {
@@ -116,6 +128,8 @@ resource "google_pubsub_topic_iam_member" "dead_letter" {
   topic   = google_pubsub_topic.dead_letter.name
   role    = "roles/pubsub.publisher"
   member  = local.pubsub_agent
+
+  depends_on = [google_project_service_identity.pubsub]
 }
 
 resource "google_bigquery_table_iam_member" "writer" {
@@ -124,6 +138,8 @@ resource "google_bigquery_table_iam_member" "writer" {
   table_id   = google_bigquery_table.session_events.table_id
   role       = "roles/bigquery.dataEditor"
   member     = local.pubsub_agent
+
+  depends_on = [google_project_service_identity.pubsub]
 }
 
 resource "google_pubsub_subscription" "bigquery" {
@@ -164,4 +180,6 @@ resource "google_pubsub_subscription_iam_member" "dead_letter_source" {
   subscription = google_pubsub_subscription.bigquery.name
   role         = "roles/pubsub.subscriber"
   member       = local.pubsub_agent
+
+  depends_on = [google_project_service_identity.pubsub]
 }
