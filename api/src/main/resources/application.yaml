@@ -148,6 +148,7 @@ browserservice:
   web-socket:
     path: "/v1/ws/sessions"
     command-queue-depth: 32
+    command-pool-size: 64
     idle-close-seconds: 300
     outbound-buffer-ki-b: 64
     send-time-limit-ms: 10000

@@ -2,9 +2,9 @@ package io.browserservice.api.ws;
 
 import io.browserservice.api.session.CallerId;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Per-WebSocket-connection state held by the {@link SessionSocket} bean for the lifetime of one
@@ -23,7 +23,7 @@ public final class WsConnectionState {
   private final CallerId caller;
   private final String connectionId;
   private final String wsConnectionId;
-  private final ExecutorService commands;
+  private final SerialExecutor commands;
   private final Semaphore queue;
   private final AtomicLong lastActivityNanos;
 
@@ -32,7 +32,7 @@ public final class WsConnectionState {
    * interleaved on the wire with watcher events or with another connection-side write. All outbound
    * sends must be serialized through this lock.
    */
-  private final Object writeLock = new Object();
+  private final ReentrantLock writeLock = new ReentrantLock();
 
   private volatile UUID boundSessionId;
 
@@ -40,7 +40,7 @@ public final class WsConnectionState {
       CallerId caller,
       String connectionId,
       String wsConnectionId,
-      ExecutorService commands,
+      SerialExecutor commands,
       Semaphore queue) {
     this.caller = caller;
     this.connectionId = connectionId;
@@ -63,7 +63,7 @@ public final class WsConnectionState {
     return wsConnectionId;
   }
 
-  public ExecutorService commands() {
+  public SerialExecutor commands() {
     return commands;
   }
 
@@ -71,7 +71,7 @@ public final class WsConnectionState {
     return queue;
   }
 
-  public Object writeLock() {
+  public ReentrantLock writeLock() {
     return writeLock;
   }
 

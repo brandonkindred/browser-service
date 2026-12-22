@@ -31,14 +31,15 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -61,12 +62,14 @@ public class SessionSocket {
   public static final int CALLER_UNIDENTIFIED = 4401;
   public static final int SESSION_FORBIDDEN_CODE = 4403;
   public static final int IDLE_TIMEOUT_CODE = 4408;
+  public static final int SEND_TIMEOUT_CODE = 1008;
 
   private static final Logger log = LoggerFactory.getLogger(SessionSocket.class);
 
   private final CommandDispatcher dispatcher;
   private final ObjectMapper mapper;
   private final ScheduledExecutorService scheduler;
+  private final ExecutorService commandPool;
   private final WatcherCoordinator watchers;
   private final EngineProperties.WebSocketProps props;
   private final WebSocketConnection connection;
@@ -81,6 +84,7 @@ public class SessionSocket {
       CommandDispatcher dispatcher,
       ObjectMapper mapper,
       @Named("webSocketScheduler") ScheduledExecutorService webSocketScheduler,
+      @Named("webSocketCommandPool") ExecutorService webSocketCommandPool,
       WatcherCoordinator watchers,
       EngineProperties props,
       WebSocketConnection connection,
@@ -89,6 +93,7 @@ public class SessionSocket {
     this.dispatcher = dispatcher;
     this.mapper = mapper;
     this.scheduler = webSocketScheduler;
+    this.commandPool = webSocketCommandPool;
     this.watchers = watchers;
     this.props = props.webSocket();
     this.connection = connection;
@@ -119,13 +124,12 @@ public class SessionSocket {
     }
 
     String connectionId = UUID.randomUUID().toString();
-    ThreadFactory tf = namedThreadFactory("ws-cmd-" + connectionId);
     this.state =
         new WsConnectionState(
             caller,
             connectionId,
             connection.id(),
-            Executors.newSingleThreadExecutor(tf),
+            new SerialExecutor(commandPool),
             new Semaphore(props.commandQueueDepth()));
 
     long idleNanos = TimeUnit.SECONDS.toNanos(props.idleCloseSeconds());
@@ -172,15 +176,21 @@ public class SessionSocket {
       return;
     }
 
-    conn.commands()
-        .submit(
-            () -> {
-              try {
-                dispatch(conn, payload);
-              } finally {
-                conn.queue().release();
-              }
-            });
+    try {
+      conn.commands()
+          .execute(
+              () -> {
+                try {
+                  dispatch(conn, payload);
+                } finally {
+                  conn.queue().release();
+                }
+              });
+    } catch (RejectedExecutionException e) {
+      // The connection closed under us, or the application is stopping.
+      conn.queue().release();
+      log.debug("ws command dropped connectionId={}: {}", conn.connectionId(), e.toString());
+    }
   }
 
   private void dispatch(WsConnectionState conn, String payload) {
@@ -264,9 +274,7 @@ public class SessionSocket {
     }
     try {
       String json = mapper.writeValueAsString(frame);
-      synchronized (conn.writeLock()) {
-        live.sendTextAndAwait(json);
-      }
+      WsOutbound.send(conn, live, sendTimeLimit(), List.of(() -> live.sendText(json)));
     } catch (Exception e) {
       log.warn("ws write failed connectionId={}: {}", conn.connectionId(), e.toString());
     }
@@ -301,14 +309,19 @@ public class SessionSocket {
     }
     // Atomic pair: header text frame + binary frame must arrive adjacent on the wire,
     // never interleaved with watcher events or another command response.
-    synchronized (conn.writeLock()) {
-      try {
-        live.sendTextAndAwait(headerJson);
-        live.sendBinaryAndAwait(Buffer.buffer(bytes));
-      } catch (Exception e) {
-        log.warn("ws binary write failed connectionId={}: {}", conn.connectionId(), e.toString());
-      }
+    try {
+      WsOutbound.send(
+          conn,
+          live,
+          sendTimeLimit(),
+          List.of(() -> live.sendText(headerJson), () -> live.sendBinary(Buffer.buffer(bytes))));
+    } catch (Exception e) {
+      log.warn("ws binary write failed connectionId={}: {}", conn.connectionId(), e.toString());
     }
+  }
+
+  private Duration sendTimeLimit() {
+    return Duration.ofMillis(props.sendTimeLimitMs());
   }
 
   private static String sha256Hex(byte[] bytes) {
@@ -347,14 +360,5 @@ public class SessionSocket {
     } catch (Exception e) {
       log.debug("ws close failed: {}", e.toString());
     }
-  }
-
-  private static ThreadFactory namedThreadFactory(String name) {
-    AtomicInteger counter = new AtomicInteger();
-    return r -> {
-      Thread t = new Thread(r, name + "-" + counter.incrementAndGet());
-      t.setDaemon(true);
-      return t;
-    };
   }
 }
