@@ -71,7 +71,7 @@ class AlertWatcherTest {
         .thenReturn(alert)
         .thenThrow(new NoAlertPresentException("no"));
 
-    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250, 50);
+    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250);
     watcher.tick(); // no alert
     watcher.tick(); // alert appears — emit
     watcher.tick(); // still present — suppress
@@ -90,7 +90,7 @@ class AlertWatcherTest {
     when(driver.switchTo().alert()).thenReturn(alert);
     when(alert.getText()).thenReturn("hi");
 
-    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250, 50);
+    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250);
     watcher.tick();
     watcher.tick();
     watcher.tick();
@@ -103,7 +103,7 @@ class AlertWatcherTest {
     when(driver.switchTo().alert()).thenThrow(new NoAlertPresentException("no"));
 
     java.time.Instant before = handle.lastUsedAt();
-    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250, 50);
+    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250);
     try {
       Thread.sleep(10);
     } catch (InterruptedException ignored) {
@@ -119,7 +119,7 @@ class AlertWatcherTest {
   @Test
   void skipsTickWhenLockUnavailable() {
     when(driver.switchTo().alert()).thenThrow(new NoAlertPresentException("no"));
-    // Hold the session lock from another thread; the watcher's tryLock(50ms) will fail.
+    // Hold the session lock from another thread; the watcher must skip.
     Thread holder =
         new Thread(
             () -> {
@@ -138,7 +138,7 @@ class AlertWatcherTest {
     } catch (InterruptedException ignored) {
     }
 
-    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250, 20);
+    AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250);
     watcher.tick();
 
     // Lock acquisition failed → no broadcast even though we'd expect rising-edge logic.

@@ -115,22 +115,16 @@ public class WatcherCoordinator {
   }
 
   private List<SessionEventWatcher> buildWatchers(UUID sessionId, SessionHandle handle) {
-    long lockTimeout = props.watcherLockTimeoutMs();
     List<SessionEventWatcher> out = new ArrayList<>(3);
     if (props.alertPushEnabled()) {
-      out.add(
-          new AlertWatcher(
-              sessionId, handle, locks, broadcaster, props.alertPollMs(), lockTimeout));
+      out.add(new AlertWatcher(sessionId, handle, locks, broadcaster, props.alertPollMs()));
     }
     if (props.consolePushEnabled()) {
-      out.add(
-          new BrowserLogDrain(
-              sessionId, handle, locks, broadcaster, props.consolePollMs(), lockTimeout));
+      out.add(new BrowserLogDrain(sessionId, handle, locks, broadcaster, props.consolePollMs()));
     }
     if (props.navigationPushEnabled()) {
       out.add(
-          new NavigationWatcher(
-              sessionId, handle, locks, broadcaster, props.navigationPollMs(), lockTimeout));
+          new NavigationWatcher(sessionId, handle, locks, broadcaster, props.navigationPollMs()));
     }
     return out;
   }

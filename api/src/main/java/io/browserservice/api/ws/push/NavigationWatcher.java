@@ -31,7 +31,6 @@ public final class NavigationWatcher implements SessionEventWatcher {
   private final SessionLocks locks;
   private final EventBroadcaster broadcaster;
   private final int periodMs;
-  private final long lockTimeoutMs;
   private final AtomicReference<Snapshot> previous = new AtomicReference<>();
 
   public NavigationWatcher(
@@ -39,14 +38,12 @@ public final class NavigationWatcher implements SessionEventWatcher {
       SessionHandle handle,
       SessionLocks locks,
       EventBroadcaster broadcaster,
-      int periodMs,
-      long lockTimeoutMs) {
+      int periodMs) {
     this.sessionId = sessionId;
     this.handle = handle;
     this.locks = locks;
     this.broadcaster = broadcaster;
     this.periodMs = periodMs;
-    this.lockTimeoutMs = lockTimeoutMs;
   }
 
   @Override
@@ -56,7 +53,7 @@ public final class NavigationWatcher implements SessionEventWatcher {
 
   @Override
   public void tick() {
-    locks.tryDoWithLock(handle, lockTimeoutMs, this::probe).ifPresent(this::emitOnChange);
+    locks.tryDoWithLock(handle, this::probe).ifPresent(this::emitOnChange);
   }
 
   private Snapshot probe(SessionHandle h) {

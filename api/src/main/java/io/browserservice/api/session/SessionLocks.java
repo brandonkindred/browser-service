@@ -4,6 +4,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionBusyException;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -45,28 +46,28 @@ public class SessionLocks {
   }
 
   /**
-   * Acquires the session lock with a custom short timeout for server-driven background observers
-   * (the WS event watchers). Returns {@link Optional#empty()} on contention or interrupt — callers
-   * must not block on it.
+   * Runs {@code work} under the session lock only if no one else wants it: for server-driven
+   * background observers (the WS event watchers). Never waits. Returns {@link Optional#empty()},
+   * without running {@code work}, when the lock is held or other threads are queued for it, so that
+   * background polling yields to user commands.
    *
    * <p>Critically, this variant does <strong>not</strong> call {@link SessionHandle#touch()}.
    * Watcher polling must not refresh idle TTL: only real user operations keep a session alive.
    */
-  public <T> Optional<T> tryDoWithLock(SessionHandle handle, long timeoutMs, SessionWork<T> work) {
-    boolean locked = false;
-    try {
-      locked = handle.lock().tryLock(timeoutMs, TimeUnit.MILLISECONDS);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      return Optional.empty();
-    }
-    if (!locked) {
+  public <T> Optional<T> tryDoWithLock(SessionHandle handle, SessionWork<T> work) {
+    ReentrantLock lock = handle.lock();
+    // The untimed tryLock() barges past queued threads, so look at the queue first.
+    if (lock.isLocked() || lock.hasQueuedThreads() || !lock.tryLock()) {
       return Optional.empty();
     }
     try {
+      // A command may have queued between the check above and the acquisition.
+      if (lock.hasQueuedThreads()) {
+        return Optional.empty();
+      }
       return Optional.ofNullable(work.execute(handle));
     } finally {
-      handle.lock().unlock();
+      lock.unlock();
     }
   }
 

@@ -33,7 +33,6 @@ public final class BrowserLogDrain implements SessionEventWatcher {
   private final SessionLocks locks;
   private final EventBroadcaster broadcaster;
   private final int periodMs;
-  private final long lockTimeoutMs;
   private final AtomicBoolean disabled = new AtomicBoolean(false);
 
   public BrowserLogDrain(
@@ -41,14 +40,12 @@ public final class BrowserLogDrain implements SessionEventWatcher {
       SessionHandle handle,
       SessionLocks locks,
       EventBroadcaster broadcaster,
-      int periodMs,
-      long lockTimeoutMs) {
+      int periodMs) {
     this.sessionId = sessionId;
     this.handle = handle;
     this.locks = locks;
     this.broadcaster = broadcaster;
     this.periodMs = periodMs;
-    this.lockTimeoutMs = lockTimeoutMs;
   }
 
   @Override
@@ -64,7 +61,7 @@ public final class BrowserLogDrain implements SessionEventWatcher {
     // Collect entries under the session lock; broadcast OUTSIDE the lock so a slow WS
     // writer (backpressure, large fan-out) cannot delay user commands that also need
     // this lock.
-    List<LogEntry> entries = locks.tryDoWithLock(handle, lockTimeoutMs, this::drain).orElse(null);
+    List<LogEntry> entries = locks.tryDoWithLock(handle, this::drain).orElse(null);
     if (entries == null || entries.isEmpty()) {
       return;
     }
