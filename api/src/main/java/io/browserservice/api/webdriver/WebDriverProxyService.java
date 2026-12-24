@@ -14,6 +14,7 @@ import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -30,13 +31,12 @@ import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 /**
  * Proxies W3C WebDriver protocol requests to the underlying Selenium Grid. Tracks sessions by
  * mapping the grid's WebDriver session ID to the caller who created it, enforcing auth and quotas.
  */
-@Service
+@Singleton
 public class WebDriverProxyService {
 
   private static final Logger log = LoggerFactory.getLogger(WebDriverProxyService.class);

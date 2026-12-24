@@ -4,6 +4,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.inject.Inject;
+import jakarta.inject.Singleton;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -12,7 +13,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.springframework.stereotype.Component;
 
 /**
  * Application-layer SSRF guard. Parses the URL, resolves the host, and rejects any address that
@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
  * {@link SsrfBlockReason}; the Prometheus exporter exposes this as {@code
  * browserservice_ssrf_blocks_total{reason="..."}}.
  */
-@Component
+@Singleton
 public class UrlSafetyValidator {
 
   static final String BLOCKS_COUNTER_NAME = "browserservice.ssrf.blocks_total";
