@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.testsupport.TestTokens;
@@ -27,6 +28,7 @@ import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -134,6 +136,36 @@ class SessionAuditTrailTest {
     assertThat(close.get("request_id").asText()).isEqualTo("req-close");
     assertThat(close.get("client_ip").asText()).isEqualTo("203.0.113.9");
     assertThat(close.get("target_url").asText()).isEqualTo(navigate.get("target_url").asText());
+  }
+
+  @Test
+  void otherKindsOfSessionAreNotAuditedByTheRegistry() {
+    ManagedSession proxy = mock(ManagedSession.class);
+    String key = "grid-" + UUID.randomUUID();
+    when(proxy.key()).thenReturn(key);
+    when(proxy.closeOnce()).thenReturn(true);
+    registry.acquirePermit();
+    registry.register(proxy);
+
+    assertThat(registry.remove(key)).isTrue();
+
+    assertThat(events(key)).isEmpty();
+  }
+
+  @Test
+  void removingByKeyRecordsOneCloseForV1Sessions() {
+    Browser browser = mock(Browser.class);
+    SessionHandle handle =
+        SessionHandle.desktop(
+            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    registry.acquirePermit();
+    registry.register(handle);
+
+    registry.remove(handle.key());
+
+    assertThat(events(handle.key()))
+        .extracting(e -> e.get("action").asText())
+        .containsExactly("session.create", "session.close");
   }
 
   @Test

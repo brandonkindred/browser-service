@@ -10,6 +10,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -108,6 +109,126 @@ class SessionRegistryTest {
   @Test
   void maxConcurrentReturnsConfiguredValue() {
     assertThat(registry.maxConcurrent()).isEqualTo(2);
+  }
+
+  @Test
+  void storesAndClosesAnyKindOfSession() {
+    FakeSession proxy = new FakeSession("grid-session-1");
+    registry.acquirePermit();
+    registry.register(proxy);
+
+    assertThat(registry.find(proxy.key(), FakeSession.class)).contains(proxy);
+    assertThat(registry.snapshotAll()).containsExactly(proxy);
+
+    assertThat(registry.remove(proxy.key())).isTrue();
+    assertThat(proxy.isClosed()).isTrue();
+    assertThat(registry.snapshotAll()).isEmpty();
+    assertThat(registry.availablePermits()).isEqualTo(2);
+    assertThat(registry.remove(proxy.key())).isFalse();
+    assertThat(registry.availablePermits()).isEqualTo(2);
+  }
+
+  @Test
+  void removeByKeyDoesNotReleaseForAnAlreadyClosedSession() {
+    FakeSession proxy = new FakeSession("grid-session-1");
+    registry.acquirePermit();
+    registry.register(proxy);
+    proxy.closeOnce();
+
+    assertThat(registry.find(proxy.key(), FakeSession.class)).isEmpty();
+    assertThat(registry.remove(proxy.key())).isFalse();
+    assertThat(registry.availablePermits()).isEqualTo(1);
+  }
+
+  @Test
+  void v1LookupsNeverReturnAnotherKindOfSession() {
+    // Filed under a key that a /v1 id can spell, so only the type keeps it out.
+    UUID id = UUID.randomUUID();
+    FakeSession proxy = new FakeSession(id.toString());
+    SessionHandle handle = newHandle();
+    registry.acquirePermit();
+    registry.register(proxy);
+    registry.acquirePermit();
+    registry.register(handle);
+
+    assertThatThrownBy(() -> registry.get(id)).isInstanceOf(SessionNotFoundException.class);
+    assertThat(registry.find(id)).isEmpty();
+    assertThat(registry.find(id.toString(), SessionHandle.class)).isEmpty();
+    assertThat(registry.snapshot()).containsExactly(handle);
+    assertThat(registry.size()).isEqualTo(1);
+    assertThat(registry.remove(id)).isFalse();
+    assertThat(proxy.isClosed()).isFalse();
+    assertThat(registry.snapshotAll()).containsExactlyInAnyOrder(proxy, handle);
+    assertThat(registry.availablePermits()).isZero();
+  }
+
+  @Test
+  void removeByKeyAlsoClosesSessionHandles() {
+    SessionHandle handle = newHandle();
+    registry.acquirePermit();
+    registry.register(handle);
+
+    assertThat(registry.remove(handle.key())).isTrue();
+    assertThat(handle.isClosed()).isTrue();
+    assertThat(registry.availablePermits()).isEqualTo(2);
+  }
+
+  /** A session with no driver, as the WebDriver proxy's are. */
+  private static final class FakeSession implements ManagedSession {
+    private final String key;
+    private final Instant createdAt = Instant.now();
+    private boolean closed;
+
+    FakeSession(String key) {
+      this.key = key;
+    }
+
+    @Override
+    public String key() {
+      return key;
+    }
+
+    @Override
+    public CallerId owner() {
+      return CallerId.of("test-tenant", "alice");
+    }
+
+    @Override
+    public Instant createdAt() {
+      return createdAt;
+    }
+
+    @Override
+    public Instant lastUsedAt() {
+      return createdAt;
+    }
+
+    @Override
+    public Duration idleTtl() {
+      return Duration.ofSeconds(30);
+    }
+
+    @Override
+    public Duration absoluteTtl() {
+      return Duration.ofSeconds(60);
+    }
+
+    @Override
+    public String auditUrl() {
+      return null;
+    }
+
+    @Override
+    public boolean isClosed() {
+      return closed;
+    }
+
+    @Override
+    public boolean closeOnce() {
+      boolean wasOpen = !closed;
+      closed = true;
+      return wasOpen;
+    }
   }
 
   private static SessionHandle newHandle() {
