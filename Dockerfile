@@ -4,7 +4,7 @@
 # - stage 2: compile + package the Quarkus fast-jar.
 # - stage 3: runtime image based on eclipse-temurin:21-jre.
 
-FROM maven:3.9-eclipse-temurin-21 AS deps
+FROM maven:3.10.2-eclipse-temurin-27 AS deps
 WORKDIR /src
 COPY pom.xml .
 COPY engine/pom.xml engine/pom.xml
