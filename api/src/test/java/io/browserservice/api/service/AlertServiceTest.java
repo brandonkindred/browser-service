@@ -14,9 +14,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.error.SessionForbiddenException;
-import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
@@ -47,15 +45,8 @@ class AlertServiceTest {
     EngineProperties props = props();
     registry = new SessionRegistry(props);
     locks = new SessionLocks(props);
-    SessionService sessionService =
-        new SessionService(
-            registry,
-            locks,
-            Mockito.mock(DriverFactory.class),
-            Mockito.mock(BrowserSessionTracker.class),
-            props);
     guard = Mockito.spy(new SeleniumGuard());
-    service = new AlertService(sessionService, locks, guard);
+    service = new AlertService(new SessionExecutor(registry, locks, guard));
   }
 
   @Test

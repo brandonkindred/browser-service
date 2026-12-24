@@ -61,8 +61,7 @@ class ElementOperationsServiceTest {
     service =
         new ElementOperationsService(
             sessionService,
-            locks,
-            new SeleniumGuard(),
+            new SessionExecutor(registry, locks, new SeleniumGuard()),
             new ScreenshotRenderer(new SimpleMeterRegistry()));
   }
 
@@ -184,6 +183,23 @@ class ElementOperationsServiceTest {
                 service.action(
                     handle.id(), ALICE, new ElementActionRequest("el_missing", Action.CLICK, null)))
         .isInstanceOf(io.browserservice.api.error.ElementHandleNotFoundException.class);
+  }
+
+  @Test
+  void ownershipIsCheckedBeforeSessionType() {
+    SessionHandle mobile = registerMobile(mock(MobileDevice.class));
+    SessionHandle desktop = registerDesktop(mock(Browser.class));
+
+    assertThatThrownBy(
+            () ->
+                service.action(
+                    mobile.id(), BOB, new ElementActionRequest("el_1", Action.CLICK, null)))
+        .isInstanceOf(SessionForbiddenException.class);
+    assertThatThrownBy(
+            () ->
+                service.touch(
+                    desktop.id(), BOB, new ElementTouchRequest("el_1", MobileAction.TAP, null)))
+        .isInstanceOf(SessionForbiddenException.class);
   }
 
   @Test
