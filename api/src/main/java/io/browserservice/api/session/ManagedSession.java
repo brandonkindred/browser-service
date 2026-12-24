@@ -44,37 +44,19 @@ public interface ManagedSession {
    */
   boolean closeOnce();
 
-  /** The earlier of the idle and absolute deadlines. */
+  /** As {@link SessionRecord#expiresAt()}. */
   default Instant expiresAt() {
-    Instant idleExpiry = lastUsedAt().plus(idleTtl());
-    Instant absoluteExpiry = createdAt().plus(absoluteTtl());
-    return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
+    return SessionRecord.expiresAtFor(createdAt(), lastUsedAt(), idleTtl(), absoluteTtl());
   }
 
-  /** Whether either deadline has passed at {@code now}. */
+  /** As {@link SessionRecord#isExpired(Instant)}. */
   default boolean isExpired(Instant now) {
-    return now.isAfter(createdAt().plus(absoluteTtl()))
-        || now.isAfter(lastUsedAt().plus(idleTtl()));
+    return SessionRecord.isExpiredFor(createdAt(), lastUsedAt(), idleTtl(), absoluteTtl(), now);
   }
 
-  /**
-   * Reports which deadline is responsible for this session's expiry at {@code now}. Mirrors what
-   * the reaper records in logs and metrics. If both deadlines have passed, the chronologically
-   * earlier one wins; if neither has passed, the soonest-to-trip one is returned so callers can
-   * still reason about the next reap.
-   */
+  /** As {@link SessionRecord#expiryReason(Instant)}. */
   default ExpiryReason expiryReason(Instant now) {
-    Instant idleDeadline = lastUsedAt().plus(idleTtl());
-    Instant absoluteDeadline = createdAt().plus(absoluteTtl());
-    boolean idleCrossed = !now.isBefore(idleDeadline);
-    boolean absoluteCrossed = !now.isBefore(absoluteDeadline);
-    if (absoluteCrossed && !idleCrossed) {
-      return ExpiryReason.ABSOLUTE;
-    }
-    if (idleCrossed && !absoluteCrossed) {
-      return ExpiryReason.IDLE;
-    }
-    return absoluteDeadline.isBefore(idleDeadline) ? ExpiryReason.ABSOLUTE : ExpiryReason.IDLE;
+    return SessionRecord.expiryReasonFor(createdAt(), lastUsedAt(), idleTtl(), absoluteTtl(), now);
   }
 
   /** Which deadline ended a session. */

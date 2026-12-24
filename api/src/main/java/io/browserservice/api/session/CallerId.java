@@ -1,5 +1,6 @@
 package io.browserservice.api.session;
 
+import java.io.Serializable;
 import java.util.Objects;
 
 /**
@@ -13,7 +14,9 @@ import java.util.Objects;
  * stable for logging and used as the equality / hash basis. Neither half may contain a literal
  * {@code ':'}, so the join is unambiguous.
  */
-public final class CallerId {
+public final class CallerId implements Serializable {
+
+  private static final long serialVersionUID = 1L;
 
   /**
    * Maximum length of either half (tenantId or subject) in characters. Matches the OIDC spec's cap
