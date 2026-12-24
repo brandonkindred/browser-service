@@ -1,8 +1,8 @@
 package io.browserservice.api.ws;
 
+import static io.browserservice.api.ws.CommandDescriptor.binding;
 import static io.browserservice.api.ws.CommandDescriptor.bound;
 import static io.browserservice.api.ws.CommandDescriptor.boundReadingParamsFirst;
-import static io.browserservice.api.ws.CommandDescriptor.requireUnbound;
 import static io.browserservice.api.ws.CommandDescriptor.unbound;
 
 import io.browserservice.api.dto.AlertRespondRequest;
@@ -35,11 +35,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Every WebSocket operation, by name. A duplicate name stops the application from starting.
- *
- * <p>{@link CommandDispatcher} runs operations on a bound session from this catalog. Session
- * lifecycle and capture operations are still hand-written there too (#291); until they are not, one
- * of those has to be changed in both places.
+ * Every WebSocket operation, by name. A duplicate name stops the application from starting. {@link
+ * CommandDispatcher} runs every command from this catalog.
  */
 @Singleton
 public final class CommandCatalog {
@@ -87,22 +84,22 @@ public final class CommandCatalog {
       WatcherCoordinator watchers) {
     return List.of(
         // Session lifecycle
-        unbound(
+        binding(
             "session.create",
             CreateSessionRequest.class,
             (conn, req) -> {
-              requireUnbound(conn);
               SessionResponse resp = sessionService.create(req, conn.caller());
               conn.bind(resp.sessionId());
               watchers.onSessionAttached(resp.sessionId(), conn);
               return resp;
             }),
-        unbound(
+        binding(
             "session.attach",
             AttachSessionRequest.class,
             (conn, req) -> {
-              requireUnbound(conn);
               // Bind only once describe() has confirmed the session is alive and the caller's.
+              // It throws SessionForbiddenException for another caller's session (close code 4403);
+              // binding a dead or foreign id would fail every later create/attach as already_bound.
               Object state = sessionService.describe(req.sessionId(), conn.caller());
               conn.bind(req.sessionId());
               watchers.onSessionAttached(req.sessionId(), conn);

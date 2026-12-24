@@ -10,16 +10,19 @@ import java.util.UUID;
  *
  * @param name the {@code op} a command frame carries
  * @param requestType the type of the command's {@code params}; {@link NoParams} if it takes none
- * @param needsSession whether the connection must be bound to a session
+ * @param binding what the connection must be bound to for the command to run
  * @param paramsFirst whether invalid params are reported before a missing session
  * @param handler runs the command with an already validated request
  */
 public record CommandDescriptor<R>(
-    String name,
-    Class<R> requestType,
-    boolean needsSession,
-    boolean paramsFirst,
-    Handler<R> handler) {
+    String name, Class<R> requestType, Binding binding, boolean paramsFirst, Handler<R> handler) {
+
+  /** Whether the connection must, must not, or need not be bound to a session. */
+  public enum Binding {
+    BOUND,
+    UNBOUND,
+    ANY
+  }
 
   /** Request type of operations that take no params. */
   public record NoParams() {}
@@ -55,13 +58,44 @@ public record CommandDescriptor<R>(
     return new CommandDescriptor<>(
         name,
         type,
-        true,
+        Binding.BOUND,
         paramsFirst,
         (conn, request) -> handler.handle(conn, requireBound(conn), conn.caller(), request));
   }
 
+  /**
+   * An operation that binds the connection. An already bound connection is refused before the
+   * params are read.
+   */
+  static <R> CommandDescriptor<R> binding(String name, Class<R> type, Handler<R> handler) {
+    return new CommandDescriptor<>(
+        name,
+        type,
+        Binding.UNBOUND,
+        false,
+        (conn, request) -> {
+          requireUnbound(conn);
+          return handler.handle(conn, request);
+        });
+  }
+
+  /** An operation that neither needs nor changes the connection's session. */
   static <R> CommandDescriptor<R> unbound(String name, Class<R> type, Handler<R> handler) {
-    return new CommandDescriptor<>(name, type, false, false, handler);
+    return new CommandDescriptor<>(name, type, Binding.ANY, false, handler);
+  }
+
+  /** Whether the connection must be bound to a session. */
+  public boolean needsSession() {
+    return binding == Binding.BOUND;
+  }
+
+  /** Throws if the connection's binding does not allow this command. */
+  void checkBinding(WsConnectionState conn) {
+    switch (binding) {
+      case BOUND -> requireBound(conn);
+      case UNBOUND -> requireUnbound(conn);
+      default -> {}
+    }
   }
 
   static UUID requireBound(WsConnectionState conn) {
@@ -72,7 +106,7 @@ public record CommandDescriptor<R>(
     return id;
   }
 
-  static void requireUnbound(WsConnectionState conn) {
+  private static void requireUnbound(WsConnectionState conn) {
     UUID id = conn.boundSessionId();
     if (id != null) {
       throw new AlreadyBoundException(id.toString());
