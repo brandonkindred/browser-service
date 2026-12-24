@@ -4,7 +4,6 @@ import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.CaptureService;
-import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -15,7 +14,6 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -90,8 +88,9 @@ public class CaptureController {
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ResponseEntity<byte[]> getScreenshot(@PathVariable UUID captureId) {
-    CaptureScreenshotCache.CaptureEntry entry = service.fetchScreenshot(captureId, callers.id());
-    return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(entry.pngBytes());
+  // byte[], not ResponseEntity<byte[]>: quarkus-spring-web writes the latter as the array's
+  // toString().
+  public byte[] getScreenshot(@PathVariable UUID captureId) {
+    return service.fetchScreenshot(captureId, callers.id()).pngBytes();
   }
 }

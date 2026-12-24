@@ -76,11 +76,14 @@ public class ScreenshotsController {
   static ResponseEntity<?> respond(ScreenshotPng screenshot, PngEncoding encoding) {
     byte[] pngBytes = screenshot.png();
     if (encoding == PngEncoding.BASE64) {
-      return ResponseEntity.ok(
-          new ScreenshotBase64Response(
-              Base64.getEncoder().encodeToString(pngBytes),
-              screenshot.width(),
-              screenshot.height()));
+      // Explicit, or a request without an Accept header gets this JSON labelled image/png.
+      return ResponseEntity.ok()
+          .contentType(MediaType.APPLICATION_JSON)
+          .body(
+              new ScreenshotBase64Response(
+                  Base64.getEncoder().encodeToString(pngBytes),
+                  screenshot.width(),
+                  screenshot.height()));
     }
     return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG).body(pngBytes);
   }
