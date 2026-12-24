@@ -147,13 +147,17 @@ module "dr_browser_service" {
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
 
   # Until failover the database is read-only, so the API must not write at
-  # startup.
+  # startup. Its schema can also trail the image until the primary has migrated
+  # and replicated, which must not fail startup.
   extra_env = merge(
     local.cors_env,
     local.audit_env,
+    local.flyway_env,
     {
       BROWSERSERVICE_STANDBY          = tostring(!var.dr_failover)
       QUARKUS_FLYWAY_MIGRATE_AT_START = tostring(var.dr_failover)
+
+      QUARKUS_HIBERNATE_ORM_DATABASE_GENERATION = var.dr_failover ? "validate" : "none"
     },
   )
 

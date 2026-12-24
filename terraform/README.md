@@ -219,7 +219,7 @@ flowchart LR
 
 - Same Terraform state and VPC as the primary. The region gets its own subnets, connector, NAT IPs, egress proxy, Selenium replicas, API and an empty Redis.
 - The load balancer serves one region at a time. With serverless backends in two regions it would send each user to the nearest one, and it cannot health-check them, so there is no automatic traffic shift.
-- While standing by, the DR API runs against the read-only replica with `BROWSERSERVICE_STANDBY=true` and Flyway migration off.
+- While standing by, the DR API runs against the read-only replica with `BROWSERSERVICE_STANDBY=true`, and with Flyway migration and Hibernate schema validation off.
 - The DR region has its own static egress IPs. They appear in `egress_ip_addresses`; publish them before you need them.
 - Cost is close to a second stack. `dr_selenium_min_instances` defaults to 0 to limit it.
 
