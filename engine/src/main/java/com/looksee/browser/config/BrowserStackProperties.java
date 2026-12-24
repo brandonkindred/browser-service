@@ -83,4 +83,28 @@ public class BrowserStackProperties {
 
   /** Maximum number of retry attempts. Default is 3. */
   private int maxRetries = 3;
+
+  /**
+   * Copies every property, so that later changes to {@code source} do not affect the copy.
+   *
+   * @param source the properties to copy
+   */
+  public BrowserStackProperties(BrowserStackProperties source) {
+    username = source.username;
+    accessKey = source.accessKey;
+    os = source.os;
+    osVersion = source.osVersion;
+    browser = source.browser;
+    browserVersion = source.browserVersion;
+    project = source.project;
+    build = source.build;
+    name = source.name;
+    deviceName = source.deviceName;
+    realMobile = source.realMobile;
+    local = source.local;
+    debug = source.debug;
+    connectionTimeout = source.connectionTimeout;
+    readTimeout = source.readTimeout;
+    maxRetries = source.maxRetries;
+  }
 }

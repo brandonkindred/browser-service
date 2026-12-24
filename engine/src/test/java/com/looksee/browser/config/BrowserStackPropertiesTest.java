@@ -2,6 +2,7 @@ package com.looksee.browser.config;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.lang.reflect.Field;
 import org.junit.jupiter.api.Test;
 
 public class BrowserStackPropertiesTest {
@@ -63,5 +64,34 @@ public class BrowserStackPropertiesTest {
     assertTrue(props.isDebug());
     assertEquals(30000, props.getConnectionTimeout());
     assertEquals(3, props.getMaxRetries());
+  }
+
+  @Test
+  public void copyConstructorCopiesEveryField() throws IllegalAccessException {
+    BrowserStackProperties source = new BrowserStackProperties();
+    // Give every field a non-default value, so a field the copy misses shows up.
+    for (Field field : BrowserStackProperties.class.getDeclaredFields()) {
+      if (field.isSynthetic()) {
+        continue;
+      }
+      field.setAccessible(true);
+      if (field.getType() == String.class) {
+        field.set(source, field.getName());
+      } else if (field.getType() == boolean.class) {
+        field.set(source, !field.getBoolean(source));
+      } else {
+        field.set(source, field.getInt(source) + 1);
+      }
+    }
+
+    BrowserStackProperties copy = new BrowserStackProperties(source);
+
+    for (Field field : BrowserStackProperties.class.getDeclaredFields()) {
+      if (field.isSynthetic()) {
+        continue;
+      }
+      field.setAccessible(true);
+      assertEquals(field.get(source), field.get(copy), field.getName());
+    }
   }
 }
