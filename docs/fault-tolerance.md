@@ -42,6 +42,25 @@ Operations without a timeout are still bounded by the Selenium HTTP read timeout
 
 Only `UnreachableBrowserException`, `NoSuchSessionException` and `UpstreamUnavailableException` count as breaker failures. Page-state and user errors do not. A bulkhead rejection is not a breaker failure either.
 
+## Session executor
+
+`SessionExecutor` runs a command with the lock ahead of the guard. It replaces the layout above as operations move onto it; no service uses it yet.
+
+```mermaid
+flowchart LR
+    R[Command] --> O[Owner check]
+    O --> L[Session lock]
+    L --> B[Circuit breaker]
+    B --> K[Bulkhead]
+    K --> W[WebDriver call]
+```
+
+A command waiting behind another command on the same session holds no bulkhead slot, so a caller who floods one session only slows that session down.
+
+The trade-off is with an open breaker. A command on a busy session waits for the lock before it learns that the breaker is open: it gets `selenium_circuit_open` only after the wait, or `session_busy` if the lock is not acquired in time. Because the lock comes first, a command rejected by the breaker or the bulkhead also refreshes the session's idle timeout.
+
+## Limitation of the current layout
+
 A request holds its bulkhead slot while it waits for the session lock (up to `browserservice.session.lock-acquire-timeout-ms`, 5s by default). Several requests queued on one busy session can therefore fill the `execute` bulkhead.
 
 Creating the browser session for a capture happens outside the guard. A rejected capture still creates a session, then closes it.
