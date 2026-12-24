@@ -29,6 +29,7 @@ public final class SessionHandle {
   private final Duration idleTtl;
   private final Duration absoluteTtl;
   private final ElementHandleRegistry elements;
+  private final Runnable release; // gives back the grid slot, after the browser is quit
   private final ReentrantLock lock;
   private final AtomicBoolean closed;
 
@@ -39,8 +40,10 @@ public final class SessionHandle {
       MobileDevice mobileDevice,
       BrowserType type,
       Duration idleTtl,
-      Duration absoluteTtl) {
+      Duration absoluteTtl,
+      Runnable release) {
     this.id = id;
+    this.release = release;
     this.owner = Objects.requireNonNull(owner, "owner");
     this.browser = browser;
     this.mobileDevice = mobileDevice;
@@ -56,7 +59,25 @@ public final class SessionHandle {
 
   public static SessionHandle desktop(
       Browser browser, CallerId owner, BrowserType type, Duration idleTtl, Duration absoluteTtl) {
-    return new SessionHandle(UUID.randomUUID(), owner, browser, null, type, idleTtl, absoluteTtl);
+    return desktop(DriverFactory.Desktop.unleased(browser), owner, type, idleTtl, absoluteTtl);
+  }
+
+  /** A desktop session that gives back its grid slot when it closes. */
+  public static SessionHandle desktop(
+      DriverFactory.Desktop desktop,
+      CallerId owner,
+      BrowserType type,
+      Duration idleTtl,
+      Duration absoluteTtl) {
+    return new SessionHandle(
+        UUID.randomUUID(),
+        owner,
+        desktop.browser(),
+        null,
+        type,
+        idleTtl,
+        absoluteTtl,
+        desktop::release);
   }
 
   public static SessionHandle mobile(
@@ -65,7 +86,8 @@ public final class SessionHandle {
       BrowserType type,
       Duration idleTtl,
       Duration absoluteTtl) {
-    return new SessionHandle(UUID.randomUUID(), owner, null, device, type, idleTtl, absoluteTtl);
+    return new SessionHandle(
+        UUID.randomUUID(), owner, null, device, type, idleTtl, absoluteTtl, () -> {});
   }
 
   /** Last URL requested through navigate, for the audit trail. */
@@ -199,6 +221,9 @@ public final class SessionHandle {
       ops().close();
     } catch (Exception e) {
       log.warn("error while closing session {}: {}", id, e.toString());
+    } finally {
+      // After the quit, so the replica is not handed out while the browser is still on it.
+      release.run();
     }
     elements.clear();
     return true;

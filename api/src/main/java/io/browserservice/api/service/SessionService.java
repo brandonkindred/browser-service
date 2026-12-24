@@ -1,6 +1,5 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
@@ -57,6 +56,7 @@ public class SessionService {
   public SessionResponse create(CreateSessionRequest req, CallerId caller) {
     registry.acquirePermit();
     SessionHandle handle = null;
+    boolean created = false;
     try {
       Duration idleTtl =
           req.idleTtlSeconds() == null ? defaultIdleTtl : Duration.ofSeconds(req.idleTtlSeconds());
@@ -64,19 +64,23 @@ public class SessionService {
         MobileDevice device = drivers.createMobile(req.browserType());
         handle = SessionHandle.mobile(device, caller, req.browserType(), idleTtl, absoluteTtl);
       } else {
-        Browser browser = drivers.createDesktop(req.browserType());
-        handle = SessionHandle.desktop(browser, caller, req.browserType(), idleTtl, absoluteTtl);
+        DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
+        handle = SessionHandle.desktop(desktop, caller, req.browserType(), idleTtl, absoluteTtl);
       }
       tracker.recordCreate(handle);
       registry.register(handle);
       log.info("created session id={} browserType={}", handle.id(), handle.browserType());
-      return toSummary(handle);
-    } catch (RuntimeException e) {
-      if (handle != null) {
-        handle.closeOnce();
+      SessionResponse response = toSummary(handle);
+      created = true;
+      return response;
+    } finally {
+      // Also on an Error, which would otherwise keep the browser and its replica until restart.
+      if (!created) {
+        if (handle != null) {
+          handle.closeOnce();
+        }
+        registry.releasePermit();
       }
-      registry.releasePermit();
-      throw e;
     }
   }
 

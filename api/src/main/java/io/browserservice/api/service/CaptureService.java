@@ -1,6 +1,5 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.ScreenshotPng;
@@ -82,8 +81,8 @@ public class CaptureService {
         MobileDevice device = drivers.createMobile(req.browserType());
         handle = SessionHandle.mobile(device, caller, req.browserType(), idleTtl, absoluteTtl);
       } else {
-        Browser browser = drivers.createDesktop(req.browserType());
-        handle = SessionHandle.desktop(browser, caller, req.browserType(), idleTtl, absoluteTtl);
+        DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
+        handle = SessionHandle.desktop(desktop, caller, req.browserType(), idleTtl, absoluteTtl);
       }
       registry.register(handle);
 
@@ -140,6 +139,8 @@ public class CaptureService {
         } catch (Exception e) {
           log.warn("failed to clean up capture session {}: {}", handle.id(), e.toString());
         }
+        // Does nothing if remove closed it; frees the browser and replica if remove did not.
+        handle.closeOnce();
       }
     }
   }

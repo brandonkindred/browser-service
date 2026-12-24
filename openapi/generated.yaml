@@ -773,6 +773,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream unavailable
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Every Selenium replica is at capacity
       security:
       - bearerAuth: []
       summary: Capture a URL end-to-end in a single call
@@ -866,6 +872,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream hub unavailable
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: Every Selenium replica is at capacity
       security:
       - bearerAuth: []
       summary: Create a browser session

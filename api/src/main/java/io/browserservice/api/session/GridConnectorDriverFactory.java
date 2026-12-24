@@ -16,9 +16,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Creates drivers through the {@link GridConnector}, choosing the server for each one: the
- * BrowserStack hub if BrowserStack is in use, otherwise the configured Selenium or Appium URLs in
- * turn.
+ * Creates drivers through the {@link GridConnector}, choosing the server for each one. Desktop
+ * browsers go to the BrowserStack hub if BrowserStack is in use, otherwise to a replica leased from
+ * the {@link GridPool}. Mobile sessions go to the BrowserStack hub or the Appium URLs in turn, and
+ * never occupy a Selenium replica.
  */
 @Singleton
 public class GridConnectorDriverFactory implements DriverFactory {
@@ -26,27 +27,53 @@ public class GridConnectorDriverFactory implements DriverFactory {
   private static final Logger log = LoggerFactory.getLogger(GridConnectorDriverFactory.class);
 
   private final GridConnector connector;
-  private final Servers selenium;
+  private final GridPool pool;
+  private final Servers browserStackHub; // null if BrowserStack is not in use
   private final Servers appium;
 
-  /** Takes the server URLs from configuration. */
-  public GridConnectorDriverFactory(GridConnector connector, EngineProperties props) {
+  /** Takes the BrowserStack and Appium URLs from configuration. */
+  public GridConnectorDriverFactory(
+      GridConnector connector, EngineProperties props, GridPool pool) {
     this.connector = connector;
+    this.pool = pool;
     EngineProperties.BrowserStackProps browserStack = props.browserstack();
-    this.selenium =
-        browserStack.inUse()
-            ? new Servers("BrowserStack", browserStack.hubUrl())
-            : new Servers("Selenium", props.selenium().urls());
-    this.appium = browserStack.inUse() ? selenium : new Servers("Appium", props.appium().urls());
+    this.browserStackHub =
+        browserStack.inUse() ? new Servers("BrowserStack", browserStack.hubUrl()) : null;
+    this.appium =
+        browserStack.inUse() ? browserStackHub : new Servers("Appium", props.appium().urls());
   }
 
   @Override
-  public Browser createDesktop(BrowserType type) {
+  public Desktop createDesktop(BrowserType type) {
+    if (browserStackHub != null) {
+      try {
+        return Desktop.unleased(connector.createBrowser(type, browserStackHub.next()));
+      } catch (Throwable e) {
+        throw unavailable("desktop", e);
+      }
+    }
+    // Acquired outside the try below, so that a full pool stays 503 grid_exhausted.
+    GridPool.Lease lease = acquireLease();
+    boolean created = false;
     try {
-      // Types a Selenium hub cannot serve are rejected by the connector, so they take no turn.
-      boolean takesTurn = type == BrowserType.CHROME || type == BrowserType.FIREFOX;
-      return connector.createBrowser(type, takesTurn ? selenium.next() : selenium.peek());
+      // A type that a Selenium hub cannot serve is rejected by the connector, and the lease freed.
+      Browser browser = connector.createBrowser(type, toUrl(lease.url()));
+      created = true;
+      return Desktop.of(browser, lease::release);
     } catch (Throwable e) {
+      throw unavailable("desktop", e);
+    } finally {
+      if (!created) {
+        lease.release();
+      }
+    }
+  }
+
+  private GridPool.Lease acquireLease() {
+    try {
+      return pool.acquire();
+    } catch (IllegalStateException e) {
+      // No replicas configured.
       throw unavailable("desktop", e);
     }
   }
@@ -83,16 +110,6 @@ public class GridConnectorDriverFactory implements DriverFactory {
     }
 
     URL next() throws MalformedURLException {
-      return url(turn.getAndIncrement());
-    }
-
-    URL peek() throws MalformedURLException {
-      return url(turn.get());
-    }
-
-    // URI.toURL would reject some credentials in a URL that this constructor accepts.
-    @SuppressWarnings("deprecation")
-    private URL url(int index) throws MalformedURLException {
       if (urls.length == 0) {
         throw new IllegalStateException(
             "No "
@@ -101,7 +118,13 @@ public class GridConnectorDriverFactory implements DriverFactory {
                 + kind.toLowerCase(Locale.ROOT)
                 + ".urls.");
       }
-      return new URL(urls[Math.floorMod(index, urls.length)]);
+      return toUrl(urls[Math.floorMod(turn.getAndIncrement(), urls.length)]);
     }
+  }
+
+  // URI.toURL would reject some credentials in a URL that this constructor accepts.
+  @SuppressWarnings("deprecation")
+  private static URL toUrl(String url) throws MalformedURLException {
+    return new URL(url);
   }
 }
