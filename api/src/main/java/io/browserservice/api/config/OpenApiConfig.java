@@ -45,8 +45,8 @@ public class OpenApiConfig implements OASFilter {
     openApi.setInfo(info());
     openApi.setServers(
         List.of(
-            server("http://browser-service.internal/v1", "Internal VPC endpoint"),
-            server("http://localhost:8080/v1", "Local development")));
+            server("http://browser-service.internal", "Internal VPC endpoint"),
+            server("http://localhost:8080", "Local development")));
 
     Components components = openApi.getComponents();
     if (components == null) {

@@ -1462,9 +1462,9 @@ paths:
       - WebDriver
 servers:
 - description: Internal VPC endpoint
-  url: http://browser-service.internal/v1
+  url: http://browser-service.internal
 - description: Local development
-  url: http://localhost:8080/v1
+  url: http://localhost:8080
 tags:
 - description: Browser alert detection and response
   name: Alerts
