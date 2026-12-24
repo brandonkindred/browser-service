@@ -10,6 +10,7 @@ import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.NotSupportedException;
+import jakarta.ws.rs.WebApplicationException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -79,7 +80,9 @@ public final class ErrorMapper {
           details,
           requestId);
     }
-    if (t instanceof JacksonException) {
+    // RESTEasy wraps a request body it cannot parse in a WebApplicationException.
+    if (t instanceof JacksonException
+        || t instanceof WebApplicationException && t.getCause() instanceof JacksonException) {
       return build(
           HttpStatus.BAD_REQUEST, "validation_failed", "malformed request body", null, requestId);
     }

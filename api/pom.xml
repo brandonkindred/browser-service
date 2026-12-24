@@ -138,6 +138,19 @@
       <artifactId>quarkus-junit5</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- @InjectMock, to replace the DriverFactory in HTTP tests. -->
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit5-mockito</artifactId>
+      <scope>test</scope>
+      <exclusions>
+        <!-- Would replace the inline mock maker that other tests rely on. -->
+        <exclusion>
+          <groupId>org.mockito</groupId>
+          <artifactId>mockito-subclass</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
     <!-- In-memory OIDC issuer for @QuarkusTest: signs real JWTs, publishes a
          JWKS endpoint, and overrides quarkus.oidc.auth-server-url so the live
          bearer-validation path is exercised end-to-end without a real IdP. -->
