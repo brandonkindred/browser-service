@@ -1,122 +1,173 @@
 package io.browserservice.api.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.Mockito.mock;
 
+import com.looksee.browser.Browser;
+import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
-import java.time.Instant;
+import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionReaper;
+import io.browserservice.api.session.SessionRegistry;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.quarkus.runtime.StartupEvent;
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.junit.QuarkusTestProfile;
+import io.quarkus.test.junit.TestProfile;
+import jakarta.inject.Inject;
+import java.time.Duration;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
-import java.util.UUID;
+import java.util.Arrays;
+import java.util.Map;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers(disabledWithoutDocker = true)
+/** Flyway migrations and session tracking against PostgreSQL. Needs Docker. */
+@QuarkusTest
+@QuarkusTestResource(
+    value = BrowserSessionRepositoryIT.Postgres.class,
+    restrictToAnnotatedClass = true)
+@TestProfile(BrowserSessionRepositoryIT.PostgresProfile.class)
 class BrowserSessionRepositoryIT {
 
-  @Container
-  static final PostgreSQLContainer<?> postgres =
-      new PostgreSQLContainer<>(DockerImageName.parse("postgres:17-alpine"))
-          .withDatabaseName("browser_service")
-          .withUsername("browser_service")
-          .withPassword("browser_service");
+  private static final Duration LONG_TTL = Duration.ofMinutes(30);
+  private static final Duration ELAPSED_TTL = Duration.ofSeconds(-1);
 
-  @DynamicPropertySource
-  static void datasourceProps(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", postgres::getJdbcUrl);
-    registry.add("spring.datasource.username", postgres::getUsername);
-    registry.add("spring.datasource.password", postgres::getPassword);
-    registry.add("spring.flyway.enabled", () -> "true");
-    registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
-  }
+  @Inject Flyway flyway;
 
-  @Autowired private BrowserSessionRepository repository;
+  @Inject BrowserSessionTracker tracker;
+
+  @Inject SessionRegistry registry;
+
+  @Inject SessionReaper reaper;
 
   @Test
-  void insertAndFindActiveSession() {
-    BrowserSessionEntity entity = newActive();
-
-    repository.saveAndFlush(entity);
-    repository
-        .findById(entity.getId())
-        .ifPresentOrElse(
-            found -> {
-              assertThat(found.getStatus()).isEqualTo(Status.ACTIVE);
-              assertThat(found.getBrowserType()).isEqualTo("CHROME");
-              assertThat(found.isMobile()).isFalse();
-              assertThat(found.getIdleTtlSecs()).isEqualTo(300);
-              assertThat(found.getAbsoluteTtlSecs()).isEqualTo(1800);
-            },
-            () -> {
-              throw new AssertionError("expected entity not found");
-            });
+  void migrationsApplyToCleanDatabase() {
+    assertThat(Arrays.stream(flyway.info().applied()).map(m -> m.getVersion().getVersion()))
+        .containsExactly("1", "2");
+    assertThat(flyway.info().pending()).isEmpty();
   }
 
   @Test
-  void updateToClosedRecordsReason() {
-    BrowserSessionEntity entity = repository.saveAndFlush(newActive());
+  void createRecordsActiveSession() {
+    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
 
-    entity.setStatus(Status.CLOSED);
-    entity.setClosedReason(ClosedReason.CLIENT);
-    entity.setClosedAt(Instant.now());
-    repository.saveAndFlush(entity);
+    tracker.recordCreate(handle);
 
-    BrowserSessionEntity found = repository.findById(entity.getId()).orElseThrow();
-    assertThat(found.getStatus()).isEqualTo(Status.CLOSED);
-    assertThat(found.getClosedReason()).isEqualTo(ClosedReason.CLIENT);
-    assertThat(found.getClosedAt()).isNotNull();
+    BrowserSessionEntity row = load(handle);
+    assertThat(row.getStatus()).isEqualTo(Status.ACTIVE);
+    assertThat(row.getBrowserType()).isEqualTo("CHROME");
+    assertThat(row.isMobile()).isFalse();
+    assertThat(row.getIdleTtlSecs()).isEqualTo(1800);
+    assertThat(row.getAbsoluteTtlSecs()).isEqualTo(1800);
+    // TIMESTAMPTZ keeps microseconds.
+    assertThat(row.getCreatedAt()).isCloseTo(handle.createdAt(), within(1, ChronoUnit.MILLIS));
+    assertThat(row.getExpiresAt()).isCloseTo(handle.expiresAt(), within(1, ChronoUnit.MILLIS));
+    assertThat(row.getClosedAt()).isNull();
+    assertThat(row.getClosedReason()).isNull();
   }
 
   @Test
-  void findByStatusReturnsOnlyMatching() {
-    BrowserSessionEntity active = repository.saveAndFlush(newActive());
-    BrowserSessionEntity closed = newActive();
-    closed.setStatus(Status.CLOSED);
-    closed.setClosedReason(ClosedReason.CLIENT);
-    closed.setClosedAt(Instant.now());
-    repository.saveAndFlush(closed);
+  void clientCloseRecordsReason() {
+    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
 
-    List<BrowserSessionEntity> activeRows = repository.findByStatus(Status.ACTIVE);
-    assertThat(activeRows).extracting(BrowserSessionEntity::getId).contains(active.getId());
-    assertThat(activeRows).extracting(BrowserSessionEntity::getId).doesNotContain(closed.getId());
+    tracker.recordClientClose(handle.id());
+
+    assertClosed(load(handle), Status.CLOSED, ClosedReason.CLIENT);
   }
 
   @Test
-  void expiredReapWritesReapedReason() {
-    BrowserSessionEntity entity = repository.saveAndFlush(newActive());
+  void reaperExpiresIdleSession() {
+    SessionHandle handle = register(newHandle(ELAPSED_TTL, LONG_TTL));
 
-    entity.setStatus(Status.EXPIRED);
-    entity.setClosedReason(ClosedReason.REAPED_ABSOLUTE);
-    entity.setClosedAt(Instant.now());
-    repository.saveAndFlush(entity);
+    reaper.reap();
 
-    BrowserSessionEntity found = repository.findById(entity.getId()).orElseThrow();
-    assertThat(found.getStatus()).isEqualTo(Status.EXPIRED);
-    assertThat(found.getClosedReason()).isEqualTo(ClosedReason.REAPED_ABSOLUTE);
+    assertClosed(load(handle), Status.EXPIRED, ClosedReason.REAPED_IDLE);
   }
 
-  private static BrowserSessionEntity newActive() {
-    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-    return new BrowserSessionEntity(
-        UUID.randomUUID(),
-        "CHROME",
-        "TEST",
-        Status.ACTIVE,
-        false,
-        now,
-        now,
-        now.plusSeconds(300),
-        300,
-        1800);
+  @Test
+  void reaperExpiresSessionPastAbsoluteTtl() {
+    SessionHandle handle = register(newHandle(LONG_TTL, ELAPSED_TTL));
+
+    reaper.reap();
+
+    assertClosed(load(handle), Status.EXPIRED, ClosedReason.REAPED_ABSOLUTE);
+  }
+
+  @Test
+  void startupRecoveryExpiresOnlyOrphanedActiveSessions() {
+    SessionHandle orphan = newHandle(LONG_TTL, LONG_TTL);
+    SessionHandle closed = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(orphan);
+    tracker.recordCreate(closed);
+    tracker.recordClientClose(closed.id());
+
+    tracker.recoverOrphanedActiveSessions(new StartupEvent());
+
+    assertClosed(load(orphan), Status.EXPIRED, ClosedReason.ERROR);
+    assertClosed(load(closed), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  private static SessionHandle newHandle(Duration idleTtl, Duration absoluteTtl) {
+    return SessionHandle.desktop(
+        mock(Browser.class),
+        CallerId.of("tenant", "alice"),
+        BrowserType.CHROME,
+        idleTtl,
+        absoluteTtl);
+  }
+
+  private SessionHandle register(SessionHandle handle) {
+    registry.acquirePermit();
+    registry.register(handle);
+    tracker.recordCreate(handle);
+    return handle;
+  }
+
+  // A new transaction each time, so the row comes from the database and not a cached entity.
+  private static BrowserSessionEntity load(SessionHandle handle) {
+    return QuarkusTransaction.requiringNew().call(() -> BrowserSessionEntity.findById(handle.id()));
+  }
+
+  private static void assertClosed(BrowserSessionEntity row, Status status, ClosedReason reason) {
+    assertThat(row.getStatus()).isEqualTo(status);
+    assertThat(row.getClosedReason()).isEqualTo(reason);
+    assertThat(row.getClosedAt()).isNotNull();
+  }
+
+  public static class Postgres implements QuarkusTestResourceLifecycleManager {
+
+    private final PostgreSQLContainer<?> container =
+        new PostgreSQLContainer<>(DockerImageName.parse("postgres:17-alpine"));
+
+    @Override
+    public Map<String, String> start() {
+      container.start();
+      return Map.of(
+          "quarkus.datasource.jdbc.url", container.getJdbcUrl(),
+          "quarkus.datasource.username", container.getUsername(),
+          "quarkus.datasource.password", container.getPassword());
+    }
+
+    @Override
+    public void stop() {
+      container.stop();
+    }
+  }
+
+  public static class PostgresProfile implements QuarkusTestProfile {
+    @Override
+    public Map<String, String> getConfigOverrides() {
+      // The tests run the reaper themselves.
+      return Map.of("quarkus.scheduler.enabled", "false");
+    }
   }
 }
