@@ -21,11 +21,17 @@ import io.browserservice.api.ws.SerialExecutor;
 import io.browserservice.api.ws.WsConnectionState;
 import io.browserservice.api.ws.WsSessionConnections;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -100,6 +106,7 @@ class WatcherCoordinatorTest {
 
     coordinator.onSessionDetached(sessionId, b);
     assertThat(coordinator.isWatching(sessionId)).isFalse();
+    assertThat(coordinator.sessionLockCount()).isZero();
   }
 
   @Test
@@ -107,6 +114,7 @@ class WatcherCoordinatorTest {
     WsConnectionState a = newConnection("alice-1");
     coordinator.onSessionDetached(sessionId, a);
     assertThat(coordinator.isWatching(sessionId)).isFalse();
+    assertThat(coordinator.sessionLockCount()).isZero();
   }
 
   @Test
@@ -149,6 +157,39 @@ class WatcherCoordinatorTest {
   }
 
   @Test
+  void concurrentFirstAttachAndLastDetachKeepBoundConnectionsWatched() throws Exception {
+    int threads = 4;
+    int rounds = 2_000;
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    CyclicBarrier start = new CyclicBarrier(threads);
+    List<Future<?>> results = new ArrayList<>();
+    try {
+      for (int t = 0; t < threads; t++) {
+        WsConnectionState conn = newConnection("alice-" + t);
+        results.add(
+            pool.submit(
+                () -> {
+                  start.await();
+                  for (int i = 0; i < rounds; i++) {
+                    coordinator.onSessionAttached(sessionId, conn);
+                    assertThat(coordinator.isWatching(sessionId)).isTrue();
+                    coordinator.onSessionDetached(sessionId, conn);
+                  }
+                  return null;
+                }));
+      }
+      for (Future<?> result : results) {
+        result.get(30, TimeUnit.SECONDS);
+      }
+    } finally {
+      pool.shutdownNow();
+    }
+
+    assertThat(coordinator.isWatching(sessionId)).isFalse();
+    assertThat(coordinator.sessionLockCount()).isZero();
+  }
+
+  @Test
   void attachToVanishedSessionIsCleanedUp() {
     WsConnectionState a = newConnection("alice-1");
     registry.remove(sessionId);
@@ -157,6 +198,7 @@ class WatcherCoordinatorTest {
 
     assertThat(coordinator.isWatching(sessionId)).isFalse();
     assertThat(connections.isTracked(sessionId)).isFalse();
+    assertThat(coordinator.sessionLockCount()).isZero();
   }
 
   @Test
