@@ -1,7 +1,6 @@
 package io.browserservice.api.ws;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.NullNode;
 import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.CaptureRequest;
@@ -17,29 +16,24 @@ import io.browserservice.api.dto.NavigateRequest;
 import io.browserservice.api.dto.ScreenshotRequest;
 import io.browserservice.api.dto.ScrollRequest;
 import io.browserservice.api.dto.SessionResponse;
-import io.browserservice.api.error.AlreadyBoundException;
-import io.browserservice.api.error.SessionNotBoundException;
 import io.browserservice.api.error.UnknownOpException;
-import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.service.AlertService;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.ws.push.WatcherCoordinator;
-import jakarta.validation.ConstraintViolation;
-import jakarta.validation.Validator;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 
 /**
- * Maps WS command frames to existing service calls. No business logic here — every entry
- * deserializes params, manually validates (mirroring REST {@code @Valid}), and delegates to a
- * service whose contract is already exercised by the REST controllers.
+ * Maps WS command frames to existing service calls. No business logic here — every entry reads
+ * params through the {@link RequestValidator} it shares with REST, and delegates to a service whose
+ * contract is already exercised by the REST controllers.
  */
 @Component
 public class CommandDispatcher {
@@ -50,8 +44,7 @@ public class CommandDispatcher {
   private final AlertService alertService;
   private final CaptureService captureService;
   private final WatcherCoordinator watchers;
-  private final Validator validator;
-  private final ObjectMapper mapper;
+  private final RequestValidator requestValidator;
 
   private final Map<String, CommandHandler> handlers;
 
@@ -62,16 +55,14 @@ public class CommandDispatcher {
       AlertService alertService,
       CaptureService captureService,
       WatcherCoordinator watchers,
-      Validator validator,
-      ObjectMapper mapper) {
+      RequestValidator requestValidator) {
     this.sessionService = sessionService;
     this.browserOps = browserOps;
     this.elementOps = elementOps;
     this.alertService = alertService;
     this.captureService = captureService;
     this.watchers = watchers;
-    this.validator = validator;
-    this.mapper = mapper;
+    this.requestValidator = requestValidator;
     this.handlers = buildHandlers();
   }
 
@@ -91,8 +82,8 @@ public class CommandDispatcher {
     h.put(
         "session.create",
         (conn, params) -> {
-          requireUnbound(conn);
-          CreateSessionRequest req = parseAndValidate(params, CreateSessionRequest.class);
+          CommandDescriptor.requireUnbound(conn);
+          CreateSessionRequest req = requestValidator.parse(params, CreateSessionRequest.class);
           SessionResponse resp = sessionService.create(req, conn.caller());
           conn.bind(resp.sessionId());
           watchers.onSessionAttached(resp.sessionId(), conn);
@@ -101,8 +92,8 @@ public class CommandDispatcher {
     h.put(
         "session.attach",
         (conn, params) -> {
-          requireUnbound(conn);
-          UUID sessionId = readSessionId(params);
+          CommandDescriptor.requireUnbound(conn);
+          UUID sessionId = requestValidator.parse(params, AttachSessionRequest.class).sessionId();
           // Resolve state first; only bind once we've confirmed the session is still alive
           // and the caller owns it. describe() delegates to requireOwner, so a wrong-owner
           // attempt throws SessionForbiddenException, which the WS handler closes with 4403.
@@ -115,11 +106,12 @@ public class CommandDispatcher {
         });
     h.put(
         "session.describe",
-        (conn, params) -> sessionService.describe(requireBound(conn), conn.caller()));
+        (conn, params) ->
+            sessionService.describe(CommandDescriptor.requireBound(conn), conn.caller()));
     h.put(
         "session.close",
         (conn, params) -> {
-          UUID id = requireBound(conn);
+          UUID id = CommandDescriptor.requireBound(conn);
           sessionService.close(id, conn.caller());
           watchers.onSessionDetached(id, conn);
           conn.unbind();
@@ -131,57 +123,69 @@ public class CommandDispatcher {
         "navigation.navigate",
         (conn, params) ->
             browserOps.navigate(
-                requireBound(conn),
+                CommandDescriptor.requireBound(conn),
                 conn.caller(),
-                parseAndValidate(params, NavigateRequest.class)));
+                requestValidator.parse(params, NavigateRequest.class)));
     h.put(
         "navigation.source",
-        (conn, params) -> browserOps.getSource(requireBound(conn), conn.caller()));
+        (conn, params) ->
+            browserOps.getSource(CommandDescriptor.requireBound(conn), conn.caller()));
     h.put(
         "navigation.status",
-        (conn, params) -> browserOps.getStatus(requireBound(conn), conn.caller()));
+        (conn, params) ->
+            browserOps.getStatus(CommandDescriptor.requireBound(conn), conn.caller()));
 
     // Screenshots — WS-C: emit a (binary-header, binary-frame) pair instead of base64.
     h.put(
         "screenshot.page",
         (conn, params) -> {
-          ScreenshotRequest req = parseAndValidate(params, ScreenshotRequest.class);
+          ScreenshotRequest req = requestValidator.parse(params, ScreenshotRequest.class);
           return new DispatchResult.Binary(
               "image/png",
-              browserOps.pageScreenshot(requireBound(conn), conn.caller(), req.strategy()).png());
+              browserOps
+                  .pageScreenshot(
+                      CommandDescriptor.requireBound(conn), conn.caller(), req.strategy())
+                  .png());
         });
     h.put(
         "screenshot.element",
         (conn, params) -> {
-          ElementScreenshotRequest req = parseAndValidate(params, ElementScreenshotRequest.class);
+          ElementScreenshotRequest req =
+              requestValidator.parse(params, ElementScreenshotRequest.class);
           return new DispatchResult.Binary(
               "image/png",
-              elementOps.elementScreenshot(requireBound(conn), conn.caller(), req).png());
+              elementOps
+                  .elementScreenshot(CommandDescriptor.requireBound(conn), conn.caller(), req)
+                  .png());
         });
 
     // Capture (one-shot session under the hood; not bound to the WS connection)
     h.put(
         "capture.run",
         (conn, params) ->
-            captureService.capture(parseAndValidate(params, CaptureRequest.class), conn.caller()));
+            captureService.capture(
+                requestValidator.parse(params, CaptureRequest.class), conn.caller()));
     h.put(
         "capture.fetchScreenshot",
         (conn, params) -> {
-          UUID captureId = readUuid(params, "capture_id");
+          UUID captureId =
+              requestValidator.parse(params, FetchCaptureScreenshotRequest.class).captureId();
           byte[] png = captureService.fetchScreenshot(captureId, conn.caller()).pngBytes();
           return new DispatchResult.Binary("image/png", png);
         });
 
     // Alerts
     h.put(
-        "alert.state", (conn, params) -> alertService.getAlert(requireBound(conn), conn.caller()));
+        "alert.state",
+        (conn, params) ->
+            alertService.getAlert(CommandDescriptor.requireBound(conn), conn.caller()));
     h.put(
         "alert.respond",
         (conn, params) -> {
           alertService.respond(
-              requireBound(conn),
+              CommandDescriptor.requireBound(conn),
               conn.caller(),
-              parseAndValidate(params, AlertRespondRequest.class));
+              requestValidator.parse(params, AlertRespondRequest.class));
           return null;
         });
 
@@ -190,14 +194,18 @@ public class CommandDispatcher {
         "script.execute",
         (conn, params) ->
             browserOps.executeScript(
-                requireBound(conn), conn.caller(), parseAndValidate(params, ExecuteRequest.class)));
+                CommandDescriptor.requireBound(conn),
+                conn.caller(),
+                requestValidator.parse(params, ExecuteRequest.class)));
 
     // Mouse
     h.put(
         "mouse.move",
         (conn, params) -> {
           browserOps.moveMouse(
-              requireBound(conn), conn.caller(), parseAndValidate(params, MouseMoveRequest.class));
+              CommandDescriptor.requireBound(conn),
+              conn.caller(),
+              requestValidator.parse(params, MouseMoveRequest.class));
           return null;
         });
 
@@ -206,16 +214,16 @@ public class CommandDispatcher {
         "element.find",
         (conn, params) ->
             elementOps.find(
-                requireBound(conn),
+                CommandDescriptor.requireBound(conn),
                 conn.caller(),
-                parseAndValidate(params, FindElementRequest.class)));
+                requestValidator.parse(params, FindElementRequest.class)));
     h.put(
         "element.action",
         (conn, params) -> {
           elementOps.action(
-              requireBound(conn),
+              CommandDescriptor.requireBound(conn),
               conn.caller(),
-              parseAndValidate(params, ElementActionRequest.class));
+              requestValidator.parse(params, ElementActionRequest.class));
           return null;
         });
 
@@ -224,9 +232,9 @@ public class CommandDispatcher {
         "touch.tap",
         (conn, params) -> {
           elementOps.touch(
-              requireBound(conn),
+              CommandDescriptor.requireBound(conn),
               conn.caller(),
-              parseAndValidate(params, ElementTouchRequest.class));
+              requestValidator.parse(params, ElementTouchRequest.class));
           return null;
         });
 
@@ -235,19 +243,24 @@ public class CommandDispatcher {
         "scroll.to",
         (conn, params) ->
             browserOps.scroll(
-                requireBound(conn), conn.caller(), parseAndValidate(params, ScrollRequest.class)));
+                CommandDescriptor.requireBound(conn),
+                conn.caller(),
+                requestValidator.parse(params, ScrollRequest.class)));
 
     // Viewport
     h.put(
         "viewport.state",
-        (conn, params) -> browserOps.getViewport(requireBound(conn), conn.caller()));
+        (conn, params) ->
+            browserOps.getViewport(CommandDescriptor.requireBound(conn), conn.caller()));
 
     // DOM
     h.put(
         "dom.remove",
         (conn, params) -> {
           browserOps.removeDom(
-              requireBound(conn), conn.caller(), parseAndValidate(params, DomRemoveRequest.class));
+              CommandDescriptor.requireBound(conn),
+              conn.caller(),
+              requestValidator.parse(params, DomRemoveRequest.class));
           return null;
         });
 
@@ -258,78 +271,8 @@ public class CommandDispatcher {
     return handlers.keySet();
   }
 
-  private <T> T parseAndValidate(JsonNode params, Class<T> type) {
-    T req;
-    try {
-      req = mapper.treeToValue(params, type);
-    } catch (Exception e) {
-      throw new ValidationFailedException(
-          "malformed params: " + ErrorMapperMessage.shortMessage(e));
-    }
-    if (req == null) {
-      throw new ValidationFailedException("params are required");
-    }
-    Set<ConstraintViolation<T>> violations = validator.validate(req);
-    if (!violations.isEmpty()) {
-      Map<String, Object> details =
-          Map.of(
-              "fields",
-              violations.stream()
-                  .collect(
-                      Collectors.toMap(
-                          v -> v.getPropertyPath().toString(),
-                          v -> v.getMessage() == null ? "invalid" : v.getMessage(),
-                          (a, b) -> a)));
-      throw new ValidationFailedException("request validation failed", details);
-    }
-    return req;
-  }
-
-  private static UUID readSessionId(JsonNode params) {
-    return readUuid(params, "session_id");
-  }
-
-  private static UUID readUuid(JsonNode params, String field) {
-    JsonNode node = params.get(field);
-    if (node == null || node.isNull() || !node.isTextual() || node.asText().isBlank()) {
-      throw new ValidationFailedException(
-          field + " is required", Map.of("fields", Map.of(field, "must be a UUID string")));
-    }
-    try {
-      return UUID.fromString(node.asText());
-    } catch (IllegalArgumentException e) {
-      throw new ValidationFailedException(
-          field + " must be a UUID", Map.of("fields", Map.of(field, "must be a UUID string")));
-    }
-  }
-
-  private static UUID requireBound(WsConnectionState conn) {
-    UUID id = conn.boundSessionId();
-    if (id == null) {
-      throw new SessionNotBoundException();
-    }
-    return id;
-  }
-
-  private static void requireUnbound(WsConnectionState conn) {
-    UUID id = conn.boundSessionId();
-    if (id != null) {
-      throw new AlreadyBoundException(id.toString());
-    }
-  }
-
   @FunctionalInterface
   interface CommandHandler {
     Object handle(WsConnectionState conn, JsonNode params);
-  }
-
-  /** Inline helper to keep the dispatcher self-contained. */
-  private static final class ErrorMapperMessage {
-    static String shortMessage(Throwable t) {
-      String m = t.getMessage();
-      if (m == null) return t.getClass().getSimpleName();
-      int nl = m.indexOf('\n');
-      return nl > 0 ? m.substring(0, nl) : m;
-    }
   }
 }

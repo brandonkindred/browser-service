@@ -6,16 +6,13 @@ import io.browserservice.api.dto.ErrorDetail;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
 import io.quarkus.security.UnauthorizedException;
-import jakarta.validation.ConstraintViolationException;
 import jakarta.ws.rs.NotAcceptableException;
 import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.eclipse.microprofile.faulttolerance.exceptions.BulkheadException;
 import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenException;
 import org.openqa.selenium.NoSuchElementException;
@@ -63,27 +60,6 @@ public final class ErrorMapper {
     }
     if (t instanceof ForbiddenException) {
       return build(Response.Status.FORBIDDEN, "forbidden", "access denied", null, requestId);
-    }
-    if (t instanceof ConstraintViolationException ex) {
-      Map<String, Object> details = new HashMap<>();
-      details.put(
-          "fields",
-          ex.getConstraintViolations().stream()
-              .collect(
-                  Collectors.toMap(
-                      v -> {
-                        String path = v.getPropertyPath().toString();
-                        int dot = path.lastIndexOf('.');
-                        return dot >= 0 ? path.substring(dot + 1) : path;
-                      },
-                      v -> v.getMessage() == null ? "invalid" : v.getMessage(),
-                      (a, b) -> a)));
-      return build(
-          Response.Status.BAD_REQUEST,
-          "validation_failed",
-          "request validation failed",
-          details,
-          requestId);
     }
     // RESTEasy wraps a request body it cannot parse in a WebApplicationException.
     if (t instanceof JacksonException

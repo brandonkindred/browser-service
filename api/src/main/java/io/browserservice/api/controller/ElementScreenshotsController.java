@@ -3,8 +3,8 @@ package io.browserservice.api.controller;
 import io.browserservice.api.dto.ElementScreenshotRequest;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.ElementOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -32,11 +32,16 @@ public class ElementScreenshotsController {
 
   private final ElementOperationsService elementOps;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
   /** Constructs the controller with its element operations collaborator. */
-  public ElementScreenshotsController(ElementOperationsService elementOps, CallerContext callers) {
+  public ElementScreenshotsController(
+      ElementOperationsService elementOps,
+      CallerContext callers,
+      RequestValidator requestValidator) {
     this.elementOps = elementOps;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   /** Captures a single-element screenshot using a handle returned by {@code /element/find}. */
@@ -55,8 +60,9 @@ public class ElementScreenshotsController {
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
   public ResponseEntity<?> captureElement(
-      @PathVariable UUID id, @Valid @RequestBody ElementScreenshotRequest req) {
+      @PathVariable UUID id, @RequestBody ElementScreenshotRequest req) {
     return ScreenshotsController.respond(
-        elementOps.elementScreenshot(id, callers.id(), req), req.encoding());
+        elementOps.elementScreenshot(id, callers.id(), requestValidator.validate(req)),
+        req.encoding());
   }
 }

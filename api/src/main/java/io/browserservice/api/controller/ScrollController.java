@@ -4,8 +4,8 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.ScrollOffset;
 import io.browserservice.api.dto.ScrollRequest;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -25,10 +25,13 @@ public class ScrollController {
 
   private final BrowserOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public ScrollController(BrowserOperationsService service, CallerContext callers) {
+  public ScrollController(
+      BrowserOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -57,7 +60,7 @@ public class ScrollController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ScrollOffset scroll(@PathParam("id") UUID id, @Valid ScrollRequest req) {
-    return service.scroll(id, callers.id(), req);
+  public ScrollOffset scroll(@PathParam("id") UUID id, ScrollRequest req) {
+    return service.scroll(id, callers.id(), requestValidator.validate(req));
   }
 }

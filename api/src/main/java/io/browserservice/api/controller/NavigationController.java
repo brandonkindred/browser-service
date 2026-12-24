@@ -6,8 +6,8 @@ import io.browserservice.api.dto.NavigateResponse;
 import io.browserservice.api.dto.PageSourceResponse;
 import io.browserservice.api.dto.PageStatusResponse;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -28,10 +28,13 @@ public class NavigationController {
 
   private final BrowserOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public NavigationController(BrowserOperationsService service, CallerContext callers) {
+  public NavigationController(
+      BrowserOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -61,8 +64,8 @@ public class NavigationController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public NavigateResponse navigate(@PathParam("id") UUID id, @Valid NavigateRequest req) {
-    return service.navigate(id, callers.id(), req);
+  public NavigateResponse navigate(@PathParam("id") UUID id, NavigateRequest req) {
+    return service.navigate(id, callers.id(), requestValidator.validate(req));
   }
 
   @GET

@@ -3,8 +3,8 @@ package io.browserservice.api.controller;
 import io.browserservice.api.dto.DomRemoveRequest;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -23,10 +23,13 @@ public class DomController {
 
   private final BrowserOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public DomController(BrowserOperationsService service, CallerContext callers) {
+  public DomController(
+      BrowserOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -58,7 +61,7 @@ public class DomController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void remove(@PathParam("id") UUID id, @Valid DomRemoveRequest req) {
-    service.removeDom(id, callers.id(), req);
+  public void remove(@PathParam("id") UUID id, DomRemoveRequest req) {
+    service.removeDom(id, callers.id(), requestValidator.validate(req));
   }
 }

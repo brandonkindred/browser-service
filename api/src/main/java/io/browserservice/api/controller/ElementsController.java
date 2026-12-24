@@ -5,8 +5,8 @@ import io.browserservice.api.dto.ElementStateResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -30,10 +30,13 @@ public class ElementsController {
 
   private final ElementOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public ElementsController(ElementOperationsService service, CallerContext callers) {
+  public ElementsController(
+      ElementOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @PostMapping("/find")
@@ -53,9 +56,8 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ElementStateResponse find(
-      @PathVariable UUID id, @Valid @RequestBody FindElementRequest req) {
-    return service.find(id, callers.id(), req);
+  public ElementStateResponse find(@PathVariable UUID id, @RequestBody FindElementRequest req) {
+    return service.find(id, callers.id(), requestValidator.validate(req));
   }
 
   @PostMapping("/action")
@@ -80,7 +82,7 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void action(@PathVariable UUID id, @Valid @RequestBody ElementActionRequest req) {
-    service.action(id, callers.id(), req);
+  public void action(@PathVariable UUID id, @RequestBody ElementActionRequest req) {
+    service.action(id, callers.id(), requestValidator.validate(req));
   }
 }

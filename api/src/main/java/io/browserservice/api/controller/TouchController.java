@@ -3,8 +3,8 @@ package io.browserservice.api.controller;
 import io.browserservice.api.dto.ElementTouchRequest;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.ElementOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -28,10 +28,13 @@ public class TouchController {
 
   private final ElementOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public TouchController(ElementOperationsService service, CallerContext callers) {
+  public TouchController(
+      ElementOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @PostMapping("/touch")
@@ -56,7 +59,7 @@ public class TouchController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void touch(@PathVariable UUID id, @Valid @RequestBody ElementTouchRequest req) {
-    service.touch(id, callers.id(), req);
+  public void touch(@PathVariable UUID id, @RequestBody ElementTouchRequest req) {
+    service.touch(id, callers.id(), requestValidator.validate(req));
   }
 }

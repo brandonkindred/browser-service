@@ -3,8 +3,8 @@ package io.browserservice.api.controller;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.MouseMoveRequest;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -23,10 +23,13 @@ public class MouseController {
 
   private final BrowserOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public MouseController(BrowserOperationsService service, CallerContext callers) {
+  public MouseController(
+      BrowserOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -56,7 +59,7 @@ public class MouseController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void move(@PathParam("id") UUID id, @Valid MouseMoveRequest req) {
-    service.moveMouse(id, callers.id(), req);
+  public void move(@PathParam("id") UUID id, MouseMoveRequest req) {
+    service.moveMouse(id, callers.id(), requestValidator.validate(req));
   }
 }
