@@ -1,6 +1,7 @@
 package io.browserservice.api.ws;
 
 import static io.browserservice.api.ws.CommandDescriptor.bound;
+import static io.browserservice.api.ws.CommandDescriptor.boundReadingParamsFirst;
 import static io.browserservice.api.ws.CommandDescriptor.requireUnbound;
 import static io.browserservice.api.ws.CommandDescriptor.unbound;
 
@@ -36,8 +37,9 @@ import java.util.Map;
 /**
  * Every WebSocket operation, by name. A duplicate name stops the application from starting.
  *
- * <p>{@link CommandDispatcher} does not dispatch from this catalog yet; until it does, an operation
- * has to be changed in both places.
+ * <p>{@link CommandDispatcher} runs operations on a bound session from this catalog. Session
+ * lifecycle and capture operations are still hand-written there too (#291); until they are not, one
+ * of those has to be changed in both places.
  */
 @Singleton
 public final class CommandCatalog {
@@ -135,12 +137,12 @@ public final class CommandCatalog {
             (conn, id, caller, req) -> browserOps.getStatus(id, caller)),
 
         // Screenshots
-        bound(
+        boundReadingParamsFirst(
             "screenshot.page",
             ScreenshotRequest.class,
             (conn, id, caller, req) ->
                 png(browserOps.pageScreenshot(id, caller, req.strategy()).png())),
-        bound(
+        boundReadingParamsFirst(
             "screenshot.element",
             ElementScreenshotRequest.class,
             (conn, id, caller, req) -> png(elementOps.elementScreenshot(id, caller, req).png())),
