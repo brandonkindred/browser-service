@@ -17,13 +17,13 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
+import jakarta.inject.Singleton;
 import java.util.Map;
 import java.util.UUID;
 import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
-import org.springframework.stereotype.Service;
 
-@Service
+@Singleton
 public class ElementOperationsService {
 
   private final SessionService sessionService;

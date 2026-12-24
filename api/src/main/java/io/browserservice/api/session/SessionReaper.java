@@ -6,12 +6,12 @@ import io.browserservice.api.session.SessionHandle.ExpiryReason;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.scheduler.Scheduled;
+import jakarta.inject.Singleton;
 import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
-@Component
+@Singleton
 public class SessionReaper {
 
   private static final Logger log = LoggerFactory.getLogger(SessionReaper.class);

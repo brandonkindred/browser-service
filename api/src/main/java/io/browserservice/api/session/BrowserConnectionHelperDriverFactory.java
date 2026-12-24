@@ -5,9 +5,9 @@ import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import com.looksee.browser.helpers.BrowserConnectionHelper;
 import io.browserservice.api.error.UpstreamUnavailableException;
-import org.springframework.stereotype.Component;
+import jakarta.inject.Singleton;
 
-@Component
+@Singleton
 public class BrowserConnectionHelperDriverFactory implements DriverFactory {
 
   @Override

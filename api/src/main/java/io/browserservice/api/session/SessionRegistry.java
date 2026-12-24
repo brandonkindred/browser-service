@@ -4,12 +4,12 @@ import io.browserservice.api.audit.AuditedRegistry;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
+import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
-import org.springframework.stereotype.Component;
 
 /**
  * In-memory registry of live browser sessions for the current JVM.
@@ -41,7 +41,7 @@ import org.springframework.stereotype.Component;
  * Redis and either route by session-affinity or broker WebDriver access via Selenium Grid. See
  * {@code docs/capacity.md} for the operator-facing summary.
  */
-@Component
+@Singleton
 public class SessionRegistry {
 
   private final ConcurrentHashMap<UUID, SessionHandle> sessions = new ConcurrentHashMap<>();
