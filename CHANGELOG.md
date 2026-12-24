@@ -21,6 +21,9 @@ Changes that clients or operators can notice.
   it, and capture returns `408 upstream_timeout`. With default settings on Chrome and Firefox,
   `navigate` used to fail with a driver read timeout after 60s. The 30-second limit is set on the
   browser session, so it also applies to later page loads there, such as one started by a click.
+- `/metrics` has `bs_grid_leases_in_use{replica}`, and
+  `browserservice.selenium.replica-capacity` (default 1) sets how many sessions a replica may hold.
+  Session creation does not lease replicas yet, so the gauge stays at 0.
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.

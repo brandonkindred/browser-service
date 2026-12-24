@@ -171,6 +171,7 @@ browserservice:
     capture-limit: 4
   selenium:
     urls: "${SELENIUM_GRID_URLS:http://localhost:4444/wd/hub}"
+    replica-capacity: 1
     connect-timeout-ms: 15000
     read-timeout-ms: 60000
     max-retries: 3
