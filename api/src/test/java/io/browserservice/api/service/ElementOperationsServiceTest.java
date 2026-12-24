@@ -81,7 +81,7 @@ class ElementOperationsServiceTest {
 
     assertThatThrownBy(() -> service.find(handle.id(), ALICE, new FindElementRequest("//h1")))
         .isInstanceOf(org.openqa.selenium.remote.UnreachableBrowserException.class);
-    assertThat(handle.elements().size()).isZero();
+    assertThat(handle.binding().elements().size()).isZero();
   }
 
   @Test
@@ -103,7 +103,7 @@ class ElementOperationsServiceTest {
     assertThat(resp.attributes()).containsEntry("id", "x");
     assertThat(resp.rect().x()).isEqualTo(1);
     assertThat(resp.elementHandle()).isEqualTo("el_1");
-    assertThat(handle.elements().get(resp.elementHandle())).isSameAs(element);
+    assertThat(handle.binding().elements().get(resp.elementHandle())).isSameAs(element);
   }
 
   @Test
@@ -225,7 +225,7 @@ class ElementOperationsServiceTest {
     when(browser.getElementScreenshot(element))
         .thenReturn(new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB));
     SessionHandle handle = registerDesktop(browser);
-    String h = handle.elements().put(element);
+    String h = handle.binding().elements().put(element);
 
     ScreenshotPng result =
         service.elementScreenshot(handle.id(), ALICE, new ElementScreenshotRequest(h, null));
@@ -243,7 +243,7 @@ class ElementOperationsServiceTest {
     ScreenshotPng shot = TestPng.of(4, 2);
     when(device.getElementScreenshot(element)).thenReturn(shot);
     SessionHandle handle = registerMobile(device);
-    String h = handle.elements().put(element);
+    String h = handle.binding().elements().put(element);
 
     ScreenshotPng result =
         service.elementScreenshot(handle.id(), ALICE, new ElementScreenshotRequest(h, null));
@@ -258,7 +258,7 @@ class ElementOperationsServiceTest {
     WebElement element = mock(WebElement.class);
     when(browser.getElementScreenshot(element)).thenThrow(new java.io.IOException("bad"));
     SessionHandle handle = registerDesktop(browser);
-    String h = handle.elements().put(element);
+    String h = handle.binding().elements().put(element);
 
     assertThatThrownBy(
             () ->
@@ -275,7 +275,7 @@ class ElementOperationsServiceTest {
     WebElement element = mock(WebElement.class);
     when(browser.getElementScreenshot(element)).thenThrow(new RuntimeException("engine"));
     SessionHandle handle = registerDesktop(browser);
-    String h = handle.elements().put(element);
+    String h = handle.binding().elements().put(element);
 
     assertThatThrownBy(
             () ->

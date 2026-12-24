@@ -67,12 +67,12 @@ class SessionLocksTryDoWithLockTest {
     Thread holder =
         new Thread(
             () -> {
-              handle.lock().lock();
+              handle.binding().lock().lock();
               try {
                 Thread.sleep(200);
               } catch (InterruptedException ignored) {
               } finally {
-                handle.lock().unlock();
+                handle.binding().lock().unlock();
               }
             });
     holder.setDaemon(true);
@@ -93,12 +93,12 @@ class SessionLocksTryDoWithLockTest {
 
   @Test
   void skipsWhenLockHeldByCallingThread() {
-    handle.lock().lock();
+    handle.binding().lock().lock();
     try {
       assertThat(locks.tryDoWithLock(handle, h -> "ok")).isEmpty();
-      assertThat(handle.lock().getHoldCount()).isEqualTo(1);
+      assertThat(handle.binding().lock().getHoldCount()).isEqualTo(1);
     } finally {
-      handle.lock().unlock();
+      handle.binding().lock().unlock();
     }
   }
 
@@ -136,13 +136,13 @@ class SessionLocksTryDoWithLockTest {
     Thread command =
         new Thread(() -> locks.doWithLockVoid(handle, h -> order.add("command")), "command");
     List<Thread> watchers = new ArrayList<>();
-    handle.lock().lock();
+    handle.binding().lock().lock();
     try {
       command.start();
-      await(() -> handle.lock().hasQueuedThread(command));
+      await(() -> handle.binding().lock().hasQueuedThread(command));
       watchers = startWatcherLoad(stop, () -> order.add("watcher"));
     } finally {
-      handle.lock().unlock();
+      handle.binding().lock().unlock();
     }
     try {
       command.join(5_000);
@@ -217,7 +217,9 @@ class SessionLocksTryDoWithLockTest {
 
   private static SessionHandle handleWith(ReentrantLock lock) {
     SessionHandle mocked = mock(SessionHandle.class);
-    when(mocked.lock()).thenReturn(lock);
+    DriverBinding binding = mock(DriverBinding.class);
+    when(mocked.binding()).thenReturn(binding);
+    when(binding.lock()).thenReturn(lock);
     return mocked;
   }
 }

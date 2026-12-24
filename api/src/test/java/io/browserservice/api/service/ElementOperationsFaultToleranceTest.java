@@ -96,7 +96,7 @@ class ElementOperationsFaultToleranceTest {
             })
         .thenThrow(new UnreachableBrowserException("down"));
     SessionHandle handle = register(browser);
-    String elementHandle = handle.elements().put(element);
+    String elementHandle = handle.binding().elements().put(element);
 
     assertThatThrownBy(
             () ->

@@ -93,11 +93,11 @@ class BrowserLogDrainTest {
         new java.util.concurrent.atomic.AtomicInteger();
     org.mockito.Mockito.doAnswer(
             inv -> {
-              if (handle.lock().tryLock()) {
+              if (handle.binding().lock().tryLock()) {
                 try {
                   acquired.incrementAndGet();
                 } finally {
-                  handle.lock().unlock();
+                  handle.binding().lock().unlock();
                 }
               }
               return null;

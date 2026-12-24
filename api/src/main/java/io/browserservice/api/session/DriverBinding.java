@@ -5,6 +5,7 @@ import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
+import org.openqa.selenium.WebDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -12,7 +13,7 @@ import org.slf4j.LoggerFactory;
  * The part of a {@code /v1} session that exists only on the pod that owns it: the live driver, the
  * session lock and the element handles. The session's metadata is in {@link SessionRecord}.
  */
-final class DriverBinding {
+public final class DriverBinding {
 
   private static final Logger log = LoggerFactory.getLogger(DriverBinding.class);
 
@@ -30,30 +31,45 @@ final class DriverBinding {
     this.release = release;
   }
 
-  ElementHandleRegistry elements() {
+  /** Whether the driver is a mobile device rather than a desktop browser. */
+  public boolean isMobile() {
+    return mobileDevice != null;
+  }
+
+  /** The elements found in this session, filed under their handles. */
+  public ElementHandleRegistry elements() {
     return elementRegistry;
   }
 
-  ReentrantLock lock() {
+  /** The lock that serializes commands on the driver. */
+  public ReentrantLock lock() {
     return sessionLock;
   }
 
-  Browser asBrowser() {
+  /** The desktop browser; throws {@link IllegalStateException} for a mobile session. */
+  public Browser asBrowser() {
     if (browser == null) {
       throw new IllegalStateException("session " + sessionId + " is not a desktop session");
     }
     return browser;
   }
 
-  MobileDevice asMobileDevice() {
+  /** The mobile device; throws {@link IllegalStateException} for a desktop session. */
+  public MobileDevice asMobileDevice() {
     if (mobileDevice == null) {
       throw new IllegalStateException("session " + sessionId + " is not a mobile session");
     }
     return mobileDevice;
   }
 
-  DriverOps ops() {
+  /** The operations that desktop and mobile drivers share. */
+  public DriverOps ops() {
     return mobileDevice != null ? mobileDevice : browser;
+  }
+
+  /** The underlying WebDriver. */
+  public WebDriver driver() {
+    return ops().getDriver();
   }
 
   /**

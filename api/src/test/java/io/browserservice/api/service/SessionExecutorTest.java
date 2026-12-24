@@ -112,10 +112,10 @@ class SessionExecutorTest {
         flood.add(pool.submit(() -> executor.runVoid(busy.id(), ALICE, INTERACTIVE, h -> {})));
       }
       Instant deadline = Instant.now().plusSeconds(5);
-      while (busy.lock().getQueueLength() < queued && Instant.now().isBefore(deadline)) {
+      while (busy.binding().lock().getQueueLength() < queued && Instant.now().isBefore(deadline)) {
         Thread.sleep(10);
       }
-      assertThat(busy.lock().getQueueLength()).isEqualTo(queued);
+      assertThat(busy.binding().lock().getQueueLength()).isEqualTo(queued);
 
       assertThat(executor.<String>run(other, ALICE, INTERACTIVE, h -> "ok")).isEqualTo("ok");
 
@@ -166,7 +166,7 @@ class SessionExecutorTest {
                         throw new IllegalStateException("boom");
                       }))
           .isInstanceOf(IllegalStateException.class);
-      assertThat(handle.lock().isLocked()).isFalse();
+      assertThat(handle.binding().lock().isLocked()).isFalse();
     }
     assertThat(executor.<String>run(handle.id(), ALICE, INTERACTIVE, h -> "ok")).isEqualTo("ok");
   }

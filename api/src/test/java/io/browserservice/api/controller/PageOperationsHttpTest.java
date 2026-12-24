@@ -252,7 +252,7 @@ class PageOperationsHttpTest extends AbstractHttpTest {
   @Test
   void busySessionIs409() {
     String id = createSession("CHROME");
-    var lock = registry.get(UUID.fromString(id)).lock();
+    var lock = registry.get(UUID.fromString(id)).binding().lock();
     lock.lock();
     try {
       authed()

@@ -13,8 +13,10 @@ import io.browserservice.api.dto.Viewport;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import jakarta.inject.Singleton;
 import java.time.Duration;
@@ -67,10 +69,11 @@ public class SessionService {
         DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
         handle = SessionHandle.desktop(desktop, caller, req.browserType(), idleTtl, absoluteTtl);
       }
-      tracker.recordCreate(handle);
+      tracker.recordCreate(handle.record());
       registry.register(handle);
-      log.info("created session id={} browserType={}", handle.id(), handle.browserType());
-      SessionResponse response = toSummary(handle);
+      SessionRecord session = handle.record();
+      log.info("created session id={} browserType={}", session.id(), session.browserType());
+      SessionResponse response = toSummary(session);
       created = true;
       return response;
     } finally {
@@ -87,7 +90,8 @@ public class SessionService {
   public SessionListResponse list(CallerId caller) {
     List<SessionResponse> items =
         registry.snapshot().stream()
-            .filter(h -> !h.isClosed() && h.owner().equals(caller))
+            .map(SessionHandle::record)
+            .filter(r -> !r.closed() && r.owner().equals(caller))
             .map(SessionService::toSummary)
             .toList();
     return new SessionListResponse(items);
@@ -116,31 +120,33 @@ public class SessionService {
   }
 
   private SessionStateResponse toStateLocked(SessionHandle handle) {
-    WebDriver driver = handle.driver();
+    DriverBinding binding = handle.binding();
+    WebDriver driver = binding.driver();
     String currentUrl = safeGetCurrentUrl(driver);
     Viewport viewport = safeViewport(driver);
-    ScrollOffset scrollOffset = safeScrollOffset(handle);
+    ScrollOffset scrollOffset = safeScrollOffset(binding);
+    SessionRecord session = handle.record();
     return new SessionStateResponse(
-        handle.id(),
-        handle.owner().value(),
-        handle.browserType(),
-        handle.createdAt(),
-        handle.lastUsedAt(),
-        handle.idleTtl().toSeconds(),
-        handle.absoluteTtl().toSeconds(),
-        handle.expiresAt(),
+        session.id(),
+        session.owner().value(),
+        session.browserType(),
+        session.createdAt(),
+        session.lastUsedAt(),
+        session.idleTtl().toSeconds(),
+        session.absoluteTtl().toSeconds(),
+        session.expiresAt(),
         currentUrl,
         viewport,
         scrollOffset);
   }
 
-  private static SessionResponse toSummary(SessionHandle handle) {
+  private static SessionResponse toSummary(SessionRecord session) {
     return new SessionResponse(
-        handle.id(),
-        handle.owner().value(),
-        handle.browserType(),
-        handle.createdAt(),
-        handle.expiresAt());
+        session.id(),
+        session.owner().value(),
+        session.browserType(),
+        session.createdAt(),
+        session.expiresAt());
   }
 
   private static String safeGetCurrentUrl(WebDriver driver) {
@@ -160,9 +166,9 @@ public class SessionService {
     }
   }
 
-  private static ScrollOffset safeScrollOffset(SessionHandle handle) {
+  private static ScrollOffset safeScrollOffset(DriverBinding binding) {
     try {
-      Point p = handle.ops().getViewportScrollOffset();
+      Point p = binding.ops().getViewportScrollOffset();
       return new ScrollOffset(p.getX(), p.getY());
     } catch (Exception e) {
       return null;

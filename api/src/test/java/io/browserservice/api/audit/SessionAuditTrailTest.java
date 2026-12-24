@@ -222,7 +222,7 @@ class SessionAuditTrailTest {
       final Future<?> remove =
           pool.submit(() -> post("alice", session + "/dom/remove", "{\"preset\":\"GDPR\"}", 204));
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
-      while (!handle.lock().hasQueuedThreads() && System.nanoTime() < deadline) {
+      while (!handle.binding().lock().hasQueuedThreads() && System.nanoTime() < deadline) {
         Thread.onSpinWait();
       }
       release.countDown();

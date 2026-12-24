@@ -67,7 +67,7 @@ public class SessionExecutor {
   static SessionHandle requireOwner(
       Function<UUID, SessionHandle> sessions, UUID sessionId, CallerId caller) {
     SessionHandle handle = sessions.apply(sessionId);
-    if (!handle.owner().equals(caller)) {
+    if (!handle.record().owner().equals(caller)) {
       throw new SessionForbiddenException(sessionId);
     }
     return handle;

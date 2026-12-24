@@ -393,7 +393,7 @@ class BrowserOperationsServiceTest {
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
-    String elHandle = handle.elements().put(element);
+    String elHandle = handle.binding().elements().put(element);
 
     service.scroll(handle.id(), ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT, elHandle, null));
     verify(browser).scrollToElement(element);
@@ -425,7 +425,7 @@ class BrowserOperationsServiceTest {
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
-    String elHandle = handle.elements().put(element);
+    String elHandle = handle.binding().elements().put(element);
 
     service.scroll(
         handle.id(), ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT_CENTERED, elHandle, null));
@@ -444,7 +444,7 @@ class BrowserOperationsServiceTest {
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
-    String elHandle = handle.elements().put(element);
+    String elHandle = handle.binding().elements().put(element);
 
     service.scroll(
         handle.id(), ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT_CENTERED, elHandle, null));

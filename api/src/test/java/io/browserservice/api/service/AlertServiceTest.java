@@ -249,8 +249,10 @@ class AlertServiceTest {
       when(alert.getText()).thenThrow(failure);
       SessionHandle handle = registry.get(register(browser));
 
-      assertThat(AlertService.peekAlert(handle)).isEqualTo(new AlertStateResponse(true, null));
-      assertThat(AlertService.peekAlert(handle)).isEqualTo(new AlertStateResponse(false, null));
+      assertThat(AlertService.peekAlert(handle.binding()))
+          .isEqualTo(new AlertStateResponse(true, null));
+      assertThat(AlertService.peekAlert(handle.binding()))
+          .isEqualTo(new AlertStateResponse(false, null));
     }
   }
 

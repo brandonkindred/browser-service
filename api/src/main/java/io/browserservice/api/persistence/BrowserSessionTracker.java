@@ -3,6 +3,7 @@ package io.browserservice.api.persistence;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.panache.common.Parameters;
 import io.quarkus.runtime.StartupEvent;
@@ -38,18 +39,18 @@ public class BrowserSessionTracker {
   }
 
   @Transactional
-  public void recordCreate(SessionHandle handle) {
+  public void recordCreate(SessionRecord session) {
     BrowserSessionEntity entity =
         new BrowserSessionEntity(
-            handle.id(),
-            handle.browserType().name(),
+            session.id(),
+            session.browserType().name(),
             Status.ACTIVE,
-            handle.isMobile(),
-            handle.createdAt(),
-            handle.lastUsedAt(),
-            handle.expiresAt(),
-            (int) handle.idleTtl().toSeconds(),
-            (int) handle.absoluteTtl().toSeconds(),
+            session.mobile(),
+            session.createdAt(),
+            session.lastUsedAt(),
+            session.expiresAt(),
+            (int) session.idleTtl().toSeconds(),
+            (int) session.absoluteTtl().toSeconds(),
             instanceId,
             Instant.now().plus(LEASE_DURATION));
     entity.persist();
@@ -80,7 +81,8 @@ public class BrowserSessionTracker {
     if (isStandby()) {
       return;
     }
-    List<SessionHandle> live = registry.snapshot().stream().filter(h -> !h.isClosed()).toList();
+    List<SessionHandle> live =
+        registry.snapshot().stream().filter(h -> !h.record().closed()).toList();
     if (live.isEmpty()) {
       return;
     }
@@ -88,15 +90,17 @@ public class BrowserSessionTracker {
     try {
       Instant leaseExpiresAt = Instant.now().plus(LEASE_DURATION);
       for (SessionHandle h : live) {
+        // Read as each row is written, so a command run during the earlier updates is not missed.
+        SessionRecord session = h.record();
         // One conditional statement per row: writing back a loaded entity could undo a close or
         // expiry committed in between.
         BrowserSessionEntity.update(
             "lastUsedAt = ?1, expiresAt = ?2, leaseExpiresAt = ?3"
                 + " where id = ?4 and ownerId = ?5 and status = ?6",
-            h.lastUsedAt(),
-            h.expiresAt(),
+            session.lastUsedAt(),
+            session.expiresAt(),
             leaseExpiresAt,
-            h.id(),
+            session.id(),
             instanceId,
             Status.ACTIVE);
       }
@@ -136,7 +140,11 @@ public class BrowserSessionTracker {
       // This pod's own live sessions can have lapsed leases until the next renewal, for example
       // after a database outage.
       List<UUID> live =
-          registry.snapshot().stream().filter(h -> !h.isClosed()).map(SessionHandle::id).toList();
+          registry.snapshot().stream()
+              .map(SessionHandle::record)
+              .filter(r -> !r.closed())
+              .map(SessionRecord::id)
+              .toList();
       if (!live.isEmpty()) {
         abandoned += " and id not in :live";
         params.and("live", live);

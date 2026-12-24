@@ -39,13 +39,13 @@ class SessionLocksTest {
     assertThat(handle.lastUsedAt())
         .as("op path through doWithLock must bump lastUsedAt")
         .isAfter(before);
-    assertThat(handle.lock().isHeldByCurrentThread()).isFalse();
+    assertThat(handle.binding().lock().isHeldByCurrentThread()).isFalse();
   }
 
   @Test
   void doWithLockVoidRunsWorkAndReleasesLock() {
     locks.doWithLockVoid(handle, h -> {});
-    assertThat(handle.lock().isHeldByCurrentThread()).isFalse();
+    assertThat(handle.binding().lock().isHeldByCurrentThread()).isFalse();
   }
 
   @Test
@@ -54,12 +54,12 @@ class SessionLocksTest {
     Thread holder =
         new Thread(
             () -> {
-              handle.lock().lock();
+              handle.binding().lock().lock();
               try {
                 Thread.sleep(200);
               } catch (InterruptedException ignored) {
               } finally {
-                handle.lock().unlock();
+                handle.binding().lock().unlock();
               }
             });
     holder.start();
@@ -75,7 +75,7 @@ class SessionLocksTest {
   @Test
   void interruptedAcquireMapsToSessionBusy() throws Exception {
     SessionLocks slow = new SessionLocks(props(10_000));
-    handle.lock().lock();
+    handle.binding().lock().lock();
     try {
       Thread caller =
           new Thread(
@@ -88,7 +88,7 @@ class SessionLocksTest {
       caller.join();
       assertThat(caller.isAlive()).isFalse();
     } finally {
-      handle.lock().unlock();
+      handle.binding().lock().unlock();
     }
   }
 

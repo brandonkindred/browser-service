@@ -2,6 +2,7 @@ package io.browserservice.api.audit;
 
 import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import jakarta.annotation.Priority;
 import jakarta.interceptor.AroundInvoke;
@@ -32,7 +33,7 @@ public class RegistryAuditInterceptor {
     if (argument instanceof ManagedSession session) {
       Object result = context.proceed();
       if (session instanceof SessionHandle handle) {
-        write(AuditType.CREATE, "session.create", handle);
+        write(AuditType.CREATE, "session.create", handle.record());
       }
       return result;
     }
@@ -40,20 +41,22 @@ public class RegistryAuditInterceptor {
     SessionHandle handle = registry.find((String) argument, SessionHandle.class).orElse(null);
     Object result = context.proceed();
     if (handle != null && Boolean.TRUE.equals(result)) {
-      String action = handle.isExpired(Instant.now()) ? "session.expire" : "session.close";
-      write(AuditType.CLOSE, action, handle);
+      // Read after the close, so it has what the session did up to then.
+      SessionRecord closed = handle.record();
+      String action = closed.isExpired(Instant.now()) ? "session.expire" : "session.close";
+      write(AuditType.CLOSE, action, closed);
     }
     return result;
   }
 
-  private void write(AuditType type, String action, SessionHandle handle) {
+  private void write(AuditType type, String action, SessionRecord session) {
     audit.record(
         type,
         action,
         AuditOutcome.SUCCESS,
-        handle.owner(),
-        handle.id().toString(),
-        handle.auditUrl(),
+        session.owner(),
+        session.id().toString(),
+        session.auditUrl(),
         null);
   }
 }

@@ -4,7 +4,7 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.dto.ScreenshotStrategy;
-import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.DriverBinding;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import jakarta.inject.Singleton;
@@ -32,14 +32,15 @@ public class ScreenshotRenderer {
     this.reencodeTimer = timer(meters, PATH_REENCODE);
   }
 
-  /** Renders a page screenshot for the session using the given strategy. */
-  public ScreenshotPng render(SessionHandle sess, ScreenshotStrategy strategy) throws IOException {
-    if (sess.isMobile()) {
+  /** Renders a page screenshot from the driver using the given strategy. */
+  public ScreenshotPng render(DriverBinding binding, ScreenshotStrategy strategy)
+      throws IOException {
+    if (binding.isMobile()) {
       // Appium cannot stitch, so every strategy means the viewport.
-      MobileDevice device = sess.asMobileDevice();
+      MobileDevice device = binding.asMobileDevice();
       return passthrough(device::getViewportScreenshot);
     }
-    Browser browser = sess.asBrowser();
+    Browser browser = binding.asBrowser();
     return switch (strategy) {
       case VIEWPORT -> passthrough(browser::getViewportScreenshot);
       case FULL_PAGE_SHUTTERBUG -> reencode(browser.getFullPageScreenshot());

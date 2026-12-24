@@ -1,5 +1,6 @@
 package io.browserservice.api.ws.push;
 
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.ws.dto.EventFrame;
@@ -53,11 +54,11 @@ public final class NavigationWatcher implements SessionEventWatcher {
 
   @Override
   public void tick() {
-    locks.tryDoWithLock(handle, this::probe).ifPresent(this::emitOnChange);
+    locks.tryDoWithLock(handle, h -> probe(h.binding())).ifPresent(this::emitOnChange);
   }
 
-  private Snapshot probe(SessionHandle h) {
-    WebDriver driver = h.driver();
+  private Snapshot probe(DriverBinding binding) {
+    WebDriver driver = binding.driver();
     if (!(driver instanceof JavascriptExecutor js)) {
       return null;
     }

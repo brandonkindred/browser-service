@@ -45,21 +45,24 @@ public class SessionReaper {
   public void reap() {
     Instant now = Instant.now();
     for (SessionHandle handle : registry.snapshot()) {
-      if (handle.isClosed() || !handle.isExpired(now)) {
+      // Taken per session, not up front: closing an earlier one can be slow, and this one may have
+      // been used in the meantime.
+      SessionRecord session = handle.record();
+      if (session.closed() || !session.isExpired(now)) {
         continue;
       }
-      ExpiryReason reason = handle.expiryReason(now);
-      if (registry.remove(handle.id())) {
-        tracker.recordReap(handle.id(), toClosedReason(reason));
+      ExpiryReason reason = session.expiryReason(now);
+      if (registry.remove(session.id())) {
+        tracker.recordReap(session.id(), toClosedReason(reason));
         (reason == ExpiryReason.ABSOLUTE ? reapedAbsolute : reapedIdle).increment();
         log.info(
             "reaped session id={} owner={} browserType={} reason={} idleTtl={}s absoluteTtl={}s",
-            handle.id(),
-            handle.owner().value(),
-            handle.browserType(),
+            session.id(),
+            session.owner().value(),
+            session.browserType(),
             reason.wireValue(),
-            handle.idleTtl().toSeconds(),
-            handle.absoluteTtl().toSeconds());
+            session.idleTtl().toSeconds(),
+            session.absoluteTtl().toSeconds());
       }
     }
   }
