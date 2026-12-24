@@ -244,8 +244,6 @@
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]MobileAction\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]helpers[/\\]BrowserConnectionHelper\.java$" checks="LocalVariableName"/>
   <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]helpers[/\\]BrowserConnectionHelper\.java$" checks="SummaryJavadoc"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]CssUtils\.java$" checks="LocalVariableName"/>
-  <suppress files="engine[/\\]src[/\\]main[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]CssUtils\.java$" checks="ParameterName"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ActionFactoryTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ActionFactoryTest\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]ActionFactoryTest\.java$" checks="MissingJavadocType"/>
@@ -287,9 +285,6 @@
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]helpers[/\\]BrowserConnectionHelperTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]helpers[/\\]BrowserConnectionHelperTest\.java$" checks="MissingJavadocMethod"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]helpers[/\\]BrowserConnectionHelperTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]CssUtilsTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]CssUtilsTest\.java$" checks="MissingJavadocMethod"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]CssUtilsTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]HtmlUtilsTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]HtmlUtilsTest\.java$" checks="LineLength"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]utils[/\\]HtmlUtilsTest\.java$" checks="MissingJavadocType"/>

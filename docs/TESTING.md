@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `looksee-browser` module provides Selenium-based browser automation, Appium mobile device interaction, and supporting utilities for CSS/HTML parsing. The test suite uses **JUnit 5** (Jupiter) with **Mockito** for mocking WebDriver, JavaScript executors, and Appium drivers.
+The `looksee-browser` module provides Selenium-based browser automation, Appium mobile device interaction, and supporting utilities for HTML inspection. The test suite uses **JUnit 5** (Jupiter) with **Mockito** for mocking WebDriver, JavaScript executors, and Appium drivers.
 
 ## Running Tests
 
@@ -64,8 +64,6 @@ src/test/java/com/looksee/
 │                                          scrolling, element finding, attribute extraction,
 │                                          DOM manipulation, viewport state, getter/setter
 └── utils/
-    ├── CssUtilsTest.java                — loadCssProperties, loadTextCssProperties,
-    │                                      loadPreRenderCssProperties (matching, @-rules, pseudo-selectors)
     └── HtmlUtilsTest.java               — is503Error
 ```
 
@@ -90,7 +88,6 @@ src/test/java/com/looksee/
 - **AppiumProperties** — All fields, null defaults, URL array parsing.
 
 ### Utilities
-- **CssUtils** — Computed CSS via JavaScript, text CSS properties (partial/null/empty), pre-render CSS matching (element selectors, @-rule skipping, pseudo-selector stripping), no-match scenarios.
 - **HtmlUtils** — 503 error detection.
 
 ### Enums
