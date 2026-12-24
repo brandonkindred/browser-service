@@ -9,7 +9,7 @@ output "service_name" {
 }
 
 output "grid_url" {
-  # The engine's BrowserConnectionHelper consumes SELENIUM_GRID_URLS entries
+  # The API consumes SELENIUM_GRID_URLS entries
   # verbatim — they must be fully qualified URLs (scheme + host + path). Cloud
   # Run terminates TLS at the public *.run.app hostname on port 443, so the
   # resulting URL is `https://<host>/wd/hub`.

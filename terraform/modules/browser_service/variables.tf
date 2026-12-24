@@ -125,7 +125,7 @@ variable "redis_password_secret_version" {
 }
 
 variable "selenium_grid_urls" {
-  description = "List of fully qualified Selenium URLs (scheme + host + /wd/hub) joined with commas into SELENIUM_GRID_URLS. The engine's BrowserConnectionHelper consumes each entry verbatim — no scheme rewriting and no path appending."
+  description = "List of fully qualified Selenium URLs (scheme + host + /wd/hub) joined with commas into SELENIUM_GRID_URLS. The API consumes each entry verbatim — no scheme rewriting and no path appending."
   type        = list(string)
 }
 

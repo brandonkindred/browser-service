@@ -7,6 +7,11 @@ Changes that clients or operators can notice.
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.
+- The engine JAR no longer has `com.looksee.browser.helpers.BrowserConnectionHelper`. In-process
+  users create a `com.looksee.browser.GridConnector` and pass it the server URL to use; choosing
+  between several servers is up to the caller.
+- A failed session or capture allocation returns only the first line of the driver error in the
+  `502 upstream_unavailable` message. The full error is logged.
 - A mouse move that fails is now reported instead of returning `204`. A move whose target is outside
   the viewport returns `400 validation_failed`; other driver failures return `502`. Moves are
   relative to the current pointer position, so `OUT_OF_FRAME`, which moves up and left, fails on a
