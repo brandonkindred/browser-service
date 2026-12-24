@@ -216,31 +216,33 @@ public class Browser extends AbstractWebDriverSession {
 
   // ==================== Mouse & Alerts ====================
 
-  /** Moves the mouse out of the frame to a non-interactive position. */
+  /**
+   * Moves the mouse out of the frame to a non-interactive position. The move is relative to where
+   * the pointer is now.
+   *
+   * @throws org.openqa.selenium.interactions.MoveTargetOutOfBoundsException if the target is
+   *     outside the viewport
+   * @throws org.openqa.selenium.WebDriverException if the driver cannot move the mouse
+   */
   public void moveMouseOutOfFrame() {
-    try {
-      Actions mouseMoveAction =
-          new Actions(getDriver())
-              .moveByOffset(
-                  -(getViewportSize().getWidth() / 3), -(getViewportSize().getHeight() / 3));
-      mouseMoveAction.build().perform();
-    } catch (Exception e) {
-    }
+    new Actions(getDriver())
+        .moveByOffset(-(getViewportSize().getWidth() / 3), -(getViewportSize().getHeight() / 3))
+        .build()
+        .perform();
   }
 
   /**
-   * Moves the mouse to a specific point.
+   * Moves the mouse by the offset given as a point, relative to where the pointer is now.
    *
-   * @param point the point to move the mouse to
+   * @param point the offset to move the mouse by
+   * @throws org.openqa.selenium.interactions.MoveTargetOutOfBoundsException if the target is
+   *     outside the viewport
+   * @throws org.openqa.selenium.WebDriverException if the driver cannot move the mouse
    *     <p>precondition: point != null
    */
   public void moveMouseToNonInteractive(Point point) {
     Args.notNull(point, "point");
-    try {
-      Actions mouseMoveAction = new Actions(getDriver()).moveByOffset(point.getX(), point.getY());
-      mouseMoveAction.build().perform();
-    } catch (Exception e) {
-    }
+    new Actions(getDriver()).moveByOffset(point.getX(), point.getY()).build().perform();
   }
 
   /**

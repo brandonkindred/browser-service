@@ -3,6 +3,7 @@ package io.browserservice.api.controller;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Point;
 import org.openqa.selenium.WebDriverException;
+import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 import org.openqa.selenium.remote.UnreachableBrowserException;
 
 /** Navigation, scroll, viewport, DOM, script and mouse endpoints over HTTP. */
@@ -189,6 +191,29 @@ class PageOperationsHttpTest extends AbstractHttpTest {
         .then()
         .statusCode(400)
         .body("error.code", equalTo("validation_failed"));
+  }
+
+  @Test
+  void mouseMoveOutsideViewportIs400() {
+    doThrow(new MoveTargetOutOfBoundsException("move target out of bounds"))
+        .when(browser)
+        .moveMouseOutOfFrame();
+    json("{\"mode\":\"OUT_OF_FRAME\"}")
+        .post(path("/mouse/move"))
+        .then()
+        .statusCode(400)
+        .body("error.code", equalTo("validation_failed"))
+        .body("error.message", containsString("outside the viewport"));
+  }
+
+  @Test
+  void failedMouseMoveIsNotReportedAsSuccess() {
+    doThrow(new WebDriverException("driver exploded")).when(browser).moveMouseOutOfFrame();
+    json("{\"mode\":\"OUT_OF_FRAME\"}")
+        .post(path("/mouse/move"))
+        .then()
+        .statusCode(502)
+        .body("error.code", equalTo("webdriver_error"));
   }
 
   // ---------- Error envelope ----------
