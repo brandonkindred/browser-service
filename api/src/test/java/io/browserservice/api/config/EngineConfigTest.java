@@ -1,49 +1,93 @@
 package io.browserservice.api.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mockStatic;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mockConstruction;
 
-import com.looksee.browser.BrowserFactory;
-import com.looksee.browser.MobileFactory;
-import com.looksee.browser.helpers.BrowserConnectionHelper;
+import com.looksee.browser.GridConnector;
 import java.time.Duration;
-import org.junit.jupiter.api.AfterEach;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
+import org.mockito.MockedConstruction;
 
 class EngineConfigTest {
 
-  @AfterEach
-  void resetHelper() {
-    BrowserConnectionHelper.setConfiguredSeleniumUrls(new String[0]);
-    BrowserConnectionHelper.setConfiguredAppiumUrls(new String[0]);
-    BrowserConnectionHelper.clearBrowserStackConfig();
+  private static EngineProperties props(
+      int seleniumConnectMs, boolean browserStack, String hubUrl) {
+    return new EngineProperties(
+        new EngineProperties.SessionProps(300, 1800, 20, 5000),
+        new EngineProperties.SeleniumProps(
+            "http://a/wd/hub, http://b/wd/hub", seleniumConnectMs, 30000, 2, true, 7),
+        new EngineProperties.AppiumProps("http://c/wd/hub", "ANDROID", "Pixel 7", 60000, 300000, 3),
+        new EngineProperties.BrowserStackProps(
+            browserStack,
+            hubUrl,
+            "user",
+            "key",
+            "Windows",
+            "11",
+            "chrome",
+            "126",
+            "proj",
+            "build",
+            "name",
+            "Pixel 7",
+            true,
+            false,
+            true,
+            20000,
+            90000),
+        new EngineProperties.WebSocketProps(
+            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
+        new EngineProperties.SecurityProps(java.util.List.of()));
+  }
+
+  private static GridConnector.Settings connectorSettings(EngineProperties props) {
+    List<Object> args = new ArrayList<>();
+    try (MockedConstruction<GridConnector> connectors =
+        mockConstruction(
+            GridConnector.class, (mock, context) -> args.addAll(context.arguments()))) {
+      new EngineConfig(props).gridConnector();
+    }
+    return (GridConnector.Settings) args.get(0);
   }
 
   @Test
-  void seedsUrlsAndBeans() {
-    EngineProperties props =
-        new EngineProperties(
-            new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps(
-                "http://a/wd/hub, http://b/wd/hub", 10000, 30000, 2, true, 7),
-            new EngineProperties.AppiumProps(
-                "http://c/wd/hub", "ANDROID", "Pixel 7", 60000, 300000, 3),
-            new EngineProperties.BrowserStackProps(
-                false, "", "", "", "", "", "", "", "", "", "", "", true, false, true, 20000, 90000),
-            new EngineProperties.WebSocketProps(
-                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-            new EngineProperties.SecurityProps(java.util.List.of()));
+  void connectorTakesItsTimeoutsFromConfiguration() {
+    GridConnector.Settings settings = connectorSettings(props(10000, false, ""));
 
-    EngineConfig cfg = new EngineConfig(props);
-    try (MockedStatic<BrowserFactory> factory = mockStatic(BrowserFactory.class);
-        MockedStatic<MobileFactory> mobile = mockStatic(MobileFactory.class)) {
-      cfg.seedConnectionHelper();
-      mobile.verify(
-          () -> MobileFactory.setClientTimeouts(Duration.ofSeconds(60), Duration.ofSeconds(300)));
-      factory.verify(
-          () -> BrowserFactory.setClientTimeouts(Duration.ofSeconds(10), Duration.ofSeconds(30)));
-    }
+    assertThat(settings.seleniumConnectTimeout()).isEqualTo(Duration.ofSeconds(10));
+    assertThat(settings.seleniumReadTimeout()).isEqualTo(Duration.ofSeconds(30));
+    assertThat(settings.appiumConnectTimeout()).isEqualTo(Duration.ofSeconds(60));
+    assertThat(settings.appiumReadTimeout()).isEqualTo(Duration.ofSeconds(300));
+    assertThat(settings.browserStack()).isNull();
+  }
+
+  @Test
+  void browserStackIsUsedOnlyWhenEnabledWithHubUrl() {
+    String hub = "https://hub.browserstack.com/wd/hub";
+
+    assertThat(connectorSettings(props(1000, true, hub)).browserStack())
+        .satisfies(
+            bs -> {
+              assertThat(bs.getUsername()).isEqualTo("user");
+              assertThat(bs.getReadTimeout()).isEqualTo(90000);
+            });
+    assertThat(connectorSettings(props(1000, false, hub)).browserStack()).isNull();
+    assertThat(connectorSettings(props(1000, true, "")).browserStack()).isNull();
+  }
+
+  @Test
+  void nonPositiveTimeoutIsRejected() {
+    EngineConfig cfg = new EngineConfig(props(0, false, ""));
+
+    assertThatThrownBy(cfg::gridConnector).isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void buildsPropertyBeans() {
+    EngineConfig cfg = new EngineConfig(props(10000, false, ""));
 
     var sp = cfg.seleniumProperties();
     assertThat(sp.getUrls()).isEqualTo("http://a/wd/hub, http://b/wd/hub");
@@ -60,75 +104,5 @@ class EngineConfigTest {
     assertThat(bs.isRealMobile()).isTrue();
     assertThat(bs.getConnectionTimeout()).isEqualTo(20000);
     assertThat(bs.getReadTimeout()).isEqualTo(90000);
-  }
-
-  @Test
-  void blankUrlsSkipHelperSeed() {
-    EngineProperties props =
-        new EngineProperties(
-            new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("", 1000, 1000, 0, false, 0),
-            new EngineProperties.AppiumProps("", "", "", 1000, 1000, 0),
-            new EngineProperties.BrowserStackProps(
-                false, "", "", "", "", "", "", "", "", "", "", "", false, false, false, 30000,
-                180000),
-            new EngineProperties.WebSocketProps(
-                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-            new EngineProperties.SecurityProps(java.util.List.of()));
-
-    new EngineConfig(props).seedConnectionHelper();
-    // No exception, no URLs set — success is simply not throwing.
-    assertThat(true).isTrue();
-  }
-
-  @Test
-  void browserStackEnabledSetsConfig() {
-    EngineProperties props =
-        new EngineProperties(
-            new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("http://a/wd/hub", 1000, 1000, 0, false, 0),
-            new EngineProperties.AppiumProps("", "", "", 1000, 1000, 0),
-            new EngineProperties.BrowserStackProps(
-                true,
-                "https://hub.browserstack.com/wd/hub",
-                "user",
-                "key",
-                "Windows",
-                "11",
-                "chrome",
-                "126",
-                "proj",
-                "build",
-                "name",
-                "Pixel 7",
-                true,
-                false,
-                true,
-                30000,
-                180000),
-            new EngineProperties.WebSocketProps(
-                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-            new EngineProperties.SecurityProps(java.util.List.of()));
-
-    new EngineConfig(props).seedConnectionHelper();
-    assertThat(true).isTrue();
-  }
-
-  @Test
-  void browserStackEnabledButBlankHubUrlClearsConfig() {
-    EngineProperties props =
-        new EngineProperties(
-            new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("http://a/wd/hub", 1000, 1000, 0, false, 0),
-            new EngineProperties.AppiumProps("", "", "", 1000, 1000, 0),
-            new EngineProperties.BrowserStackProps(
-                true, "", "u", "k", "", "", "", "", "", "", "", "", true, false, true, 30000,
-                180000),
-            new EngineProperties.WebSocketProps(
-                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-            new EngineProperties.SecurityProps(java.util.List.of()));
-
-    new EngineConfig(props).seedConnectionHelper();
-    assertThat(true).isTrue();
   }
 }

@@ -17,7 +17,7 @@ import lombok.Setter;
  * <p>For desktop browsers: {@code os}, {@code osVersion}, {@code browser}, {@code browserVersion}
  * apply. For mobile (Appium): {@code deviceName}, {@code realMobile}, and {@code os}/{@code
  * osVersion} apply. BrowserStack determines the platform (Android/iOS) from the {@code BrowserType}
- * passed to {@code getMobileConnection}.
+ * passed to {@link com.looksee.browser.GridConnector}.
  */
 @Getter
 @Setter
@@ -37,8 +37,8 @@ public class BrowserStackProperties {
   private String osVersion;
 
   /**
-   * Browser name override (e.g., "Chrome", "Firefox"). When null, the BrowserType from
-   * getConnection is used.
+   * Browser name override (e.g., "Chrome", "Firefox"). When null, the BrowserType from the session
+   * request is used.
    */
   private String browser;
 

@@ -43,9 +43,6 @@ src/test/java/com/looksee/
 │   │   ├── AlertChoiceTest.java         — AlertChoice enum: creation, toString, invalid values
 │   │   ├── BrowserTypeTest.java         — BrowserType enum: creation, isMobile(), invalid values
 │   │   └── MobileActionTest.java        — MobileAction enum: creation, all 13 values, invalid
-│   ├── helpers/
-│   │   └── BrowserConnectionHelperTest.java — Round-robin URL selection, BrowserStack config,
-│   │                                          mobile connection, Appium URL validation
 │   ├── ActionFactoryTest.java           — All 7 action types (click, double-click, etc.)
 │   ├── BrowserFactoryTest.java          — Unsupported type errors, Chrome/Firefox hub connection,
 │   │                                      BrowserStack driver creation with all properties
@@ -79,8 +76,8 @@ src/test/java/com/looksee/
 - **ActionFactory** — All 7 Selenium action types exercised via mock driver.
 - **MobileActionFactory** — Constructor validation (non-Appium driver rejection), SEND_KEYS delegation, SwipeDirection enum coverage.
 
-### Connection Helpers
-- **BrowserConnectionHelper** — Selenium URL configuration, Appium URL configuration, BrowserStack setup/clear lifecycle, round-robin hub selection (Chrome/Firefox), configured-URL usage (no null fall-through), BrowserStack connection paths (desktop/mobile), empty Appium URL validation.
+### Grid Connector
+- **GridConnector** — Desktop and mobile session creation on the caller's server URL, locally and through BrowserStack, timeouts, unsupported types, unreachable and silent servers. Server selection (round-robin) belongs to the API and is tested there.
 
 ### Configuration Properties
 - **SeleniumProperties** — Full constructor, null defaults, URL array parsing (multi/single/null/empty).

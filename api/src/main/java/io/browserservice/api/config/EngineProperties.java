@@ -77,5 +77,11 @@ public record EngineProperties(
       boolean local,
       boolean debug,
       int connectTimeoutMs,
-      int readTimeoutMs) {}
+      int readTimeoutMs) {
+
+    /** Whether sessions go through BrowserStack: it is enabled and has a hub URL. */
+    public boolean inUse() {
+      return enabled && hubUrl != null && !hubUrl.isBlank();
+    }
+  }
 }

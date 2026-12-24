@@ -1,13 +1,10 @@
 package io.browserservice.api.config;
 
-import com.looksee.browser.BrowserFactory;
-import com.looksee.browser.MobileFactory;
+import com.looksee.browser.GridConnector;
 import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
-import com.looksee.browser.helpers.BrowserConnectionHelper;
 import io.quarkus.runtime.StartupEvent;
-import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.event.Observes;
 import java.time.Duration;
 import org.springframework.context.annotation.Bean;
@@ -66,44 +63,22 @@ public class EngineConfig {
     return bs;
   }
 
+  @Bean
+  public GridConnector gridConnector() {
+    return new GridConnector(
+        new GridConnector.Settings(
+            Duration.ofMillis(props.selenium().connectTimeoutMs()),
+            Duration.ofMillis(props.selenium().readTimeoutMs()),
+            Duration.ofMillis(props.appium().connectTimeoutMs()),
+            Duration.ofMillis(props.appium().readTimeoutMs()),
+            props.browserstack().inUse() ? browserStackProperties() : null));
+  }
+
   /**
-   * Creates this bean at startup, so that {@link #seedConnectionHelper} runs. Quarkus creates beans
-   * on first use, and nothing else uses this one.
+   * Creates the connector at startup, so that a bad timeout stops the application there. Quarkus
+   * otherwise creates beans on first use.
    */
-  void onStart(@Observes StartupEvent event) {
-    // Nothing to do: delivering the event is what creates the bean.
-  }
-
-  @PostConstruct
-  public void seedConnectionHelper() {
-    BrowserFactory.setClientTimeouts(
-        Duration.ofMillis(props.selenium().connectTimeoutMs()),
-        Duration.ofMillis(props.selenium().readTimeoutMs()));
-    MobileFactory.setClientTimeouts(
-        Duration.ofMillis(props.appium().connectTimeoutMs()),
-        Duration.ofMillis(props.appium().readTimeoutMs()));
-
-    String seleniumUrls = props.selenium().urls();
-    if (seleniumUrls != null && !seleniumUrls.isBlank()) {
-      BrowserConnectionHelper.setConfiguredSeleniumUrls(splitUrls(seleniumUrls));
-    }
-
-    String appiumUrls = props.appium().urls();
-    if (appiumUrls != null && !appiumUrls.isBlank()) {
-      BrowserConnectionHelper.setConfiguredAppiumUrls(splitUrls(appiumUrls));
-    }
-
-    if (props.browserstack().enabled()
-        && props.browserstack().hubUrl() != null
-        && !props.browserstack().hubUrl().isBlank()) {
-      BrowserConnectionHelper.setBrowserStackConfig(
-          props.browserstack().hubUrl(), browserStackProperties());
-    } else {
-      BrowserConnectionHelper.clearBrowserStackConfig();
-    }
-  }
-
-  private static String[] splitUrls(String commaSeparated) {
-    return commaSeparated.split("\\s*,\\s*");
+  void onStart(@Observes StartupEvent event, GridConnector connector) {
+    // Nothing to do: injecting the connector is what creates it.
   }
 }
