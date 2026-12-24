@@ -7,6 +7,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -31,13 +32,13 @@ public class SessionExecutor {
     CAPTURE
   }
 
-  private final SessionRegistry registry;
+  private final Function<UUID, SessionHandle> sessions;
   private final SessionLocks locks;
   private final SeleniumGuard guard;
 
   /** Creates the executor over the session registry, locks and guard. */
   public SessionExecutor(SessionRegistry registry, SessionLocks locks, SeleniumGuard guard) {
-    this.registry = registry;
+    this.sessions = registry::get;
     this.locks = locks;
     this.guard = guard;
   }
@@ -45,7 +46,7 @@ public class SessionExecutor {
   /** Runs {@code work} against the session and returns its result. */
   public <T> T run(
       UUID sessionId, CallerId caller, Policy policy, SessionLocks.SessionWork<T> work) {
-    SessionHandle handle = requireOwner(registry, sessionId, caller);
+    SessionHandle handle = requireOwner(sessions, sessionId, caller);
     return locks.doWithLock(handle, h -> guarded(policy, () -> work.execute(h)));
   }
 
@@ -63,8 +64,9 @@ public class SessionExecutor {
   }
 
   /** Looks up the session and verifies that {@code caller} owns it. */
-  static SessionHandle requireOwner(SessionRegistry registry, UUID sessionId, CallerId caller) {
-    SessionHandle handle = registry.get(sessionId);
+  static SessionHandle requireOwner(
+      Function<UUID, SessionHandle> sessions, UUID sessionId, CallerId caller) {
+    SessionHandle handle = sessions.apply(sessionId);
     if (!handle.owner().equals(caller)) {
       throw new SessionForbiddenException(sessionId);
     }

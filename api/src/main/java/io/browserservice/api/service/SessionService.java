@@ -109,7 +109,7 @@ public class SessionService {
    * not the owner.
    */
   public SessionHandle requireOwner(UUID id, CallerId caller) {
-    return SessionExecutor.requireOwner(registry, id, caller);
+    return SessionExecutor.requireOwner(registry::get, id, caller);
   }
 
   private SessionStateResponse toStateLocked(SessionHandle handle) {
