@@ -5,7 +5,9 @@ import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
 import com.looksee.browser.helpers.BrowserConnectionHelper;
+import io.quarkus.runtime.StartupEvent;
 import jakarta.annotation.PostConstruct;
+import jakarta.enterprise.event.Observes;
 import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -58,6 +60,14 @@ public class EngineConfig {
     bs.setLocal(props.browserstack().local());
     bs.setDebug(props.browserstack().debug());
     return bs;
+  }
+
+  /**
+   * Creates this bean at startup, so that {@link #seedConnectionHelper} runs. Quarkus creates beans
+   * on first use, and nothing else uses this one.
+   */
+  void onStart(@Observes StartupEvent event) {
+    // Nothing to do: delivering the event is what creates the bean.
   }
 
   @PostConstruct

@@ -292,7 +292,6 @@
             <testExclude>io/browserservice/api/controller/ControllerHttpTest.java</testExclude>
             <testExclude>io/browserservice/api/error/ApiExceptionsTest.java</testExclude>
             <testExclude>io/browserservice/api/error/RequestIdFilterTest.java</testExclude>
-            <testExclude>io/browserservice/api/integration/SeleniumGridIT.java</testExclude>
             <testExclude>io/browserservice/api/openapi/CallerIdSpecTest.java</testExclude>
             <testExclude>io/browserservice/api/openapi/SpecExportTest.java</testExclude>
             <testExclude>io/browserservice/api/persistence/BrowserSessionRepositoryIT.java</testExclude>
