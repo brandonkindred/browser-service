@@ -150,14 +150,24 @@ public class MobileDeviceTest {
 
   @Test
   public void testExtractAttributes() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("class::btn");
-    attrs.add("id::submit");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("class", "btn"));
+    attrs.add(List.of("id", "submit"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = device.extractAttributes(mockElement);
     assertNotNull(result);
     assertEquals("[btn]", result.get("class"));
+  }
+
+  @Test
+  public void testExtractAttributesKeepsDoubleColonAndEmptyValues() {
+    List<List<String>> attrs = List.of(List.of("data-pair", "a::b"), List.of("disabled", ""));
+    when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
+
+    Map<String, String> result = device.extractAttributes(mockElement);
+    assertEquals("[a::b]", result.get("data-pair"));
+    assertEquals("[]", result.get("disabled"));
   }
 
   @Test
@@ -265,39 +275,18 @@ public class MobileDeviceTest {
 
   @Test
   public void testExtractAttributesEmpty() {
-    List<String> attrs = new ArrayList<>();
+    List<List<String>> attrs = new ArrayList<>();
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = device.extractAttributes(mockElement);
     assertTrue(result.isEmpty());
-  }
-
-  @Test
-  public void testExtractAttributesSinglePart() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("data-only");
-    when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
-
-    Map<String, String> result = device.extractAttributes(mockElement);
-    assertTrue(result.isEmpty());
-  }
-
-  @Test
-  public void testExtractAttributesDuplicateKey() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("class::first");
-    attrs.add("class::second");
-    when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
-
-    Map<String, String> result = device.extractAttributes(mockElement);
-    assertEquals("[first]", result.get("class"));
   }
 
   @Test
   public void testExtractAttributesWithSpecialCharsInName() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("data-val::test");
-    attrs.add("aria-label::hello world");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("data-val", "test"));
+    attrs.add(List.of("aria-label", "hello world"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = device.extractAttributes(mockElement);

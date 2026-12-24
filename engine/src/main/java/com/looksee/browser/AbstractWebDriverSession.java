@@ -3,7 +3,6 @@ package com.looksee.browser;
 import com.looksee.browser.utils.Args;
 import com.looksee.browser.utils.HtmlUtils;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -46,9 +45,7 @@ public abstract class AbstractWebDriverSession implements DriverOps {
           + "var b = document.getElementsByTagName('body')[0]; "
           + "if (b.clientHeight) {height = b.clientHeight;}};return height;";
   private static final String JS_EXTRACT_ATTRIBUTES =
-      "var items = []; for (index = 0; index < arguments[0].attributes.length; ++index) { "
-          + "items.push(arguments[0].attributes[index].name + '::' "
-          + "+ arguments[0].attributes[index].value) }; return items;";
+      "return Array.from(arguments[0].attributes, function (a) { return [a.name, a.value]; });";
 
   private WebDriver driver;
   private long scrollOffsetY;
@@ -164,25 +161,15 @@ public abstract class AbstractWebDriverSession implements DriverOps {
   @SuppressWarnings("unchecked")
   public Map<String, String> extractAttributes(WebElement element) {
     Args.notNull(element, "element");
-    List<String> attributeStrings =
-        (ArrayList<String>)
+    List<List<String>> pairs =
+        (List<List<String>>)
             ((JavascriptExecutor) driver).executeScript(JS_EXTRACT_ATTRIBUTES, element);
-    return loadAttributes(attributeStrings);
-  }
-
-  private Map<String, String> loadAttributes(List<String> attributeList) {
-    Map<String, String> attributesSeen = new HashMap<>();
-    for (String attributeEntry : attributeList) {
-      String[] attributes = attributeEntry.split("::");
-      if (attributes.length > 1) {
-        String attributeName = attributes[0].trim().replace("\'", "'");
-        String[] attributeVals = attributes[1].split(" ");
-        if (!attributesSeen.containsKey(attributeName)) {
-          attributesSeen.put(attributeName, Arrays.asList(attributeVals).toString());
-        }
-      }
+    Map<String, String> attributes = new HashMap<>();
+    for (List<String> pair : pairs) {
+      // Clients get each value as its space-separated parts, written "[a, b]".
+      attributes.put(pair.get(0), Arrays.toString(pair.get(1).split(" ")));
     }
-    return attributesSeen;
+    return attributes;
   }
 
   /** Shared by desktop and mobile; not on {@link DriverOps}. */
