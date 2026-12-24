@@ -6,8 +6,8 @@ import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.service.SessionService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -32,10 +32,13 @@ public class SessionsController {
 
   private final SessionService sessionService;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public SessionsController(SessionService sessionService, CallerContext callers) {
+  public SessionsController(
+      SessionService sessionService, CallerContext callers, RequestValidator requestValidator) {
     this.sessionService = sessionService;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -71,8 +74,8 @@ public class SessionsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public Response create(@Valid CreateSessionRequest req) {
-    SessionResponse session = sessionService.create(req, callers.id());
+  public Response create(CreateSessionRequest req) {
+    SessionResponse session = sessionService.create(requestValidator.validate(req), callers.id());
     return Response.status(Response.Status.CREATED).entity(session).build();
   }
 

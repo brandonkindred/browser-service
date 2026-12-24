@@ -6,8 +6,8 @@ import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.ScreenshotBase64Response;
 import io.browserservice.api.dto.ScreenshotRequest;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import java.util.Base64;
 import java.util.UUID;
 import javax.imageio.ImageIO;
@@ -35,10 +35,15 @@ public class ScreenshotsController {
 
   private final BrowserOperationsService browserOps;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public ScreenshotsController(BrowserOperationsService browserOps, CallerContext callers) {
+  public ScreenshotsController(
+      BrowserOperationsService browserOps,
+      CallerContext callers,
+      RequestValidator requestValidator) {
     this.browserOps = browserOps;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   static {
@@ -67,8 +72,8 @@ public class ScreenshotsController {
                 mediaType = MediaType.APPLICATION_JSON_VALUE,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ResponseEntity<?> capture(
-      @PathVariable UUID id, @Valid @RequestBody ScreenshotRequest req) {
+  public ResponseEntity<?> capture(@PathVariable UUID id, @RequestBody ScreenshotRequest req) {
+    requestValidator.validate(req);
     ScreenshotPng screenshot = browserOps.pageScreenshot(id, callers.id(), req.strategy());
     return respond(screenshot, req.encoding());
   }

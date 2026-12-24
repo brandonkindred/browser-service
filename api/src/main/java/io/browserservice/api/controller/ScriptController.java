@@ -4,8 +4,8 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.ExecuteRequest;
 import io.browserservice.api.dto.ExecuteResponse;
 import io.browserservice.api.service.BrowserOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -25,10 +25,13 @@ public class ScriptController {
 
   private final BrowserOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public ScriptController(BrowserOperationsService service, CallerContext callers) {
+  public ScriptController(
+      BrowserOperationsService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @POST
@@ -50,7 +53,7 @@ public class ScriptController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ExecuteResponse execute(@PathParam("id") UUID id, @Valid ExecuteRequest req) {
-    return service.executeScript(id, callers.id(), req);
+  public ExecuteResponse execute(@PathParam("id") UUID id, ExecuteRequest req) {
+    return service.executeScript(id, callers.id(), requestValidator.validate(req));
   }
 }

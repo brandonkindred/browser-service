@@ -4,6 +4,13 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- `GET /v1/capture/{captureId}/screenshot` with a `captureId` that is not a UUID returns
+  `400 validation_failed` with `details.fields.capture_id`, as the WebSocket API does. It used to
+  return `404 route_not_found`.
+- A REST request body that is empty, `null` or of the wrong JSON shape (an array where an object
+  belongs) returns `400 validation_failed` in the standard error envelope.
+- REST names a nested field in `details.fields` by its full path, as the WebSocket API does. No
+  current request has a nested field with a constraint.
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.

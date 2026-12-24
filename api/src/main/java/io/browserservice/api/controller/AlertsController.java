@@ -4,8 +4,8 @@ import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.AlertService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -30,10 +30,13 @@ public class AlertsController {
 
   private final AlertService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public AlertsController(AlertService service, CallerContext callers) {
+  public AlertsController(
+      AlertService service, CallerContext callers, RequestValidator requestValidator) {
     this.service = service;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
   @GetMapping("/{id}/alert")
@@ -70,7 +73,7 @@ public class AlertsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void respond(@PathVariable UUID id, @Valid @RequestBody AlertRespondRequest req) {
-    service.respond(id, callers.id(), req);
+  public void respond(@PathVariable UUID id, @RequestBody AlertRespondRequest req) {
+    service.respond(id, callers.id(), requestValidator.validate(req));
   }
 }
