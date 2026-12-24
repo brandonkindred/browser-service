@@ -6,6 +6,10 @@ import io.browserservice.api.dto.ScrollRequest;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -14,14 +18,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
 
-@RestController
-@RequestMapping("/v1/sessions/{id}")
+@Path("/v1/sessions")
 @Tag(name = "Scrolling", description = "Viewport scrolling operations")
 public class ScrollController {
 
@@ -33,7 +31,9 @@ public class ScrollController {
     this.callers = callers;
   }
 
-  @PostMapping("/scroll")
+  @POST
+  @Path("{id}/scroll")
+  @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Scroll the viewport", operationId = "scroll")
   @APIResponses({
     @APIResponse(
@@ -57,7 +57,7 @@ public class ScrollController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ScrollOffset scroll(@PathVariable UUID id, @Valid @RequestBody ScrollRequest req) {
+  public ScrollOffset scroll(@PathParam("id") UUID id, @Valid ScrollRequest req) {
     return service.scroll(id, callers.id(), req);
   }
 }
