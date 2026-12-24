@@ -10,7 +10,6 @@ import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -56,7 +55,6 @@ public class ScreenshotsController {
 
   @POST
   @Path("{id}/screenshot")
-  @ContentTypeRequired
   @Produces({PNG, MediaType.APPLICATION_JSON})
   @Operation(summary = "Capture a page screenshot", operationId = "captureScreenshot")
   @APIResponses({
@@ -91,7 +89,6 @@ public class ScreenshotsController {
   /** Captures a single-element screenshot using a handle returned by {@code /element/find}. */
   @POST
   @Path("{id}/element/screenshot")
-  @ContentTypeRequired
   @Produces({PNG, MediaType.APPLICATION_JSON})
   @Operation(
       summary = "Capture a screenshot of a single element",

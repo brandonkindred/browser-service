@@ -6,7 +6,6 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.AlertService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -61,7 +60,6 @@ public class AlertsController {
 
   @POST
   @Path("{id}/alert/respond")
-  @ContentTypeRequired
   @Operation(summary = "Respond to the current alert", operationId = "respondToAlert")
   @APIResponses({
     @APIResponse(responseCode = "204", description = "Alert handled (idempotent)"),

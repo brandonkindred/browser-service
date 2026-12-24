@@ -7,7 +7,6 @@ import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -38,7 +37,6 @@ public class ElementsController {
 
   @POST
   @Path("{id}/element/find")
-  @ContentTypeRequired
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Locate an element by XPath", operationId = "findElement")
   @APIResponses({
@@ -62,7 +60,6 @@ public class ElementsController {
 
   @POST
   @Path("{id}/element/action")
-  @ContentTypeRequired
   @Operation(
       summary = "Perform a desktop action on an element",
       operationId = "performElementAction")

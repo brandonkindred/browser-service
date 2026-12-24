@@ -6,7 +6,6 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -39,7 +38,6 @@ public class CaptureController {
   }
 
   @POST
-  @ContentTypeRequired
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Capture a URL end-to-end in a single call", operationId = "capture")
   @APIResponses({

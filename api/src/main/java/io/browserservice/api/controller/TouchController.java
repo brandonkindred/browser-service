@@ -5,7 +5,6 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -35,7 +34,6 @@ public class TouchController {
 
   @POST
   @Path("{id}/element/touch")
-  @ContentTypeRequired
   @Operation(
       summary = "Perform a mobile touch gesture on an element",
       operationId = "performElementTouch")

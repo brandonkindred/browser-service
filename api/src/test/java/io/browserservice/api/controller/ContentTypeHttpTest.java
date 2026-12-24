@@ -7,11 +7,13 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.quarkus.test.oidc.server.OidcWiremockTestResource;
 import java.util.UUID;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Request bodies must declare a {@code Content-Type}. */
+/**
+ * Request bodies must declare a {@code Content-Type}. RESTEasy Reactive answers 415 without one
+ * only while the resource method has no {@code @Consumes}, which would let such a request through.
+ */
 @QuarkusTest
 @QuarkusTestResource(OidcWiremockTestResource.class)
 @TestProfile(AbstractHttpTest.Profile.class)
@@ -20,6 +22,11 @@ class ContentTypeHttpTest extends AbstractHttpTest {
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "navigate",
+        "scroll",
+        "dom/remove",
+        "execute",
+        "mouse/move",
         "screenshot",
         "element/screenshot",
         "element/find",
@@ -31,9 +38,10 @@ class ContentTypeHttpTest extends AbstractHttpTest {
     assertRejected("/v1/sessions/" + UUID.randomUUID() + "/" + operation);
   }
 
-  @Test
-  void captureWithoutContentTypeIs415() {
-    assertRejected("/v1/capture");
+  @ParameterizedTest
+  @ValueSource(strings = {"/v1/sessions", "/v1/capture"})
+  void collectionBodyWithoutContentTypeIs415(String path) {
+    assertRejected(path);
   }
 
   private void assertRejected(String path) {
