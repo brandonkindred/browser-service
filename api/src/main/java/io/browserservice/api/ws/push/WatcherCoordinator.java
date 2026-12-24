@@ -47,8 +47,8 @@ public class WatcherCoordinator {
   /**
    * Per-session lock serializing first-attach and last-detach against each other so a concurrent
    * {@code last-detach + first-attach} interleaving can't cancel a newly started poll (or leave
-   * orphans). Locks live for the lifetime of the JVM — bounded by the session-cap, so the leak is
-   * finite and small.
+   * orphans). An entry is removed when its holder leaves the session with no bound connections, so
+   * always lock through {@link #lockSession} and unlock through {@link #unlockSession}.
    */
   private final ConcurrentHashMap<UUID, ReentrantLock> sessionLocks = new ConcurrentHashMap<>();
 
@@ -68,8 +68,7 @@ public class WatcherCoordinator {
   }
 
   public void onSessionAttached(UUID sessionId, WsConnectionState conn) {
-    ReentrantLock guard = sessionLocks.computeIfAbsent(sessionId, id -> new ReentrantLock());
-    guard.lock();
+    ReentrantLock guard = lockSession(sessionId);
     try {
       boolean isFirst = connections.attach(sessionId, conn);
       if (!isFirst) {
@@ -97,21 +96,39 @@ public class WatcherCoordinator {
       poll.start();
       log.debug("ws watchers started session={} count={}", sessionId, watchers.size());
     } finally {
-      guard.unlock();
+      unlockSession(sessionId, guard);
     }
   }
 
   public void onSessionDetached(UUID sessionId, WsConnectionState conn) {
-    ReentrantLock guard = sessionLocks.computeIfAbsent(sessionId, id -> new ReentrantLock());
-    guard.lock();
+    ReentrantLock guard = lockSession(sessionId);
     try {
       boolean isLast = connections.detach(sessionId, conn);
       if (isLast) {
         stopWatchers(sessionId);
       }
     } finally {
+      unlockSession(sessionId, guard);
+    }
+  }
+
+  private ReentrantLock lockSession(UUID sessionId) {
+    while (true) {
+      ReentrantLock guard = sessionLocks.computeIfAbsent(sessionId, id -> new ReentrantLock());
+      guard.lock();
+      // The previous holder may have removed this lock while we waited for it; if so, retry.
+      if (guard.equals(sessionLocks.get(sessionId))) {
+        return guard;
+      }
       guard.unlock();
     }
+  }
+
+  private void unlockSession(UUID sessionId, ReentrantLock guard) {
+    if (!connections.isTracked(sessionId)) {
+      sessionLocks.remove(sessionId);
+    }
+    guard.unlock();
   }
 
   private List<SessionEventWatcher> buildWatchers(UUID sessionId, SessionHandle handle) {
@@ -146,5 +163,10 @@ public class WatcherCoordinator {
   /** Test/observability hook. */
   public boolean isWatching(UUID sessionId) {
     return running.containsKey(sessionId);
+  }
+
+  /** Test hook. */
+  int sessionLockCount() {
+    return sessionLocks.size();
   }
 }
