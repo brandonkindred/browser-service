@@ -3,12 +3,12 @@ package io.browserservice.api.session;
 import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionBusyException;
+import jakarta.inject.Singleton;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
-import org.springframework.stereotype.Component;
 
-@Component
+@Singleton
 public class SessionLocks {
 
   private final long lockAcquireTimeoutMs;

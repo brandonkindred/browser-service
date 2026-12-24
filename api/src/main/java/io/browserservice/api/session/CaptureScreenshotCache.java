@@ -4,13 +4,13 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.CaptureExpiredException;
 import io.browserservice.api.error.CaptureNotFoundException;
 import io.quarkus.scheduler.Scheduled;
+import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
 
-@Component
+@Singleton
 public class CaptureScreenshotCache {
 
   public record CaptureEntry(byte[] pngBytes, int width, int height, Instant expiresAt) {}

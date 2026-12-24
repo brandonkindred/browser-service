@@ -27,6 +27,7 @@ import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
+import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.util.UUID;
 import org.openqa.selenium.Dimension;
@@ -37,9 +38,8 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
-import org.springframework.stereotype.Service;
 
-@Service
+@Singleton
 public class BrowserOperationsService {
 
   private final SessionService sessionService;

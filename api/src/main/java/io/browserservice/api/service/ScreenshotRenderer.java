@@ -7,16 +7,16 @@ import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.session.SessionHandle;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import jakarta.inject.Singleton;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
-import org.springframework.stereotype.Component;
 
 /**
  * Single place that turns a screenshot strategy into PNG bytes plus dimensions. Viewport and mobile
  * captures are passed through untouched; stitched and desktop-element captures are encoded once.
  */
-@Component
+@Singleton
 public class ScreenshotRenderer {
 
   static final String METER = "screenshot.encode";

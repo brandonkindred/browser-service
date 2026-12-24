@@ -21,6 +21,7 @@ import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
+import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
@@ -29,9 +30,8 @@ import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
-@Service
+@Singleton
 public class CaptureService {
 
   private static final Logger log = LoggerFactory.getLogger(CaptureService.class);

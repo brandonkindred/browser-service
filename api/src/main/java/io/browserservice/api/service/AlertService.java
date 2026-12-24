@@ -8,14 +8,14 @@ import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
+import jakarta.inject.Singleton;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.openqa.selenium.Alert;
 import org.openqa.selenium.NoSuchSessionException;
 import org.openqa.selenium.remote.UnreachableBrowserException;
-import org.springframework.stereotype.Service;
 
-@Service
+@Singleton
 public class AlertService {
 
   private final SessionExecutor executor;
