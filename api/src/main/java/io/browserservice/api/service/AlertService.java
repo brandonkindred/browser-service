@@ -5,9 +5,9 @@ import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
+import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
-import io.browserservice.api.session.SessionLocks;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.openqa.selenium.Alert;
@@ -18,19 +18,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class AlertService {
 
-  private final SessionService sessionService;
-  private final SessionLocks locks;
-  private final SeleniumGuard guard;
+  private final SessionExecutor executor;
 
-  public AlertService(SessionService sessionService, SessionLocks locks, SeleniumGuard guard) {
-    this.sessionService = sessionService;
-    this.locks = locks;
-    this.guard = guard;
+  public AlertService(SessionExecutor executor) {
+    this.executor = executor;
   }
 
   public AlertStateResponse getAlert(UUID sessionId, CallerId caller) {
-    SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    return guard.execute(() -> locks.doWithLock(handle, h -> readAlert(h, true)));
+    return executor.run(sessionId, caller, Policy.INTERACTIVE, h -> readAlert(h, true));
   }
 
   /**
@@ -45,32 +40,29 @@ public class AlertService {
   /** Not retried: accept / dismiss are not idempotent. */
   @Audited(value = AuditType.DOM_ACTION, action = "alert.respond")
   public void respond(UUID sessionId, CallerId caller, AlertRespondRequest req) {
-    SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    guard.execute(
-        () -> {
-          locks.doWithLockVoid(
-              handle,
-              h -> {
-                Alert alert = nullOnFailure(() -> h.driver().switchTo().alert(), true);
-                if (alert == null) {
-                  return;
-                }
-                if (req.input() != null && !req.input().isEmpty()) {
-                  // sendKeys fails for non-prompt alerts; ignore and continue
-                  nullOnFailure(
-                      () -> {
-                        alert.sendKeys(req.input());
-                        return null;
-                      },
-                      true);
-                }
-                if (req.choice() == AlertChoice.ACCEPT) {
-                  alert.accept();
-                } else {
-                  alert.dismiss();
-                }
-              });
-          return null;
+    executor.runVoid(
+        sessionId,
+        caller,
+        Policy.INTERACTIVE,
+        h -> {
+          Alert alert = nullOnFailure(() -> h.driver().switchTo().alert(), true);
+          if (alert == null) {
+            return;
+          }
+          if (req.input() != null && !req.input().isEmpty()) {
+            // sendKeys fails for non-prompt alerts; ignore and continue
+            nullOnFailure(
+                () -> {
+                  alert.sendKeys(req.input());
+                  return null;
+                },
+                true);
+          }
+          if (req.choice() == AlertChoice.ACCEPT) {
+            alert.accept();
+          } else {
+            alert.dismiss();
+          }
         });
   }
 
