@@ -18,7 +18,7 @@ COPY engine engine
 COPY api api
 RUN mvn -q -pl api -am -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 WORKDIR /app
 COPY --from=build /src/api/target/quarkus-app/ ./quarkus-app/
 EXPOSE 8080
