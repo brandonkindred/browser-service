@@ -23,7 +23,7 @@ public class GlobalExceptionHandler implements ExceptionMapper<Throwable> {
     String rid = RequestIdFilter.currentRequestId();
     ErrorMapper.Mapped mapped = ErrorMapper.map(ex, rid);
     Response.ResponseBuilder builder =
-        Response.status(mapped.status().value())
+        Response.status(mapped.status().getStatusCode())
             .entity(new ErrorResponse(mapped.body()))
             .type(MediaType.APPLICATION_JSON);
     if (rid != null) {

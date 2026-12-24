@@ -26,6 +26,7 @@ import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
 import io.smallrye.faulttolerance.api.CircuitBreakerState;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.core.Response;
 import java.net.InetAddress;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,7 +42,6 @@ import org.eclipse.microprofile.faulttolerance.exceptions.CircuitBreakerOpenExce
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.remote.UnreachableBrowserException;
-import org.springframework.http.HttpStatus;
 
 /**
  * Runs {@link CaptureService} against the CDI-managed {@link SeleniumGuard}, so the SmallRye
@@ -152,7 +152,7 @@ class CaptureServiceGuardTest {
 
   private static void assertMapped(Throwable rejected, String code) {
     ErrorMapper.Mapped mapped = ErrorMapper.map(rejected, "req");
-    assertThat(mapped.status()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+    assertThat(mapped.status()).isEqualTo(Response.Status.SERVICE_UNAVAILABLE);
     assertThat(mapped.body().code()).isEqualTo(code);
   }
 
