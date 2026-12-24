@@ -7,13 +7,13 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.ErrorMapper;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import jakarta.inject.Singleton;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import jakarta.inject.Singleton;
 
 /**
  * Creates drivers through the {@link GridConnector}, choosing the server for each one: the
