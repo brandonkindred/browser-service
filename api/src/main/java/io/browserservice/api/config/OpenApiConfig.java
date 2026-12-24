@@ -1,10 +1,16 @@
 package io.browserservice.api.config;
 
+import com.looksee.browser.enums.Action;
+import com.looksee.browser.enums.AlertChoice;
+import com.looksee.browser.enums.MobileAction;
 import io.quarkus.smallrye.openapi.OpenApiFilter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.eclipse.microprofile.openapi.OASFactory;
 import org.eclipse.microprofile.openapi.OASFilter;
 import org.eclipse.microprofile.openapi.models.Components;
@@ -12,6 +18,7 @@ import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
 import org.eclipse.microprofile.openapi.models.PathItem;
 import org.eclipse.microprofile.openapi.models.info.Info;
+import org.eclipse.microprofile.openapi.models.media.Schema;
 import org.eclipse.microprofile.openapi.models.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.models.security.SecurityScheme;
 import org.eclipse.microprofile.openapi.models.servers.Server;
@@ -54,6 +61,11 @@ public class OpenApiConfig implements OASFilter {
     schemes.put(BEARER_AUTH_SCHEME, bearerJwtScheme());
     components.setSecuritySchemes(schemes);
 
+    // These deserialize from their short names, but the generator lists the Java constant names.
+    useWireNames(components, Action.class, Action::getShortName);
+    useWireNames(components, AlertChoice.class, AlertChoice::toString);
+    useWireNames(components, MobileAction.class, MobileAction::getShortName);
+
     if (openApi.getPaths() == null || openApi.getPaths().getPathItems() == null) {
       return;
     }
@@ -70,8 +82,31 @@ public class OpenApiConfig implements OASFilter {
                   continue;
                 }
                 requireBearerAuth(op);
+                requireBody(op);
               }
             });
+  }
+
+  private static <E extends Enum<E>> void useWireNames(
+      Components components, Class<E> type, Function<E, String> wireName) {
+    Map<String, Schema> schemas = components.getSchemas();
+    Schema schema = schemas == null ? null : schemas.get(type.getSimpleName());
+    if (schema != null) {
+      schema.setEnumeration(
+          Arrays.stream(type.getEnumConstants())
+              .<Object>map(wireName)
+              .collect(Collectors.toList()));
+    }
+  }
+
+  /**
+   * Marks the body of a {@code /v1/} operation as required, which the generator leaves out for
+   * Spring mappings. No {@code /v1/} operation works without its body.
+   */
+  private static void requireBody(Operation op) {
+    if (op.getRequestBody() != null) {
+      op.getRequestBody().setRequired(true);
+    }
   }
 
   private static Info info() {

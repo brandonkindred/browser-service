@@ -2,20 +2,20 @@ components:
   schemas:
     Action:
       enum:
-      - CLICK
-      - CLICK_AND_HOLD
-      - CONTEXT_CLICK
-      - DOUBLE_CLICK
-      - HOVER
-      - MOUSE_OVER
-      - RELEASE
-      - SEND_KEYS
-      - UNKNOWN
+      - click
+      - clickAndHold
+      - contextClick
+      - doubleClick
+      - hover
+      - mouseover
+      - release
+      - sendKeys
+      - unknown
       type: string
     AlertChoice:
       enum:
-      - ACCEPT
-      - DISMISS
+      - accept
+      - dismiss
       type: string
     AlertRespondRequest:
       description: Respond to the current browser alert.
@@ -348,19 +348,19 @@ components:
       type: string
     MobileAction:
       enum:
-      - DOUBLE_TAP
-      - LONG_PRESS
-      - PINCH
-      - SCROLL_DOWN
-      - SCROLL_UP
-      - SEND_KEYS
-      - SWIPE_DOWN
-      - SWIPE_LEFT
-      - SWIPE_RIGHT
-      - SWIPE_UP
-      - TAP
-      - UNKNOWN
-      - ZOOM
+      - doubleTap
+      - longPress
+      - pinch
+      - scrollDown
+      - scrollUp
+      - sendKeys
+      - swipeDown
+      - swipeLeft
+      - swipeRight
+      - swipeUp
+      - tap
+      - unknown
+      - zoom
       type: string
     MouseMoveMode:
       description: Mouse move destination mode.
@@ -747,6 +747,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CaptureRequest'
+        required: true
       responses:
         '200':
           content:
@@ -833,6 +834,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateSessionRequest'
+        required: true
       responses:
         '201':
           content:
@@ -953,6 +955,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AlertRespondRequest'
+        required: true
       responses:
         '204':
           description: Alert handled (idempotent)
@@ -981,6 +984,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/DomRemoveRequest'
+        required: true
       responses:
         '204':
           description: Removed (idempotent)
@@ -1021,6 +1025,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ElementActionRequest'
+        required: true
       responses:
         '204':
           description: Action performed
@@ -1055,6 +1060,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/FindElementRequest'
+        required: true
       responses:
         '200':
           content:
@@ -1087,6 +1093,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ElementScreenshotRequest'
+        required: true
       responses:
         '200':
           content:
@@ -1120,6 +1127,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ElementTouchRequest'
+        required: true
       responses:
         '204':
           description: Gesture performed
@@ -1154,6 +1162,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ExecuteRequest'
+        required: true
       responses:
         '200':
           content:
@@ -1186,6 +1195,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MouseMoveRequest'
+        required: true
       responses:
         '204':
           description: Moved
@@ -1226,6 +1236,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/NavigateRequest'
+        required: true
       responses:
         '200':
           content:
@@ -1264,6 +1275,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ScreenshotRequest'
+        required: true
       responses:
         '200':
           content:
@@ -1303,6 +1315,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ScrollRequest'
+        required: true
       responses:
         '200':
           content:
