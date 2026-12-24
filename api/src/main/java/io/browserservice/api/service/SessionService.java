@@ -10,14 +10,17 @@ import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.dto.Viewport;
+import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.List;
@@ -33,6 +36,8 @@ public class SessionService {
 
   private static final Logger log = LoggerFactory.getLogger(SessionService.class);
 
+  private final SessionLifecycle lifecycle;
+  private final SessionStore store;
   private final SessionRegistry registry;
   private final SessionExecutor executor;
   private final DriverFactory drivers;
@@ -41,11 +46,15 @@ public class SessionService {
   private final Duration absoluteTtl;
 
   public SessionService(
+      SessionLifecycle lifecycle,
+      SessionStore store,
       SessionRegistry registry,
       SessionExecutor executor,
       DriverFactory drivers,
       BrowserSessionTracker tracker,
       EngineProperties props) {
+    this.lifecycle = lifecycle;
+    this.store = store;
     this.registry = registry;
     this.executor = executor;
     this.drivers = drivers;
@@ -58,20 +67,25 @@ public class SessionService {
   public SessionResponse create(CreateSessionRequest req, CallerId caller) {
     registry.acquirePermit();
     SessionHandle handle = null;
+    SessionRecord session = null;
+    boolean opened = false;
     boolean created = false;
     try {
       Duration idleTtl =
           req.idleTtlSeconds() == null ? defaultIdleTtl : Duration.ofSeconds(req.idleTtlSeconds());
+      // The record is made once the driver is up, so starting it is not counted against it.
       if (req.browserType().isMobile()) {
         MobileDevice device = drivers.createMobile(req.browserType());
-        handle = SessionHandle.mobile(device, caller, req.browserType(), idleTtl, absoluteTtl);
+        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
+        handle = SessionHandle.mobile(session.id(), device);
       } else {
         DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
-        handle = SessionHandle.desktop(desktop, caller, req.browserType(), idleTtl, absoluteTtl);
+        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
+        handle = SessionHandle.desktop(session.id(), desktop);
       }
-      tracker.recordCreate(handle.record());
-      registry.register(handle);
-      SessionRecord session = handle.record();
+      tracker.recordCreate(session);
+      lifecycle.open(session, handle);
+      opened = true;
       log.info("created session id={} browserType={}", session.id(), session.browserType());
       SessionResponse response = toSummary(session);
       created = true;
@@ -79,21 +93,21 @@ public class SessionService {
     } finally {
       // Also on an Error, which would otherwise keep the browser and its replica until restart.
       if (!created) {
-        if (handle != null) {
-          handle.closeOnce();
+        if (opened) {
+          lifecycle.close(session.id());
+        } else {
+          if (handle != null) {
+            handle.closeOnce();
+          }
+          registry.releasePermit();
         }
-        registry.releasePermit();
       }
     }
   }
 
   public SessionListResponse list(CallerId caller) {
     List<SessionResponse> items =
-        registry.snapshot().stream()
-            .map(SessionHandle::record)
-            .filter(r -> !r.closed() && r.owner().equals(caller))
-            .map(SessionService::toSummary)
-            .toList();
+        store.listByOwner(caller).stream().map(SessionService::toSummary).toList();
     return new SessionListResponse(items);
   }
 
@@ -103,20 +117,22 @@ public class SessionService {
 
   @Audited(value = AuditType.CLOSE, action = "session.close", failuresOnly = true)
   public void close(UUID id, CallerId caller) {
-    SessionHandle handle = requireOwner(id, caller);
-    registry.remove(handle.id());
-    tracker.recordClientClose(handle.id());
-    log.info("closed session id={}", id);
+    requireOwner(id, caller);
+    // Empty if the reaper or another close got there first, and records it.
+    if (lifecycle.close(id).isPresent()) {
+      tracker.recordClientClose(id);
+      log.info("closed session id={}", id);
+    }
   }
 
   /**
-   * Looks up the session and verifies the caller owns it. Throws {@link
-   * io.browserservice.api.error.SessionNotFoundException} if the session is not registered (or has
-   * been closed) and {@link io.browserservice.api.error.SessionForbiddenException} if the caller is
-   * not the owner.
+   * Looks up the session and verifies the caller owns it. Throws {@link SessionNotFoundException}
+   * if there is no such session, {@link io.browserservice.api.error.SessionForbiddenException} if
+   * the caller is not the owner and {@link
+   * io.browserservice.api.error.SessionHeldElsewhereException} if another pod holds it.
    */
-  public SessionHandle requireOwner(UUID id, CallerId caller) {
-    return SessionExecutor.requireOwner(registry::get, id, caller);
+  public SessionRecord requireOwner(UUID id, CallerId caller) {
+    return SessionExecutor.requireOwner(store, id, caller);
   }
 
   private SessionStateResponse toStateLocked(SessionHandle handle) {
@@ -125,7 +141,11 @@ public class SessionService {
     String currentUrl = safeGetCurrentUrl(driver);
     Viewport viewport = safeViewport(driver);
     ScrollOffset scrollOffset = safeScrollOffset(binding);
-    SessionRecord session = handle.record();
+    SessionRecord session =
+        store
+            .lookup(handle.id())
+            .found()
+            .orElseThrow(() -> new SessionNotFoundException(handle.id()));
     return new SessionStateResponse(
         session.id(),
         session.owner().value(),

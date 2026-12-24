@@ -10,6 +10,7 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.testsupport.TestTokens;
 import io.browserservice.api.web.JwtAuthIT;
@@ -38,6 +39,7 @@ abstract class AbstractHttpTest {
   DriverFactory drivers;
 
   @Inject SessionRegistry registry;
+  @Inject SessionLifecycle lifecycle;
   @Inject CircuitBreakerMaintenance breakers;
 
   Browser browser;
@@ -66,7 +68,7 @@ abstract class AbstractHttpTest {
 
   @AfterEach
   void closeSessions() {
-    registry.snapshot().stream().map(SessionHandle::id).forEach(registry::remove);
+    registry.snapshot().stream().map(SessionHandle::id).forEach(lifecycle::close);
   }
 
   /** A request authenticated as this test's caller. */

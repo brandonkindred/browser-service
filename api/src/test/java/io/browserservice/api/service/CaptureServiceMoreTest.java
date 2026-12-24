@@ -19,8 +19,11 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
 import org.junit.jupiter.api.BeforeEach;
@@ -29,6 +32,8 @@ import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 
 class CaptureServiceMoreTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
 
@@ -42,18 +47,20 @@ class CaptureServiceMoreTest {
   void setUp() {
     EngineProperties props = props();
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     drivers = mock(DriverFactory.class);
     cache = new CaptureScreenshotCache(props);
     service =
         new CaptureService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
             drivers,
             cache,
             permissiveValidator(props),
             props,
             renderer(),
-            new SessionExecutor(registry, locks, new SeleniumGuard()));
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()));
   }
 
   private static ScreenshotRenderer renderer() {

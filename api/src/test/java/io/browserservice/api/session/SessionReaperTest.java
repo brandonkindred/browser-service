@@ -2,9 +2,12 @@ package io.browserservice.api.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.spi.ILoggingEvent;
@@ -17,11 +20,14 @@ import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
 class SessionReaperTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   @Test
   void reapClosesExpiredHandlesAndLeavesActiveOnes() throws Exception {
@@ -30,14 +36,16 @@ class SessionReaperTest {
     MeterRegistry meters = new SimpleMeterRegistry();
 
     SessionHandle expired =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
             Duration.ofMillis(1),
             Duration.ofSeconds(60));
     SessionHandle active =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -51,7 +59,8 @@ class SessionReaperTest {
 
     Thread.sleep(10);
 
-    new SessionReaper(registry, tracker, meters).reap();
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+        .reap();
 
     assertThat(registry.find(expired.id())).isEmpty();
     assertThat(registry.find(active.id())).isPresent();
@@ -69,7 +78,8 @@ class SessionReaperTest {
     MeterRegistry meters = new SimpleMeterRegistry();
 
     SessionHandle absoluteExpired =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -80,7 +90,8 @@ class SessionReaperTest {
 
     Thread.sleep(10);
 
-    new SessionReaper(registry, tracker, meters).reap();
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+        .reap();
 
     verify(tracker).recordReap(absoluteExpired.id(), ClosedReason.REAPED_ABSOLUTE);
     assertThat(reapedCount(meters, "absolute")).isEqualTo(1.0);
@@ -93,7 +104,8 @@ class SessionReaperTest {
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     SessionHandle expired =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -109,7 +121,8 @@ class SessionReaperTest {
     appender.start();
     reaperLogger.addAppender(appender);
     try {
-      new SessionReaper(registry, tracker, meters).reap();
+      new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+          .reap();
     } finally {
       reaperLogger.detachAppender(appender);
     }
@@ -130,7 +143,8 @@ class SessionReaperTest {
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     SessionHandle handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -140,7 +154,8 @@ class SessionReaperTest {
     registry.register(handle);
     handle.closeOnce();
 
-    new SessionReaper(registry, tracker, meters).reap();
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+        .reap();
 
     assertThat(registry.find(handle.id())).isEmpty();
     verify(tracker, never()).recordReap(any(UUID.class), any(ClosedReason.class));
@@ -153,12 +168,13 @@ class SessionReaperTest {
     SessionRegistry registry = new SessionRegistry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
-    new SessionReaper(registry, tracker, meters);
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters);
 
     assertThat(activeGauge(meters)).isZero();
 
     SessionHandle handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -172,6 +188,72 @@ class SessionReaperTest {
     registry.remove(handle.id());
 
     assertThat(activeGauge(meters)).isZero();
+  }
+
+  @Test
+  void keepsSessionUsedAfterItWasListed() {
+    InMemorySessionStore backing = new InMemorySessionStore();
+    SessionStore touchedLate = spy(backing);
+    SessionRegistry registry = new SessionRegistry(props());
+    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+    SessionHandle handle =
+        TestSessions.desktop(
+            backing,
+            mock(Browser.class),
+            CallerId.of("test-tenant", "alice"),
+            BrowserType.CHROME,
+            Duration.ofSeconds(60),
+            Duration.ofSeconds(600));
+    registry.acquirePermit();
+    registry.register(handle);
+    // What was listed looks idle; by the time of the removal a command has touched it.
+    SessionRecord current = TestSessions.record(backing, handle);
+    doReturn(List.of(current.withLastUsedAt(current.lastUsedAt().minusSeconds(120))))
+        .when(touchedLate)
+        .listHeld();
+
+    new SessionReaper(
+            new SessionLifecycle(touchedLate, registry),
+            touchedLate,
+            registry,
+            tracker,
+            new SimpleMeterRegistry())
+        .reap();
+
+    assertThat(registry.find(handle.id())).isPresent();
+    assertThat(handle.isClosed()).isFalse();
+    verifyNoInteractions(tracker);
+  }
+
+  @Test
+  void closesDriverWhoseRecordIsGone() {
+    SessionRegistry registry = new SessionRegistry(props());
+    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+    Browser browser = mock(Browser.class);
+    SessionHandle handle =
+        TestSessions.desktop(
+            store,
+            browser,
+            CallerId.of("test-tenant", "alice"),
+            BrowserType.CHROME,
+            Duration.ofSeconds(60),
+            Duration.ofSeconds(60));
+    registry.acquirePermit();
+    registry.register(handle);
+    store.close(handle.id());
+
+    new SessionReaper(
+            new SessionLifecycle(store, registry),
+            store,
+            registry,
+            tracker,
+            new SimpleMeterRegistry())
+        .reap();
+
+    verify(browser).close();
+    assertThat(registry.snapshot()).isEmpty();
+    assertThat(registry.availablePermits()).isEqualTo(registry.maxConcurrent());
+    verifyNoInteractions(tracker);
   }
 
   private static double reapedCount(MeterRegistry meters, String reason) {

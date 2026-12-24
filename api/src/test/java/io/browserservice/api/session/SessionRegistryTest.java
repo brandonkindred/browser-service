@@ -5,12 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.looksee.browser.Browser;
-import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -223,7 +220,6 @@ class SessionRegistryTest {
   /** A session with no driver, as the WebDriver proxy's are. */
   private static final class FakeSession implements ManagedSession {
     private final String key;
-    private final Instant createdAt = Instant.now();
     private boolean closed;
 
     FakeSession(String key) {
@@ -233,36 +229,6 @@ class SessionRegistryTest {
     @Override
     public String key() {
       return key;
-    }
-
-    @Override
-    public CallerId owner() {
-      return CallerId.of("test-tenant", "alice");
-    }
-
-    @Override
-    public Instant createdAt() {
-      return createdAt;
-    }
-
-    @Override
-    public Instant lastUsedAt() {
-      return createdAt;
-    }
-
-    @Override
-    public Duration idleTtl() {
-      return Duration.ofSeconds(30);
-    }
-
-    @Override
-    public Duration absoluteTtl() {
-      return Duration.ofSeconds(60);
-    }
-
-    @Override
-    public String auditUrl() {
-      return null;
     }
 
     @Override
@@ -279,12 +245,7 @@ class SessionRegistryTest {
   }
 
   private static SessionHandle newHandle() {
-    return SessionHandle.desktop(
-        mock(Browser.class),
-        CallerId.of("test-tenant", "alice"),
-        BrowserType.CHROME,
-        Duration.ofSeconds(30),
-        Duration.ofSeconds(60));
+    return SessionHandle.desktop(UUID.randomUUID(), mock(Browser.class));
   }
 
   private static EngineProperties props(int max) {

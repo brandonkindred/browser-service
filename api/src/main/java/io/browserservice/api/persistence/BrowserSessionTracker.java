@@ -2,9 +2,8 @@ package io.browserservice.api.persistence;
 
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
-import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.quarkus.panache.common.Parameters;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
@@ -28,14 +27,10 @@ public class BrowserSessionTracker {
   // Must outlast at least two missed renewals by the 30s flushLastUsed job.
   static final Duration LEASE_DURATION = Duration.ofMinutes(2);
 
-  // Random per process: a restarted pod holds none of its predecessor's browsers, so it must not
-  // pass for the owner of their rows.
-  private final String instanceId = UUID.randomUUID().toString();
+  private final SessionStore store;
 
-  private final SessionRegistry registry;
-
-  public BrowserSessionTracker(SessionRegistry registry) {
-    this.registry = registry;
+  public BrowserSessionTracker(SessionStore store) {
+    this.store = store;
   }
 
   @Transactional
@@ -51,7 +46,7 @@ public class BrowserSessionTracker {
             session.expiresAt(),
             (int) session.idleTtl().toSeconds(),
             (int) session.absoluteTtl().toSeconds(),
-            instanceId,
+            store.podId(),
             Instant.now().plus(LEASE_DURATION));
     entity.persist();
   }
@@ -81,17 +76,20 @@ public class BrowserSessionTracker {
     if (isStandby()) {
       return;
     }
-    List<SessionHandle> live =
-        registry.snapshot().stream().filter(h -> !h.record().closed()).toList();
-    if (live.isEmpty()) {
-      return;
-    }
-    log.debug("flushLastUsed: renewing leases for {} live sessions", live.size());
     try {
+      List<SessionRecord> live = store.listHeld();
+      if (live.isEmpty()) {
+        return;
+      }
+      log.debug("flushLastUsed: renewing leases for {} live sessions", live.size());
       Instant leaseExpiresAt = Instant.now().plus(LEASE_DURATION);
-      for (SessionHandle h : live) {
+      for (SessionRecord listed : live) {
         // Read as each row is written, so a command run during the earlier updates is not missed.
-        SessionRecord session = h.record();
+        Optional<SessionRecord> current = store.lookup(listed.id()).found();
+        if (current.isEmpty()) {
+          continue;
+        }
+        SessionRecord session = current.get();
         // One conditional statement per row: writing back a loaded entity could undo a close or
         // expiry committed in between.
         BrowserSessionEntity.update(
@@ -101,11 +99,11 @@ public class BrowserSessionTracker {
             session.expiresAt(),
             leaseExpiresAt,
             session.id(),
-            instanceId,
+            store.podId(),
             Status.ACTIVE);
       }
     } catch (RuntimeException e) {
-      log.warn("failed to renew leases for {} sessions: {}", live.size(), e.toString());
+      log.warn("failed to renew session leases: {}", e.toString());
     }
   }
 
@@ -139,12 +137,7 @@ public class BrowserSessionTracker {
               .and("legacyCutoff", now.minus(LEASE_DURATION));
       // This pod's own live sessions can have lapsed leases until the next renewal, for example
       // after a database outage.
-      List<UUID> live =
-          registry.snapshot().stream()
-              .map(SessionHandle::record)
-              .filter(r -> !r.closed())
-              .map(SessionRecord::id)
-              .toList();
+      List<UUID> live = store.listHeld().stream().map(SessionRecord::id).toList();
       if (!live.isEmpty()) {
         abandoned += " and id not in :live";
         params.and("live", live);

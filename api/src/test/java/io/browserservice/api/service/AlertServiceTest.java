@@ -15,9 +15,12 @@ import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -32,6 +35,8 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
 
 class AlertServiceTest {
 
+  private final SessionStore store = new InMemorySessionStore();
+
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
 
@@ -44,9 +49,9 @@ class AlertServiceTest {
   void setUp() {
     EngineProperties props = props();
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     guard = Mockito.spy(new SeleniumGuard());
-    service = new AlertService(new SessionExecutor(registry, locks, guard));
+    service = new AlertService(new SessionExecutor(store, registry, locks, guard));
   }
 
   @Test
@@ -263,8 +268,13 @@ class AlertServiceTest {
 
   private UUID register(Browser browser) {
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     return handle.id();

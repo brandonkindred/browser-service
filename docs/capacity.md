@@ -20,12 +20,15 @@ scale-out and scale-to-zero are both unsafe.
 (`api/src/main/java/io/browserservice/api/session/SessionRegistry.java`) keeps
 all live session state on the heap of the API JVM:
 
-- A `ConcurrentHashMap<UUID, SessionHandle>` mapping session id → handle.
+- A `ConcurrentHashMap` of driver bindings, one per open session.
 - A `Semaphore` enforcing the per-pod concurrent-session cap.
 
-Each `SessionHandle` holds a live Selenium `WebDriver` reference, a
-`ReentrantLock`, and an `AtomicBoolean`. None of this is serializable or
-shareable between pods.
+Each `SessionHandle` holds a live Selenium `WebDriver` reference and a
+`ReentrantLock`. None of this is serializable or shareable between pods.
+
+The metadata of `/v1` sessions is read and written only through the
+`SessionStore` interface. Its one implementation, `InMemorySessionStore`, is
+also on the heap, so the constraint stands until a shared one replaces it.
 
 ### Failure mode if relaxed prematurely
 

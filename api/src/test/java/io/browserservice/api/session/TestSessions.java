@@ -1,0 +1,46 @@
+package io.browserservice.api.session;
+
+import com.looksee.browser.Browser;
+import com.looksee.browser.MobileDevice;
+import com.looksee.browser.enums.BrowserType;
+import java.time.Duration;
+
+/**
+ * Builds a session for a test: its record goes into the store, and the returned driver entry is
+ * left for the test to register.
+ */
+public final class TestSessions {
+
+  private TestSessions() {}
+
+  /** A desktop session for {@code browser}. */
+  public static SessionHandle desktop(
+      SessionStore store,
+      Browser browser,
+      CallerId owner,
+      BrowserType type,
+      Duration idleTtl,
+      Duration absoluteTtl) {
+    SessionRecord session = SessionRecord.open(owner, type, idleTtl, absoluteTtl);
+    store.insert(session);
+    return SessionHandle.desktop(session.id(), browser);
+  }
+
+  /** A mobile session for {@code device}. */
+  public static SessionHandle mobile(
+      SessionStore store,
+      MobileDevice device,
+      CallerId owner,
+      BrowserType type,
+      Duration idleTtl,
+      Duration absoluteTtl) {
+    SessionRecord session = SessionRecord.open(owner, type, idleTtl, absoluteTtl);
+    store.insert(session);
+    return SessionHandle.mobile(session.id(), device);
+  }
+
+  /** The record of an open session. */
+  public static SessionRecord record(SessionStore store, SessionHandle handle) {
+    return store.lookup(handle.id()).found().orElseThrow();
+  }
+}

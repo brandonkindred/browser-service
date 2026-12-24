@@ -9,8 +9,11 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
@@ -67,6 +70,8 @@ class BrowserSessionRepositoryIT {
 
   @Inject SessionRegistry registry;
 
+  @Inject SessionLifecycle lifecycle;
+
   @Inject SessionReaper reaper;
 
   @Inject DataSource dataSource;
@@ -86,9 +91,9 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void createRecordsActiveSession() {
-    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
+    SessionRecord handle = newSession(LONG_TTL, LONG_TTL);
 
-    tracker.recordCreate(handle.record());
+    tracker.recordCreate(handle);
 
     BrowserSessionEntity row = load(handle);
     assertThat(row.getStatus()).isEqualTo(Status.ACTIVE);
@@ -105,12 +110,12 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void createRecordsOwnerAndLease() {
-    SessionHandle first = newHandle(LONG_TTL, LONG_TTL);
-    SessionHandle second = newHandle(LONG_TTL, LONG_TTL);
+    SessionRecord first = newSession(LONG_TTL, LONG_TTL);
+    SessionRecord second = newSession(LONG_TTL, LONG_TTL);
     Instant before = Instant.now();
 
-    tracker.recordCreate(first.record());
-    tracker.recordCreate(second.record());
+    tracker.recordCreate(first);
+    tracker.recordCreate(second);
 
     Instant after = Instant.now();
     BrowserSessionEntity row = load(first);
@@ -177,8 +182,8 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void clientCloseRecordsReason() {
-    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle.record());
+    SessionRecord handle = newSession(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
 
     tracker.recordClientClose(handle.id());
 
@@ -187,7 +192,7 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void reaperExpiresIdleSession() {
-    SessionHandle handle = register(newHandle(ELAPSED_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(ELAPSED_TTL, LONG_TTL));
 
     reaper.reap();
 
@@ -196,7 +201,7 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void reaperExpiresSessionPastAbsoluteTtl() {
-    SessionHandle handle = register(newHandle(LONG_TTL, ELAPSED_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, ELAPSED_TTL));
 
     reaper.reap();
 
@@ -205,8 +210,8 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void startupRecoveryLeavesCurrentLeaseAlone() {
-    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle.record());
+    SessionRecord handle = newSession(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
     // The lease decides, even when expires_at has passed.
     setColumns(handle, "expiresAt = ?1", Instant.now().minus(Duration.ofHours(1)));
 
@@ -217,10 +222,10 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void startupRecoveryExpiresLapsedActiveRowsOnly() {
-    SessionHandle abandoned = newHandle(LONG_TTL, LONG_TTL);
-    SessionHandle closed = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(abandoned.record());
-    tracker.recordCreate(closed.record());
+    SessionRecord abandoned = newSession(LONG_TTL, LONG_TTL);
+    SessionRecord closed = newSession(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(abandoned);
+    tracker.recordCreate(closed);
     tracker.recordClientClose(closed.id());
     lapseLease(abandoned);
     lapseLease(closed);
@@ -233,10 +238,10 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void recoveryExpiresRowsWithoutLeaseOncePastExpiresAt() {
-    SessionHandle past = newHandle(LONG_TTL, LONG_TTL);
-    SessionHandle justPast = newHandle(LONG_TTL, LONG_TTL);
-    SessionHandle future = newHandle(LONG_TTL, LONG_TTL);
-    Stream.of(past, justPast, future).map(SessionHandle::record).forEach(tracker::recordCreate);
+    SessionRecord past = newSession(LONG_TTL, LONG_TTL);
+    SessionRecord justPast = newSession(LONG_TTL, LONG_TTL);
+    SessionRecord future = newSession(LONG_TTL, LONG_TTL);
+    Stream.of(past, justPast, future).forEach(tracker::recordCreate);
     String preMigration = "ownerId = null, leaseExpiresAt = null, expiresAt = ?1";
     setColumns(past, preMigration, Instant.now().minus(Duration.ofHours(1)));
     // The previous release may not have flushed this session's latest activity yet.
@@ -252,9 +257,9 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void overlappingInstanceExpiresSessionOnlyAfterItsLeaseLapses() {
-    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     // A second pod on the same database, with its own instance id and no sessions.
-    BrowserSessionTracker other = new BrowserSessionTracker(mock(SessionRegistry.class));
+    BrowserSessionTracker other = new BrowserSessionTracker(new InMemorySessionStore());
     Runnable otherStarts =
         () ->
             QuarkusTransaction.requiringNew()
@@ -271,7 +276,7 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void recoveryLeavesOwnLiveSessionWithLapsedLeaseAlone() {
-    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     lapseLease(handle);
 
     tracker.expireAbandonedSessions();
@@ -281,8 +286,8 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void recoveryDoesNotOverrideConcurrentRenewal() throws Exception {
-    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle.record());
+    SessionRecord handle = newSession(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
     lapseLease(handle);
 
     ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -313,8 +318,8 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void standbyDoesNotExpireSessions() {
-    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle.record());
+    SessionRecord handle = newSession(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
     lapseLease(handle);
 
     System.setProperty("browserservice.standby", "true");
@@ -330,7 +335,7 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void flushRenewsLeaseOfLiveSession() {
-    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     // Lapsed, as after a database outage, with the activity columns out of date too.
     Instant stale = Instant.now().minus(Duration.ofHours(1));
     setColumns(handle, "leaseExpiresAt = ?1, lastUsedAt = ?1, expiresAt = ?1", stale);
@@ -360,8 +365,8 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void flushLeavesRowsOwnedByOthers() {
-    SessionHandle otherPod = register(newHandle(LONG_TTL, LONG_TTL));
-    SessionHandle noOwner = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord otherPod = register(newSession(LONG_TTL, LONG_TTL));
+    SessionRecord noOwner = register(newSession(LONG_TTL, LONG_TTL));
     Instant lease = Instant.now().plusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
     setColumns(otherPod, "ownerId = 'other-pod', leaseExpiresAt = ?1", lease);
     setColumns(noOwner, "ownerId = null, leaseExpiresAt = ?1", lease);
@@ -375,7 +380,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void flushDoesNotRenewOrReviveClosedRows() {
     // Another instance can close the row while this one still holds the browser.
-    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     tracker.recordReap(handle.id(), ClosedReason.ERROR);
     Instant lease = load(handle).getLeaseExpiresAt();
 
@@ -388,7 +393,7 @@ class BrowserSessionRepositoryIT {
 
   @Test
   void standbyDoesNotRenewLeases() {
-    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     Instant lease = Instant.now().plusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
     setColumns(handle, "leaseExpiresAt = ?1", lease);
 
@@ -402,11 +407,11 @@ class BrowserSessionRepositoryIT {
     assertThat(load(handle).getLeaseExpiresAt()).isEqualTo(lease);
   }
 
-  private static void lapseLease(SessionHandle handle) {
+  private static void lapseLease(SessionRecord handle) {
     setColumns(handle, "leaseExpiresAt = ?1", Instant.now().minusSeconds(1));
   }
 
-  private static void setColumns(SessionHandle handle, String assignments, Instant value) {
+  private static void setColumns(SessionRecord handle, String assignments, Instant value) {
     QuarkusTransaction.requiringNew()
         .run(() -> BrowserSessionEntity.update(assignments + " where id = ?2", value, handle.id()));
   }
@@ -439,24 +444,20 @@ class BrowserSessionRepositoryIT {
     }
   }
 
-  private static SessionHandle newHandle(Duration idleTtl, Duration absoluteTtl) {
-    return SessionHandle.desktop(
-        mock(Browser.class),
-        CallerId.of("tenant", "alice"),
-        BrowserType.CHROME,
-        idleTtl,
-        absoluteTtl);
+  private static SessionRecord newSession(Duration idleTtl, Duration absoluteTtl) {
+    return SessionRecord.open(
+        CallerId.of("tenant", "alice"), BrowserType.CHROME, idleTtl, absoluteTtl);
   }
 
-  private SessionHandle register(SessionHandle handle) {
+  private SessionRecord register(SessionRecord session) {
     registry.acquirePermit();
-    registry.register(handle);
-    tracker.recordCreate(handle.record());
-    return handle;
+    lifecycle.open(session, SessionHandle.desktop(session.id(), mock(Browser.class)));
+    tracker.recordCreate(session);
+    return session;
   }
 
   // A new transaction each time, so the row comes from the database and not a cached entity.
-  private static BrowserSessionEntity load(SessionHandle handle) {
+  private static BrowserSessionEntity load(SessionRecord handle) {
     return QuarkusTransaction.requiringNew().call(() -> BrowserSessionEntity.findById(handle.id()));
   }
 

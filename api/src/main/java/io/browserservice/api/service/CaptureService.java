@@ -20,7 +20,10 @@ import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import jakarta.inject.Singleton;
 import java.time.Duration;
 import java.util.Base64;
@@ -37,6 +40,8 @@ public class CaptureService {
 
   private static final Logger log = LoggerFactory.getLogger(CaptureService.class);
 
+  private final SessionLifecycle lifecycle;
+  private final SessionStore store;
   private final SessionRegistry registry;
   private final DriverFactory drivers;
   private final CaptureScreenshotCache cache;
@@ -47,6 +52,8 @@ public class CaptureService {
   private final Duration absoluteTtl;
 
   public CaptureService(
+      SessionLifecycle lifecycle,
+      SessionStore store,
       SessionRegistry registry,
       DriverFactory drivers,
       CaptureScreenshotCache cache,
@@ -54,6 +61,8 @@ public class CaptureService {
       EngineProperties props,
       ScreenshotRenderer renderer,
       SessionExecutor executor) {
+    this.lifecycle = lifecycle;
+    this.store = store;
     this.registry = registry;
     this.drivers = drivers;
     this.cache = cache;
@@ -77,15 +86,20 @@ public class CaptureService {
 
     registry.acquirePermit();
     SessionHandle handle = null;
+    boolean opened = false;
     try {
+      SessionRecord session;
       if (req.browserType().isMobile()) {
         MobileDevice device = drivers.createMobile(req.browserType());
-        handle = SessionHandle.mobile(device, caller, req.browserType(), idleTtl, absoluteTtl);
+        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
+        handle = SessionHandle.mobile(session.id(), device);
       } else {
         DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
-        handle = SessionHandle.desktop(desktop, caller, req.browserType(), idleTtl, absoluteTtl);
+        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
+        handle = SessionHandle.desktop(session.id(), desktop);
       }
-      registry.register(handle);
+      lifecycle.open(session, handle);
+      opened = true;
 
       // Session creation above stays outside the executor, as in SessionService. A rejection
       // here still reaches the finally block, which closes the session and frees its permit.
@@ -101,10 +115,10 @@ public class CaptureService {
                 ops.navigateTo(req.url());
               } catch (TimeoutException e) {
                 // The browser did visit the URL, so a slow page is still audited.
-                sess.auditUrl(req.url());
+                store.setAuditUrl(sess.id(), req.url());
                 throw e;
               }
-              sess.auditUrl(req.url());
+              store.setAuditUrl(sess.id(), req.url());
               ops.waitForPageToLoad();
 
               ElementStateResponse element = resolveElement(binding, xpath);
@@ -128,21 +142,20 @@ public class CaptureService {
               throw new UpstreamUnavailableException("capture failed: " + e.getMessage(), e);
             }
           });
-    } catch (RuntimeException e) {
-      // If handle was created but register hadn't occurred we still need to release the permit.
-      if (handle == null) {
-        registry.releasePermit();
-      }
-      throw e;
     } finally {
-      if (handle != null) {
+      if (opened) {
         try {
-          registry.remove(handle.id());
+          lifecycle.close(handle.id());
         } catch (Exception e) {
           log.warn("failed to clean up capture session {}: {}", handle.id(), e.toString());
         }
-        // Does nothing if remove closed it; frees the browser and replica if remove did not.
+        // Does nothing if the close above quit the browser; frees it if not.
         handle.closeOnce();
+      } else {
+        if (handle != null) {
+          handle.closeOnce();
+        }
+        registry.releasePermit();
       }
     }
   }

@@ -25,6 +25,8 @@ import org.mockito.Mockito;
 
 class SessionLocksTryDoWithLockTest {
 
+  private final SessionStore store = new InMemorySessionStore();
+
   private SessionLocks locks;
   private SessionHandle handle;
 
@@ -41,9 +43,11 @@ class SessionLocksTryDoWithLockTest {
                     180000),
                 new EngineProperties.WebSocketProps(
                     32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-                new EngineProperties.SecurityProps(java.util.List.of())));
+                new EngineProperties.SecurityProps(java.util.List.of())),
+            store);
     handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             Mockito.mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -53,13 +57,15 @@ class SessionLocksTryDoWithLockTest {
 
   @Test
   void doesNotRefreshIdleTtl() throws InterruptedException {
-    Instant before = handle.lastUsedAt();
+    Instant before = TestSessions.record(store, handle).lastUsedAt();
     Thread.sleep(10);
 
     Optional<String> result = locks.tryDoWithLock(handle, h -> "ok");
 
     assertThat(result).contains("ok");
-    assertThat(handle.lastUsedAt()).as("watcher path must NOT bump lastUsedAt").isEqualTo(before);
+    assertThat(TestSessions.record(store, handle).lastUsedAt())
+        .as("watcher path must NOT bump lastUsedAt")
+        .isEqualTo(before);
   }
 
   @Test

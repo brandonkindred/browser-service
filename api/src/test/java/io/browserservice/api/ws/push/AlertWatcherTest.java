@@ -13,8 +13,11 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.browserservice.api.ws.dto.EventFrame;
 import java.time.Duration;
 import java.util.UUID;
@@ -26,6 +29,8 @@ import org.openqa.selenium.NoAlertPresentException;
 import org.openqa.selenium.WebDriver;
 
 class AlertWatcherTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private SessionLocks locks;
   private EventBroadcaster broadcaster;
@@ -46,13 +51,15 @@ class AlertWatcherTest {
                     180000),
                 new EngineProperties.WebSocketProps(
                     32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-                new EngineProperties.SecurityProps(java.util.List.of())));
+                new EngineProperties.SecurityProps(java.util.List.of())),
+            store);
     broadcaster = mock(EventBroadcaster.class);
     Browser browser = mock(Browser.class);
     driver = mock(WebDriver.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
     when(browser.getDriver()).thenReturn(driver);
     handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             browser,
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,
@@ -103,7 +110,7 @@ class AlertWatcherTest {
   void doesNotRefreshIdleTtl() {
     when(driver.switchTo().alert()).thenThrow(new NoAlertPresentException("no"));
 
-    java.time.Instant before = handle.lastUsedAt();
+    java.time.Instant before = TestSessions.record(store, handle).lastUsedAt();
     AlertWatcher watcher = new AlertWatcher(sessionId, handle, locks, broadcaster, 250);
     try {
       Thread.sleep(10);
@@ -111,7 +118,7 @@ class AlertWatcherTest {
     }
     watcher.tick();
     watcher.tick();
-    java.time.Instant after = handle.lastUsedAt();
+    java.time.Instant after = TestSessions.record(store, handle).lastUsedAt();
 
     assertThat(after).isEqualTo(before);
     verify(broadcaster, never()).broadcast(any(), any());
