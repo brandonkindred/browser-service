@@ -17,6 +17,7 @@ import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.session.CallerId;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -33,7 +34,8 @@ class WebDriverAuditOrderingTest {
 
   @Test
   void overlappingCommandRecordsThePageTheNavigationLoaded() throws Exception {
-    final WebDriverSession session = new WebDriverSession("wd-1", ALICE, "http://grid", null);
+    final WebDriverSession session =
+        new WebDriverSession("wd-1", ALICE, "http://grid", null, Duration.ofMinutes(5));
     final CountDownLatch navigating = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     WebDriverProxyResource resource = new WebDriverProxyResource();

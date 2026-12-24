@@ -173,6 +173,53 @@ class SessionRegistryTest {
     assertThat(registry.availablePermits()).isEqualTo(2);
   }
 
+  @Test
+  void claimedSessionIsHiddenButStillHeld() {
+    FakeSession proxy = new FakeSession("grid-session-1");
+    registry.acquirePermit();
+    registry.register(proxy);
+
+    assertThat(registry.claim(proxy)).isTrue();
+    assertThat(registry.claim(proxy)).isFalse();
+    assertThat(registry.find(proxy.key(), FakeSession.class)).isEmpty();
+    assertThat(registry.snapshotAll()).containsExactly(proxy);
+    assertThat(registry.availablePermits()).isEqualTo(1);
+    assertThat(proxy.isClosed()).isFalse();
+
+    registry.unclaim(proxy);
+    assertThat(registry.find(proxy.key(), FakeSession.class)).contains(proxy);
+    assertThat(registry.claim(proxy)).isTrue();
+  }
+
+  @Test
+  void removedClaimedSessionStaysGoneAfterUnclaim() {
+    FakeSession proxy = new FakeSession("grid-session-1");
+    registry.acquirePermit();
+    registry.register(proxy);
+    registry.claim(proxy);
+
+    assertThat(registry.remove(proxy.key())).isTrue();
+    registry.unclaim(proxy);
+
+    assertThat(proxy.isClosed()).isTrue();
+    assertThat(registry.snapshotAll()).isEmpty();
+    assertThat(registry.availablePermits()).isEqualTo(2);
+    assertThat(registry.claim(proxy)).isFalse();
+  }
+
+  @Test
+  void claimRefusesClosedAndReplacedSessions() {
+    FakeSession closed = new FakeSession("grid-session-1");
+    registry.register(closed);
+    closed.closeOnce();
+    FakeSession replaced = new FakeSession("grid-session-2");
+    registry.register(replaced);
+    registry.register(new FakeSession("grid-session-2"));
+
+    assertThat(registry.claim(closed)).isFalse();
+    assertThat(registry.claim(replaced)).isFalse();
+  }
+
   /** A session with no driver, as the WebDriver proxy's are. */
   private static final class FakeSession implements ManagedSession {
     private final String key;

@@ -1,0 +1,344 @@
+package io.browserservice.api.webdriver;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.browserservice.api.audit.SessionAudit;
+import io.browserservice.api.audit.WebDriverAudit;
+import io.browserservice.api.config.EngineProperties;
+import io.browserservice.api.error.SessionForbiddenException;
+import io.browserservice.api.error.SessionNotFoundException;
+import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.SessionReaper;
+import io.browserservice.api.session.SessionRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.ws.rs.container.ContainerRequestContext;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Proxy sessions in the shared registry, and the audit events written for them. */
+class WebDriverProxyRegistryTest {
+
+  private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
+  private static final CallerId BOB = CallerId.of("test-tenant", "bob");
+  private static final int PERMITS = 10;
+  private static final byte[] CAPS =
+      "{\"capabilities\":{\"alwaysMatch\":{\"browserName\":\"chrome\"}}}"
+          .getBytes(StandardCharsets.UTF_8);
+
+  private final List<String> events = new CopyOnWriteArrayList<>();
+  private final ContainerRequestContext request = mock(ContainerRequestContext.class);
+  private WebDriverProxyLeaseTest.Replica replica;
+  private EngineProperties props;
+  private SessionRegistry registry;
+  private WebDriverProxyService service;
+  private WebDriverProxyResource resource;
+
+  @BeforeEach
+  void setUp() throws IOException {
+    replica = new WebDriverProxyLeaseTest.Replica();
+    // An idle TTL of zero lets each sweep treat every session as idle.
+    props =
+        new EngineProperties(
+            new EngineProperties.SessionProps(0, 60, PERMITS, 1000),
+            new EngineProperties.SeleniumProps(replica.url(), 5000, 10000, 0, false, 0),
+            null,
+            null,
+            null,
+            null);
+    registry = new SessionRegistry(props);
+    service =
+        new WebDriverProxyService(
+            props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry()));
+
+    SessionAudit audit = mock(SessionAudit.class);
+    doAnswer(
+            call -> {
+              // type action outcome caller session reason
+              events.add(
+                  Arrays.stream(new int[] {0, 1, 2, 3, 4, 6})
+                      .mapToObj(i -> String.valueOf((Object) call.getArgument(i)))
+                      .collect(Collectors.joining(" ")));
+              return null;
+            })
+        .when(audit)
+        .record(any(), any(), any(), any(), any(), any(), any());
+    service.audit = audit;
+    resource = new WebDriverProxyResource();
+    resource.proxyService = service;
+    resource.audit = audit;
+    resource.commands = new WebDriverAudit(new ObjectMapper());
+    resource.requestContext = request;
+    actAs(ALICE);
+  }
+
+  @AfterEach
+  void tearDown() {
+    replica.stop();
+  }
+
+  private void actAs(CallerId caller) {
+    when(request.getProperty(anyString())).thenReturn(caller);
+  }
+
+  private String create() {
+    byte[] body = (byte[]) resource.createSession(CAPS).getEntity();
+    return WebDriverProxyService.extractSessionId(body);
+  }
+
+  private int delete(String id) {
+    return resource.deleteSession(id).getStatus();
+  }
+
+  private void sweep() {
+    try {
+      Thread.sleep(5);
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+    service.reapStaleSessions();
+  }
+
+  private String created(String id) {
+    return "CREATE wd.session.create SUCCESS " + ALICE + " " + id + " null";
+  }
+
+  private String closed(String action, String id) {
+    return "CLOSE " + action + " SUCCESS " + ALICE + " " + id + " null";
+  }
+
+  private void assertNothingHeld() {
+    assertThat(registry.snapshotAll()).isEmpty();
+    assertThat(registry.availablePermits()).isEqualTo(PERMITS);
+  }
+
+  @Test
+  void proxyServiceHoldsNoSessionMap() {
+    assertThat(WebDriverProxyService.class.getDeclaredFields())
+        .noneMatch(field -> Map.class.isAssignableFrom(field.getType()));
+  }
+
+  @Test
+  void sessionsAreHeldInTheRegistryAndOwnedByTheirCreator() {
+    String id = create();
+
+    assertThat(registry.snapshotAll())
+        .singleElement()
+        .satisfies(session -> assertThat(session.owner()).isEqualTo(ALICE));
+    assertThat(service.findSession(id)).isPresent();
+    assertThatThrownBy(() -> service.forward("GET", id, "url", null, BOB))
+        .isInstanceOf(SessionForbiddenException.class);
+    actAs(BOB);
+    assertThatThrownBy(() -> delete(id)).isInstanceOf(SessionForbiddenException.class);
+    assertThat(replica.deletes).hasValue(0);
+    assertThat(events)
+        .containsExactly(
+            created(id), "CLOSE wd.session.close DENIED " + BOB + " " + id + " SessionForbidden");
+  }
+
+  @Test
+  void proxySessionsAreInvisibleToV1() {
+    create();
+    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+
+    // Past its idle TTL, but not the /v1 reaper's to close.
+    new SessionReaper(registry, tracker, new SimpleMeterRegistry()).reap();
+
+    assertThat(registry.snapshot()).isEmpty();
+    assertThat(registry.size()).isZero();
+    assertThat(registry.snapshotAll()).hasSize(1);
+    assertThat(registry.availablePermits()).isEqualTo(PERMITS - 1);
+    verifyNoInteractions(tracker);
+  }
+
+  @Test
+  void proxySessionsHaveNoAbsoluteLimit() {
+    String id = create();
+
+    assertThat(service.findSession(id).orElseThrow())
+        .satisfies(
+            session ->
+                assertThat(session.expiresAt())
+                    .isEqualTo(session.lastUsedAt().plus(session.idleTtl())));
+  }
+
+  @Test
+  void deleteIsAuditedOnce() {
+    String id = create();
+
+    delete(id);
+    assertThatThrownBy(() -> delete(id)).isInstanceOf(SessionNotFoundException.class);
+    sweep();
+
+    assertThat(events)
+        .containsExactly(
+            created(id),
+            closed("wd.session.close", id),
+            "CLOSE wd.session.close FAILURE " + ALICE + " " + id + " SessionNotFoundException");
+    assertNothingHeld();
+  }
+
+  @Test
+  void lostBrowserIsRecordedAsClose() {
+    String id = create();
+    replica.deleteStatus = 404;
+
+    delete(id);
+
+    assertThat(events)
+        .containsExactly(
+            created(id), "CLOSE wd.session.close SUCCESS " + ALICE + " " + id + " http_404");
+    assertNothingHeld();
+  }
+
+  @Test
+  void expiryIsAuditedOnceAfterFailedAttempts() {
+    final String id = create();
+    replica.deleteStatus = 500;
+    sweep();
+    sweep();
+
+    assertThat(events).containsExactly(created(id));
+    assertThat(service.findSession(id)).isPresent();
+
+    replica.deleteStatus = 200;
+    sweep();
+    sweep();
+
+    assertThat(events).containsExactly(created(id), closed("wd.session.expire", id));
+    assertNothingHeld();
+  }
+
+  @Test
+  void overlappingDeletesAreAuditedOnce() throws Exception {
+    String id = create();
+    CountDownLatch bothArrived = new CountDownLatch(2);
+    replica.onDelete =
+        () -> {
+          bothArrived.countDown();
+          await(bothArrived);
+        };
+
+    try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+      List<Future<Integer>> deletes =
+          List.of(executor.submit(() -> delete(id)), executor.submit(() -> delete(id)));
+      for (Future<Integer> delete : deletes) {
+        assertThat(delete.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+      }
+    }
+
+    assertThat(events).containsExactly(created(id), closed("wd.session.close", id));
+    assertNothingHeld();
+  }
+
+  @Test
+  void deleteThatOvertakesTheReaperIsAuditedAsTheClientsClose() throws Exception {
+    String id = create();
+
+    race(id, true);
+
+    assertThat(events).containsExactly(created(id), closed("wd.session.close", id));
+    assertNothingHeld();
+  }
+
+  @Test
+  void reaperThatOvertakesDeleteIsAuditedAsExpiry() throws Exception {
+    String id = create();
+
+    race(id, false);
+
+    assertThat(events).containsExactly(created(id), closed("wd.session.expire", id));
+    assertNothingHeld();
+  }
+
+  // Both DELETEs reach the grid, the client's first; then they are answered in the given order.
+  private void race(String id, boolean clientAnsweredFirst) throws Exception {
+    CountDownLatch clientArrived = new CountDownLatch(1);
+    CountDownLatch reaperArrived = new CountDownLatch(1);
+    CountDownLatch answerClient = new CountDownLatch(1);
+    CountDownLatch answerReaper = new CountDownLatch(1);
+    AtomicInteger calls = new AtomicInteger();
+    replica.onDelete =
+        () -> {
+          boolean client = calls.incrementAndGet() == 1;
+          (client ? clientArrived : reaperArrived).countDown();
+          await(client ? answerClient : answerReaper);
+        };
+
+    try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
+      final Future<?> client = executor.submit(() -> delete(id));
+      await(clientArrived);
+      final Future<?> reaper = executor.submit(this::sweep);
+      await(reaperArrived);
+
+      (clientAnsweredFirst ? answerClient : answerReaper).countDown();
+      (clientAnsweredFirst ? client : reaper).get(10, TimeUnit.SECONDS);
+      (clientAnsweredFirst ? answerReaper : answerClient).countDown();
+      client.get(10, TimeUnit.SECONDS);
+      reaper.get(10, TimeUnit.SECONDS);
+    }
+  }
+
+  @Test
+  void sessionBeingReapedTakesNoCommandsAndNoSecondReaper() throws Exception {
+    String id = create();
+    CountDownLatch arrived = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    replica.deleteStatus = 500;
+    replica.onDelete =
+        () -> {
+          arrived.countDown();
+          await(answer);
+        };
+
+    try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+      final Future<?> reaper = executor.submit(this::sweep);
+      await(arrived);
+
+      assertThatThrownBy(() -> service.forward("GET", id, "url", null, ALICE))
+          .isInstanceOf(SessionNotFoundException.class);
+      assertThatThrownBy(() -> service.forward("DELETE", id, null, null, ALICE))
+          .isInstanceOf(SessionNotFoundException.class);
+      sweep();
+      assertThat(replica.deletes).hasValue(1);
+      // Still open as far as the caps are concerned.
+      assertThat(registry.availablePermits()).isEqualTo(PERMITS - 1);
+
+      answer.countDown();
+      reaper.get(10, TimeUnit.SECONDS);
+    }
+
+    assertThat(service.forward("GET", id, "url", null, ALICE).statusCode()).isEqualTo(200);
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+}
