@@ -32,14 +32,6 @@
     </dependency>
 
     <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-spring-web</artifactId>
-    </dependency>
-    <dependency>
-      <groupId>io.quarkus</groupId>
-      <artifactId>quarkus-spring-di</artifactId>
-    </dependency>
-    <dependency>
       <groupId>com.bucket4j</groupId>
       <artifactId>bucket4j_jdk17-core</artifactId>
       <version>${bucket4j.version}</version>
@@ -283,16 +275,10 @@
               <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
-          <!-- Tests pending Spring-Boot-Test -> @QuarkusTest port (#24). Each file
-               below uses @SpringBootTest, MockMvc, @DataJdbcTest, or jakarta.servlet
-               types that don't exist on the Quarkus classpath. Excluded so the 22
-               Spring-clean tests keep running and CI stays meaningful through the
-               migration. Restore one-by-one as #24 ports each test class. -->
           <testExcludes>
             <!-- Uses Logback's ListAppender to assert on log lines; Quarkus uses
                  jboss-logmanager so logback isn't the SLF4J binding at runtime. -->
             <testExclude>io/browserservice/api/session/SessionReaperTest.java</testExclude>
-            <testExclude>io/browserservice/api/web/CallerIdArgumentResolverTest.java</testExclude>
           </testExcludes>
         </configuration>
       </plugin>
@@ -349,15 +335,8 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <!-- Pre-Quarkus-migration baseline was 83.7% (Apr 2026) with
-                           the floor at 80%. The Quarkus port temporarily excludes
-                           ~1.9 KLOC of @SpringBootTest / MockMvc / @DataJdbcTest
-                           tests pending #24 (controllers, WS handler, request-id
-                           filter, OpenAPI spec, persistence). Coverage drops to
-                           ~45% as a result. Floor lowered to 40% to keep the gate
-                           catching production-side regressions; ratchet back to
-                           80% as part of #24 once the excluded tests are ported.
-                           Tracked in #40. -->
+                      <!-- Lowered from 80% to 40% during the Quarkus port, while much of
+                           the test suite was excluded. Ratchet back up under #40. -->
                       <minimum>0.40</minimum>
                     </limit>
                   </limits>

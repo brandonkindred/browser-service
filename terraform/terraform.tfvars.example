@@ -7,7 +7,7 @@ project_id = "your-gcp-project-id"
 region      = "us-central1"
 environment = "dev"
 
-# Container image for the Spring Boot API. Build + push your own image and
+# Container image for the Quarkus API. Build + push your own image and
 # point this at it (Artifact Registry / GHCR / Docker Hub all work).
 browser_service_image = "ghcr.io/brandonkindred/browser-service:latest"
 

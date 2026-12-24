@@ -16,7 +16,7 @@
   <description>Selenium/Appium-based browser automation engine powering the Browser Service.</description>
 
   <properties>
-    <!-- Engine-only dependency versions (API module has its own Spring-managed versions) -->
+    <!-- Engine-only dependency versions (the API module takes its versions from the Quarkus BOM) -->
     <selenium.version>4.27.0</selenium.version>
     <appium.version>9.3.0</appium.version>
     <shutterbug.version>1.6</shutterbug.version>

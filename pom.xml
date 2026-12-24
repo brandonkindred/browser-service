@@ -204,6 +204,18 @@
               </configuration>
             </execution>
             <execution>
+              <!-- Fails the build when production code refers to org.springframework. -->
+              <id>no-spring</id>
+              <goals>
+                <goal>check</goal>
+              </goals>
+              <phase>validate</phase>
+              <configuration>
+                <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/no-spring.xml</configLocation>
+                <includeTestSourceDirectory>false</includeTestSourceDirectory>
+              </configuration>
+            </execution>
+            <execution>
               <id>checkstyle-check</id>
               <goals>
                 <goal>check</goal>

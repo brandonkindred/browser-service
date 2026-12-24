@@ -24,7 +24,6 @@ out/
 .settings/
 .factorypath
 .apt_generated/
-.springBeans
 .sts4-cache/
 bin/
 

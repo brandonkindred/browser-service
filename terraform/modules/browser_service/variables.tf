@@ -14,12 +14,12 @@ variable "service_name" {
 }
 
 variable "image" {
-  description = "Container image for the browser-service Spring Boot API."
+  description = "Container image for the browser-service Quarkus API."
   type        = string
 }
 
 variable "port" {
-  description = "Container port the Spring Boot app listens on (matches application.yaml server.port)."
+  description = "Container port the Quarkus app listens on (matches application.yaml quarkus.http.port)."
   type        = number
   default     = 8080
 }

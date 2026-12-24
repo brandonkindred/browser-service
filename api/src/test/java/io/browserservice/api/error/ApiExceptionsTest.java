@@ -179,7 +179,7 @@ class ApiExceptionsTest {
     assertThat(statusCode(ex.getHttpStatus())).isEqualTo(status);
   }
 
-  /** Reads the numeric status without naming its type: int, Spring or JAX-RS status. */
+  /** Reads the numeric status without naming its type: int or JAX-RS status. */
   private static int statusCode(Object status) {
     if (status instanceof Number number) {
       return number.intValue();

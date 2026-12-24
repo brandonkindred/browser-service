@@ -5,7 +5,7 @@ This module provisions a complete browser-service environment on Google Cloud:
 - **VPC** with a primary subnet, Serverless VPC Access connector, and private services access for Cloud SQL.
 - **Cloud SQL Postgres** (private IP only) plus a Secret Manager secret holding the generated password.
 - **Cloud Run × N** Selenium standalone-chrome replicas, modeled on [`LookseeIaC/GCP/modules/selenium`](https://github.com/brandonkindred/LookseeIaC/tree/main/GCP/modules/selenium).
-- **Cloud Run** browser-service Spring Boot API, wired to Postgres and to all Selenium replicas via `SELENIUM_GRID_URLS`.
+- **Cloud Run** browser-service Quarkus API, wired to Postgres and to all Selenium replicas via `SELENIUM_GRID_URLS`.
 
 A single `terraform apply` brings the whole stack up: Postgres, the API, and 10 Selenium browser containers (configurable via `selenium_instance_count`).
 
@@ -239,7 +239,7 @@ To check a deployment from a host inside the VPC, using the AUTH secret: `INFO r
 ```mermaid
 flowchart TD
     Client([External caller])
-    API["browser-service API<br/>Spring Boot · Cloud Run<br/>ingress = all"]
+    API["browser-service API<br/>Quarkus · Cloud Run<br/>ingress = all"]
     PG[("Cloud SQL Postgres<br/>private IP")]
     Secret[["Secret Manager<br/>DB password, Redis AUTH"]]
     Redis[("Memorystore Redis<br/>private IP")]
