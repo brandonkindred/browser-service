@@ -8,9 +8,9 @@ import io.browserservice.api.dto.ScreenshotBase64Response;
 import io.browserservice.api.dto.ScreenshotRequest;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.service.ElementOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
 import io.browserservice.api.web.ContentTypeRequired;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -27,7 +27,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
-@Path("/v1/sessions/{id}")
+@Path("/v1/sessions")
 @Tag(name = "Screenshots", description = "Page and element screenshots")
 public class ScreenshotsController {
 
@@ -36,11 +36,14 @@ public class ScreenshotsController {
   private final BrowserOperationsService browserOps;
   private final ElementOperationsService elementOps;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
   public ScreenshotsController(
       BrowserOperationsService browserOps,
       ElementOperationsService elementOps,
-      CallerContext callers) {
+      CallerContext callers,
+      RequestValidator requestValidator) {
+    this.requestValidator = requestValidator;
     this.browserOps = browserOps;
     this.elementOps = elementOps;
     this.callers = callers;
@@ -52,7 +55,7 @@ public class ScreenshotsController {
   }
 
   @POST
-  @Path("/screenshot")
+  @Path("{id}/screenshot")
   @ContentTypeRequired
   @Produces({PNG, MediaType.APPLICATION_JSON})
   @Operation(summary = "Capture a page screenshot", operationId = "captureScreenshot")
@@ -79,14 +82,15 @@ public class ScreenshotsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public Response capture(@PathParam("id") UUID id, @Valid ScreenshotRequest req) {
+  public Response capture(@PathParam("id") UUID id, ScreenshotRequest req) {
+    requestValidator.validate(req);
     ScreenshotPng screenshot = browserOps.pageScreenshot(id, callers.id(), req.strategy());
     return respond(screenshot, req.encoding());
   }
 
   /** Captures a single-element screenshot using a handle returned by {@code /element/find}. */
   @POST
-  @Path("/element/screenshot")
+  @Path("{id}/element/screenshot")
   @ContentTypeRequired
   @Produces({PNG, MediaType.APPLICATION_JSON})
   @Operation(
@@ -108,8 +112,10 @@ public class ScreenshotsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public Response captureElement(@PathParam("id") UUID id, @Valid ElementScreenshotRequest req) {
-    return respond(elementOps.elementScreenshot(id, callers.id(), req), req.encoding());
+  public Response captureElement(@PathParam("id") UUID id, ElementScreenshotRequest req) {
+    return respond(
+        elementOps.elementScreenshot(id, callers.id(), requestValidator.validate(req)),
+        req.encoding());
   }
 
   private static Response respond(ScreenshotPng screenshot, PngEncoding encoding) {

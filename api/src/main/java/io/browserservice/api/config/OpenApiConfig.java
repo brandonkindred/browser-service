@@ -100,8 +100,8 @@ public class OpenApiConfig implements OASFilter {
   }
 
   /**
-   * Marks the body of a {@code /v1/} operation as required, which the generator leaves out for
-   * Spring mappings. No {@code /v1/} operation works without its body.
+   * Marks the body of a {@code /v1/} operation as required, which the generator leaves out. No
+   * {@code /v1/} operation works without its body.
    */
   private static void requireBody(Operation op) {
     if (op.getRequestBody() != null) {

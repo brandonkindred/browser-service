@@ -9,9 +9,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.withSettings;
 
 import com.looksee.browser.enums.Action;
-import com.looksee.browser.enums.BrowserType;
 import com.looksee.browser.enums.MobileAction;
-import com.looksee.browser.helpers.BrowserConnectionHelper;
 import com.looksee.browser.utils.HtmlUtils;
 import io.appium.java_client.android.AndroidDriver;
 import org.junit.jupiter.api.Test;
@@ -54,9 +52,6 @@ public class ArgumentChecksTest {
     assertRejects("browserType", () -> BrowserFactory.createDriver("", null));
     assertRejects("platformType", () -> MobileFactory.createDriver("", null));
     assertRejects("serverUrl", () -> MobileFactory.createDriver("ios", null));
-    assertRejects("hubUrl", () -> BrowserConnectionHelper.setBrowserStackConfig("", null));
-    assertRejects("browser", () -> BrowserConnectionHelper.getConnection(null));
-    assertRejects("browser", () -> BrowserConnectionHelper.getMobileConnection(BrowserType.CHROME));
     assertRejects("source", () -> HtmlUtils.is503Error(null));
   }
 

@@ -4,9 +4,9 @@ import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.CaptureService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
 import io.browserservice.api.web.ContentTypeRequired;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -15,8 +15,10 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
@@ -27,8 +29,11 @@ public class CaptureController {
 
   private final CaptureService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public CaptureController(CaptureService service, CallerContext callers) {
+  public CaptureController(
+      CaptureService service, CallerContext callers, RequestValidator requestValidator) {
+    this.requestValidator = requestValidator;
     this.service = service;
     this.callers = callers;
   }
@@ -66,16 +71,24 @@ public class CaptureController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public CaptureResponse capture(@Valid CaptureRequest req) {
-    return service.capture(req, callers.id());
+  public CaptureResponse capture(CaptureRequest req) {
+    return service.capture(requestValidator.validate(req), callers.id());
   }
 
   @GET
   @Path("/{captureId}/screenshot")
   @Produces("image/png")
   @Operation(summary = "Fetch a deferred capture screenshot", operationId = "getCaptureScreenshot")
+  @Parameter(name = "captureId", in = ParameterIn.PATH, schema = @Schema(ref = "UUID"))
   @APIResponses({
     @APIResponse(responseCode = "200", description = "PNG bytes"),
+    @APIResponse(
+        responseCode = "400",
+        description = "Validation failed",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Capture not found",
@@ -91,7 +104,9 @@ public class CaptureController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public byte[] getScreenshot(@PathParam("captureId") UUID captureId) {
-    return service.fetchScreenshot(captureId, callers.id()).pngBytes();
+  // String, not UUID: a failed path conversion would be a 404 instead of the WebSocket API's error.
+  public byte[] getScreenshot(@PathParam("captureId") String captureId) {
+    UUID id = requestValidator.uuid(captureId, "capture_id");
+    return service.fetchScreenshot(id, callers.id()).pngBytes();
   }
 }

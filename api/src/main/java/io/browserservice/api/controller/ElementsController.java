@@ -5,9 +5,9 @@ import io.browserservice.api.dto.ElementStateResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
 import io.browserservice.api.web.ContentTypeRequired;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -21,22 +21,23 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
-// Not "/v1/sessions/{id}/element": a class with that path would take every request under it, and
-// ScreenshotsController's /element/screenshot would answer 404.
-@Path("/v1/sessions/{id}")
+@Path("/v1/sessions")
 @Tag(name = "Elements", description = "Find elements and perform desktop actions")
 public class ElementsController {
 
   private final ElementOperationsService service;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public ElementsController(ElementOperationsService service, CallerContext callers) {
+  public ElementsController(
+      ElementOperationsService service, CallerContext callers, RequestValidator requestValidator) {
+    this.requestValidator = requestValidator;
     this.service = service;
     this.callers = callers;
   }
 
   @POST
-  @Path("/element/find")
+  @Path("{id}/element/find")
   @ContentTypeRequired
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Locate an element by XPath", operationId = "findElement")
@@ -55,12 +56,12 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ElementStateResponse find(@PathParam("id") UUID id, @Valid FindElementRequest req) {
-    return service.find(id, callers.id(), req);
+  public ElementStateResponse find(@PathParam("id") UUID id, FindElementRequest req) {
+    return service.find(id, callers.id(), requestValidator.validate(req));
   }
 
   @POST
-  @Path("/element/action")
+  @Path("{id}/element/action")
   @ContentTypeRequired
   @Operation(
       summary = "Perform a desktop action on an element",
@@ -82,7 +83,7 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void action(@PathParam("id") UUID id, @Valid ElementActionRequest req) {
-    service.action(id, callers.id(), req);
+  public void action(@PathParam("id") UUID id, ElementActionRequest req) {
+    service.action(id, callers.id(), requestValidator.validate(req));
   }
 }

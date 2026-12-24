@@ -4,43 +4,45 @@ import io.browserservice.api.dto.CreateSessionRequest;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
+import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.service.SessionService;
+import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
-import jakarta.validation.Valid;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
 
-// Collection endpoints only (POST /v1/sessions, GET /v1/sessions). Item-level routes
-// (/v1/sessions/{id}) live on SessionsItemController — splitting works around a
-// quarkus-spring-web path-merge bug where a class-level prefix with no path var
-// combined with a method-level /{id} mapping fails to dispatch under RESTEasy.
-@RestController
-@RequestMapping("/v1/sessions")
+// No resource class may use "/v1/sessions/{id}" as its class path: RESTEasy Reactive would send
+// GET and DELETE of a session to that class and not fall back to this one. Put {id} on the methods.
+@Path("/v1/sessions")
 @Tag(name = "Sessions", description = "Session lifecycle")
 public class SessionsController {
 
   private final SessionService sessionService;
   private final CallerContext callers;
+  private final RequestValidator requestValidator;
 
-  public SessionsController(SessionService sessionService, CallerContext callers) {
+  public SessionsController(
+      SessionService sessionService, CallerContext callers, RequestValidator requestValidator) {
     this.sessionService = sessionService;
     this.callers = callers;
+    this.requestValidator = requestValidator;
   }
 
-  @PostMapping
-  @ResponseStatus(HttpStatus.CREATED)
+  @POST
+  @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Create a browser session", operationId = "createSession")
   @APIResponses({
     @APIResponse(
@@ -72,11 +74,13 @@ public class SessionsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public SessionResponse create(@Valid @RequestBody CreateSessionRequest req) {
-    return sessionService.create(req, callers.id());
+  public Response create(CreateSessionRequest req) {
+    SessionResponse session = sessionService.create(requestValidator.validate(req), callers.id());
+    return Response.status(Response.Status.CREATED).entity(session).build();
   }
 
-  @GetMapping
+  @GET
+  @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "List active sessions", operationId = "listSessions")
   @APIResponses({
     @APIResponse(
@@ -89,5 +93,48 @@ public class SessionsController {
   })
   public SessionListResponse list() {
     return sessionService.list(callers.id());
+  }
+
+  /** Returns the current state of the session owned by the caller. */
+  @GET
+  @Path("{id}")
+  @Produces(MediaType.APPLICATION_JSON)
+  @Operation(summary = "Describe a session", operationId = "getSession")
+  @APIResponses({
+    @APIResponse(
+        responseCode = "200",
+        description = "Session state",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = SessionStateResponse.class))),
+    @APIResponse(
+        responseCode = "404",
+        description = "Session not found",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
+  })
+  public SessionStateResponse get(@PathParam("id") UUID id) {
+    return sessionService.describe(id, callers.id());
+  }
+
+  /** Closes the session owned by the caller. */
+  @DELETE
+  @Path("{id}")
+  @Operation(summary = "Close a session", operationId = "deleteSession")
+  @APIResponses({
+    @APIResponse(responseCode = "204", description = "Closed"),
+    @APIResponse(
+        responseCode = "404",
+        description = "Session not found",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
+  })
+  public void delete(@PathParam("id") UUID id) {
+    sessionService.close(id, callers.id());
   }
 }
