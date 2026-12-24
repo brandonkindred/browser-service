@@ -164,6 +164,9 @@ browserservice:
     absolute-ttl-seconds: 1800
     max-concurrent: 20
     lock-acquire-timeout-ms: 5000
+  bulkhead:
+    interactive-limit: 10
+    capture-limit: 4
   selenium:
     urls: "${SELENIUM_GRID_URLS:http://localhost:4444/wd/hub}"
     connect-timeout-ms: 15000

@@ -43,7 +43,7 @@ class SessionExecutorTest {
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
 
   /** The size of each bulkhead on {@link SeleniumGuard}. */
-  private static final int SLOTS = 4;
+  private static final int SLOTS = 10;
 
   @Inject SessionExecutor executor;
 

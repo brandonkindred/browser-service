@@ -43,7 +43,7 @@ Both settings apply to Chrome and Firefox drivers. Appium and BrowserStack drive
 | | `execute` | `executeCapture` |
 | --- | --- | --- |
 | Breaker name | `selenium` | `selenium-capture` |
-| Bulkhead slots | 4 | 4 |
+| Bulkhead slots | 10 by default | 4 by default |
 | Opens when | at least half of the last 20 calls fail | same |
 | Stays open for | 30s, then 2 successes close it | same |
 
@@ -51,13 +51,22 @@ Only `UnreachableBrowserException`, `NoSuchSessionException` and `UpstreamUnavai
 
 Creating the browser session for a capture happens outside the guard. A rejected capture still creates a session, then closes it.
 
+### Sizing the bulkheads
+
+| Setting | Environment variable | Default |
+| --- | --- | --- |
+| `browserservice.bulkhead.interactive-limit` | `BROWSERSERVICE_BULKHEAD_INTERACTIVE_LIMIT` | 10 |
+| `browserservice.bulkhead.capture-limit` | `BROWSERSERVICE_BULKHEAD_CAPTURE_LIMIT` | 4 |
+
+Both are read at startup. A value that is not a positive integer stops the service from starting. The interactive default matches the default number of Selenium replicas (`selenium_instance_count`); raise it with the grid. Captures stay lower because full-page screenshots are slow and memory-hungry.
+
 ## Retry
 
 The two policies are defined in `WebDriverRetryPolicies`: at most 2 retries, 250ms delay with 100ms jitter, and no new retry after 22s. Only `UnreachableBrowserException` is retried. A timeout, an open breaker and a full bulkhead are not.
 
 ## Timeout limitation
 
-The timeout is synchronous: it interrupts the request's own thread and reports the failure when the call returns. Selenium's HTTP client ignores interrupts, so a hung call is **not** cut short at 7s. The caller waits until Selenium returns or its read timeout fires, and only then gets the timeout error. The bulkhead slot and session lock stay held for that whole time, and four such calls fill a bulkhead.
+The timeout is synchronous: it interrupts the request's own thread and reports the failure when the call returns. Selenium's HTTP client ignores interrupts, so a hung call is **not** cut short at 7s. The caller waits until Selenium returns or its read timeout fires, and only then gets the timeout error. The bulkhead slot and session lock stay held for that whole time, and enough of them fill a bulkhead.
 
 ## Responses
 
