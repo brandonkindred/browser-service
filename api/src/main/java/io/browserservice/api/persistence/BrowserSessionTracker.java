@@ -10,9 +10,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.eclipse.microprofile.config.ConfigProvider;
@@ -74,35 +72,35 @@ public class BrowserSessionTracker {
     }
   }
 
+  // Also renews the leases, which tell live sessions from abandoned ones.
   @Scheduled(every = "30s")
   @Transactional
   public void flushLastUsed() {
-    List<SessionHandle> snapshot = registry.snapshot();
-    if (snapshot.isEmpty()) {
+    if (isStandby()) {
       return;
     }
-    Map<UUID, SessionHandle> live = new HashMap<>(snapshot.size());
-    for (SessionHandle h : snapshot) {
-      if (!h.isClosed()) {
-        live.put(h.id(), h);
-      }
-    }
+    List<SessionHandle> live = registry.snapshot().stream().filter(h -> !h.isClosed()).toList();
     if (live.isEmpty()) {
       return;
     }
-    log.debug("flushLastUsed: updating last_used_at for {} live sessions", live.size());
+    log.debug("flushLastUsed: renewing leases for {} live sessions", live.size());
     try {
-      List<BrowserSessionEntity> rows = BrowserSessionEntity.list("id in ?1", live.keySet());
-      for (BrowserSessionEntity entity : rows) {
-        if (entity.getStatus() != Status.ACTIVE) {
-          continue;
-        }
-        SessionHandle h = live.get(entity.getId());
-        entity.setLastUsedAt(h.lastUsedAt());
-        entity.setExpiresAt(h.expiresAt());
+      Instant leaseExpiresAt = Instant.now().plus(LEASE_DURATION);
+      for (SessionHandle h : live) {
+        // One conditional statement per row: writing back a loaded entity could undo a close or
+        // expiry committed in between.
+        BrowserSessionEntity.update(
+            "lastUsedAt = ?1, expiresAt = ?2, leaseExpiresAt = ?3"
+                + " where id = ?4 and ownerId = ?5 and status = ?6",
+            h.lastUsedAt(),
+            h.expiresAt(),
+            leaseExpiresAt,
+            h.id(),
+            instanceId,
+            Status.ACTIVE);
       }
     } catch (RuntimeException e) {
-      log.warn("failed to flush last_used_at for {} sessions: {}", live.size(), e.toString());
+      log.warn("failed to renew leases for {} sessions: {}", live.size(), e.toString());
     }
   }
 
@@ -113,9 +111,7 @@ public class BrowserSessionTracker {
   public void recoverOrphanedActiveSessions(@Observes StartupEvent ev) {
     // A standby region runs against a read-only replica, and its ACTIVE rows belong to the
     // serving region.
-    if (ConfigProvider.getConfig()
-        .getOptionalValue("browserservice.standby", Boolean.class)
-        .orElse(false)) {
+    if (isStandby()) {
       log.info("startup: standby, leaving browser_sessions untouched");
       return;
     }
@@ -136,6 +132,12 @@ public class BrowserSessionTracker {
     } catch (RuntimeException e) {
       log.warn("failed to recover orphaned ACTIVE browser_sessions: {}", e.toString());
     }
+  }
+
+  private static boolean isStandby() {
+    return ConfigProvider.getConfig()
+        .getOptionalValue("browserservice.standby", Boolean.class)
+        .orElse(false);
   }
 
   private void updateClosed(UUID id, Status status, ClosedReason reason) {
