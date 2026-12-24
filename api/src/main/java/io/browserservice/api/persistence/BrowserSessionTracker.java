@@ -4,6 +4,7 @@ import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
+import io.quarkus.panache.common.Parameters;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.event.Observes;
@@ -104,33 +105,52 @@ public class BrowserSessionTracker {
     }
   }
 
-  // Sessions left ACTIVE in the DB by a prior process can never be operated on again — the
-  // in-memory WebDriver they reference is gone. Mark them EXPIRED on startup so the table
-  // reflects reality.
+  // An abandoned session can never be operated on again: the in-memory WebDriver it references is
+  // gone. Startup alone is not enough, as a crashed pod's lease may still be current then.
   @Transactional
   public void recoverOrphanedActiveSessions(@Observes StartupEvent ev) {
+    expireAbandonedSessions();
+  }
+
+  @Scheduled(every = "60s")
+  @Transactional
+  public void expireAbandonedSessions() {
     // A standby region runs against a read-only replica, and its ACTIVE rows belong to the
     // serving region.
     if (isStandby()) {
-      log.info("startup: standby, leaving browser_sessions untouched");
       return;
     }
     try {
-      log.info("startup: scanning browser_sessions for orphaned ACTIVE rows");
       Instant now = Instant.now();
-      List<BrowserSessionEntity> orphans = BrowserSessionEntity.list("status", Status.ACTIVE);
-      if (orphans.isEmpty()) {
-        return;
+      // Rows without a lease come from a release that predates it, which may still be running and
+      // writes expires_at only every 30s, hence the same margin as a lease.
+      String abandoned =
+          "status = :active and (leaseExpiresAt < :now"
+              + " or (leaseExpiresAt is null and expiresAt < :legacyCutoff))";
+      Parameters params =
+          Parameters.with("expired", Status.EXPIRED)
+              .and("reason", ClosedReason.ERROR)
+              .and("now", now)
+              .and("active", Status.ACTIVE)
+              .and("legacyCutoff", now.minus(LEASE_DURATION));
+      // This pod's own live sessions can have lapsed leases until the next renewal, for example
+      // after a database outage.
+      List<UUID> live =
+          registry.snapshot().stream().filter(h -> !h.isClosed()).map(SessionHandle::id).toList();
+      if (!live.isEmpty()) {
+        abandoned += " and id not in :live";
+        params.and("live", live);
       }
-      for (BrowserSessionEntity entity : orphans) {
-        entity.setStatus(Status.EXPIRED);
-        entity.setClosedReason(ClosedReason.ERROR);
-        entity.setClosedAt(now);
+      // One conditional statement, so a lease renewed concurrently by its owner is not expired.
+      int expired =
+          BrowserSessionEntity.update(
+              "status = :expired, closedReason = :reason, closedAt = :now where " + abandoned,
+              params);
+      if (expired > 0) {
+        log.info("marked {} abandoned browser_sessions rows as EXPIRED", expired);
       }
-      log.info(
-          "marked {} orphaned ACTIVE browser_sessions rows as EXPIRED on startup", orphans.size());
     } catch (RuntimeException e) {
-      log.warn("failed to recover orphaned ACTIVE browser_sessions: {}", e.toString());
+      log.warn("failed to expire abandoned browser_sessions: {}", e.toString());
     }
   }
 

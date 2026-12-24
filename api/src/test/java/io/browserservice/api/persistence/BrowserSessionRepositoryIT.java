@@ -37,6 +37,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -199,17 +203,128 @@ class BrowserSessionRepositoryIT {
   }
 
   @Test
-  void startupRecoveryExpiresOnlyOrphanedActiveSessions() {
-    SessionHandle orphan = newHandle(LONG_TTL, LONG_TTL);
-    SessionHandle closed = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(orphan);
-    tracker.recordCreate(closed);
-    tracker.recordClientClose(closed.id());
+  void startupRecoveryLeavesCurrentLeaseAlone() {
+    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
+    // The lease decides, even when expires_at has passed.
+    setColumns(handle, "expiresAt = ?1", Instant.now().minus(Duration.ofHours(1)));
 
     tracker.recoverOrphanedActiveSessions(new StartupEvent());
 
-    assertClosed(load(orphan), Status.EXPIRED, ClosedReason.ERROR);
+    assertThat(load(handle).getStatus()).isEqualTo(Status.ACTIVE);
+  }
+
+  @Test
+  void startupRecoveryExpiresLapsedActiveRowsOnly() {
+    SessionHandle abandoned = newHandle(LONG_TTL, LONG_TTL);
+    SessionHandle closed = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(abandoned);
+    tracker.recordCreate(closed);
+    tracker.recordClientClose(closed.id());
+    lapseLease(abandoned);
+    lapseLease(closed);
+
+    tracker.recoverOrphanedActiveSessions(new StartupEvent());
+
+    assertClosed(load(abandoned), Status.EXPIRED, ClosedReason.ERROR);
     assertClosed(load(closed), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  @Test
+  void recoveryExpiresRowsWithoutLeaseOncePastExpiresAt() {
+    SessionHandle past = newHandle(LONG_TTL, LONG_TTL);
+    SessionHandle justPast = newHandle(LONG_TTL, LONG_TTL);
+    SessionHandle future = newHandle(LONG_TTL, LONG_TTL);
+    List.of(past, justPast, future).forEach(tracker::recordCreate);
+    String preMigration = "ownerId = null, leaseExpiresAt = null, expiresAt = ?1";
+    setColumns(past, preMigration, Instant.now().minus(Duration.ofHours(1)));
+    // The previous release may not have flushed this session's latest activity yet.
+    setColumns(justPast, preMigration, Instant.now().minusSeconds(5));
+    setColumns(future, preMigration, Instant.now().plus(LONG_TTL));
+
+    tracker.expireAbandonedSessions();
+
+    assertClosed(load(past), Status.EXPIRED, ClosedReason.ERROR);
+    assertThat(load(justPast).getStatus()).isEqualTo(Status.ACTIVE);
+    assertThat(load(future).getStatus()).isEqualTo(Status.ACTIVE);
+  }
+
+  @Test
+  void overlappingInstanceExpiresSessionOnlyAfterItsLeaseLapses() {
+    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    // A second pod on the same database, with its own instance id and no sessions.
+    BrowserSessionTracker other = new BrowserSessionTracker(mock(SessionRegistry.class));
+    Runnable otherStarts =
+        () ->
+            QuarkusTransaction.requiringNew()
+                .run(() -> other.recoverOrphanedActiveSessions(new StartupEvent()));
+
+    otherStarts.run();
+    assertThat(load(handle).getStatus()).isEqualTo(Status.ACTIVE);
+
+    // The owner stops renewing, as after a crash.
+    lapseLease(handle);
+    otherStarts.run();
+    assertClosed(load(handle), Status.EXPIRED, ClosedReason.ERROR);
+  }
+
+  @Test
+  void recoveryLeavesOwnLiveSessionWithLapsedLeaseAlone() {
+    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    lapseLease(handle);
+
+    tracker.expireAbandonedSessions();
+
+    assertThat(load(handle).getStatus()).isEqualTo(Status.ACTIVE);
+  }
+
+  @Test
+  void recoveryDoesNotOverrideConcurrentRenewal() throws Exception {
+    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
+    lapseLease(handle);
+
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try (Connection owner = dataSource.getConnection();
+        Statement statement = owner.createStatement()) {
+      owner.setAutoCommit(false);
+      statement.executeUpdate(
+          "UPDATE browser_sessions SET lease_expires_at = now() + interval '2 minutes'"
+              + " WHERE id = '"
+              + handle.id()
+              + "'");
+      Future<?> recovery = executor.submit(tracker::expireAbandonedSessions);
+      // Commit only once recovery is waiting on the renewed row.
+      long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+      while (strings(statement.getConnection(), "SELECT 1::text FROM pg_locks WHERE NOT granted")
+          .isEmpty()) {
+        assertThat(System.nanoTime()).isLessThan(deadline);
+        Thread.sleep(20);
+      }
+      owner.commit();
+      recovery.get(10, TimeUnit.SECONDS);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    assertThat(load(handle).getStatus()).isEqualTo(Status.ACTIVE);
+  }
+
+  @Test
+  void standbyDoesNotExpireSessions() {
+    SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
+    tracker.recordCreate(handle);
+    lapseLease(handle);
+
+    System.setProperty("browserservice.standby", "true");
+    try {
+      tracker.recoverOrphanedActiveSessions(new StartupEvent());
+      tracker.expireAbandonedSessions();
+    } finally {
+      System.clearProperty("browserservice.standby");
+    }
+
+    assertThat(load(handle).getStatus()).isEqualTo(Status.ACTIVE);
   }
 
   @Test
@@ -284,6 +399,10 @@ class BrowserSessionRepositoryIT {
     }
 
     assertThat(load(handle).getLeaseExpiresAt()).isEqualTo(lease);
+  }
+
+  private static void lapseLease(SessionHandle handle) {
+    setColumns(handle, "leaseExpiresAt = ?1", Instant.now().minusSeconds(1));
   }
 
   private static void setColumns(SessionHandle handle, String assignments, Instant value) {
