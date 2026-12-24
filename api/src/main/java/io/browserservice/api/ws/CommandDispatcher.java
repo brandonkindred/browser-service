@@ -11,18 +11,18 @@ import io.browserservice.api.service.SessionService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.ws.CommandDescriptor.NoParams;
 import io.browserservice.api.ws.push.WatcherCoordinator;
+import jakarta.inject.Singleton;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import org.springframework.stereotype.Component;
 
 /**
  * Runs WS command frames. Operations on a bound session are run from their {@link
  * CommandDescriptor}; session lifecycle and capture operations still have hand-written entries here
  * (#291). Params are read through the {@link RequestValidator} shared with REST.
  */
-@Component
+@Singleton
 public class CommandDispatcher {
 
   private final SessionService sessionService;

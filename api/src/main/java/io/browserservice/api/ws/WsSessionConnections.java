@@ -1,12 +1,12 @@
 package io.browserservice.api.ws;
 
+import jakarta.inject.Singleton;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import org.springframework.stereotype.Component;
 
 /**
  * Per-session set of WebSocket connections currently bound to that session, used so the WS event
@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
  * booleans returned by {@link #attach} and {@link #detach} let the {@code WatcherCoordinator} start
  * watchers exactly once on the first attach and stop them exactly once on the last detach.
  */
-@Component
+@Singleton
 public class WsSessionConnections {
 
   private final ConcurrentHashMap<UUID, Set<WsConnectionState>> bound = new ConcurrentHashMap<>();

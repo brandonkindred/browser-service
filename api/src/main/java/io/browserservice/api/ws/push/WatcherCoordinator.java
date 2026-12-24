@@ -7,6 +7,7 @@ import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.ws.WsConnectionState;
 import io.browserservice.api.ws.WsSessionConnections;
 import jakarta.inject.Named;
+import jakarta.inject.Singleton;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -17,7 +18,6 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 /**
  * Owns the lifecycle of the per-session WS event watchers (alerts, console, navigation).
@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
  *       shared, bounded {@code ws-watcher} pool; we never allocate either one per session.
  * </ul>
  */
-@Component
+@Singleton
 public class WatcherCoordinator {
 
   private static final Logger log = LoggerFactory.getLogger(WatcherCoordinator.class);
