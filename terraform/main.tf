@@ -36,6 +36,12 @@ locals {
     BROWSERSERVICE_AUDIT_TRUSTED_PROXY_HOPS = length(var.lb_domains) > 0 ? "2" : "1"
   }
 
+  # Lets an older image, redeployed to roll back, start on a database that a
+  # newer one has migrated.
+  flyway_env = {
+    QUARKUS_FLYWAY_IGNORE_FUTURE_MIGRATIONS = "true"
+  }
+
   # Default network names include `environment` so multiple stacks can share a
   # project without collisions. tfvars can still override any of these.
   vpc_name    = coalesce(var.vpc_name, "browser-service-vpc-${var.environment}")
@@ -331,7 +337,7 @@ module "browser_service" {
   webdriver_api_keys_secret_name    = var.webdriver_api_keys != "" ? google_secret_manager_secret.webdriver_api_keys[0].secret_id : ""
   webdriver_api_keys_secret_version = var.webdriver_api_keys != "" ? google_secret_manager_secret_version.webdriver_api_keys[0].version : ""
 
-  extra_env = merge(local.cors_env, local.audit_env)
+  extra_env = merge(local.cors_env, local.audit_env, local.flyway_env)
 
   binary_authorization = var.enable_binary_authorization
 

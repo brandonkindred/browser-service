@@ -8,6 +8,7 @@ import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.event.Observes;
 import jakarta.transaction.Transactional;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,13 @@ import org.springframework.stereotype.Component;
 public class BrowserSessionTracker {
 
   private static final Logger log = LoggerFactory.getLogger(BrowserSessionTracker.class);
+
+  // Must outlast at least two missed renewals by the 30s flushLastUsed job.
+  static final Duration LEASE_DURATION = Duration.ofMinutes(2);
+
+  // Random per process: a restarted pod holds none of its predecessor's browsers, so it must not
+  // pass for the owner of their rows.
+  private final String instanceId = UUID.randomUUID().toString();
 
   private final SessionRegistry registry;
 
@@ -42,7 +50,9 @@ public class BrowserSessionTracker {
             handle.lastUsedAt(),
             handle.expiresAt(),
             (int) handle.idleTtl().toSeconds(),
-            (int) handle.absoluteTtl().toSeconds());
+            (int) handle.absoluteTtl().toSeconds(),
+            instanceId,
+            Instant.now().plus(LEASE_DURATION));
     entity.persist();
   }
 

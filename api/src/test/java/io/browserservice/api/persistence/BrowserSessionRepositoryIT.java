@@ -20,12 +20,27 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -48,11 +63,19 @@ class BrowserSessionRepositoryIT {
 
   @Inject SessionReaper reaper;
 
+  @Inject DataSource dataSource;
+
   @Test
   void migrationsApplyToCleanDatabase() {
     assertThat(Arrays.stream(flyway.info().applied()).map(m -> m.getVersion().getVersion()))
-        .containsExactly("1", "2");
+        .containsExactly("1", "2", "3");
     assertThat(flyway.info().pending()).isEmpty();
+  }
+
+  @Test
+  void toleratesMigrationsFromALaterRelease() {
+    assertThat(flyway.getConfiguration().getIgnoreMigrationPatterns())
+        .anyMatch(pattern -> pattern.toString().equalsIgnoreCase("*:future"));
   }
 
   @Test
@@ -72,6 +95,78 @@ class BrowserSessionRepositoryIT {
     assertThat(row.getExpiresAt()).isCloseTo(handle.expiresAt(), within(1, ChronoUnit.MILLIS));
     assertThat(row.getClosedAt()).isNull();
     assertThat(row.getClosedReason()).isNull();
+  }
+
+  @Test
+  void createRecordsOwnerAndLease() {
+    SessionHandle first = newHandle(LONG_TTL, LONG_TTL);
+    SessionHandle second = newHandle(LONG_TTL, LONG_TTL);
+    Instant before = Instant.now();
+
+    tracker.recordCreate(first);
+    tracker.recordCreate(second);
+
+    Instant after = Instant.now();
+    BrowserSessionEntity row = load(first);
+    assertThat(row.getOwnerId()).isNotBlank().isEqualTo(load(second).getOwnerId());
+    assertThat(row.getLeaseExpiresAt())
+        .isBetween(
+            before.plus(BrowserSessionTracker.LEASE_DURATION).minusMillis(1),
+            after.plus(BrowserSessionTracker.LEASE_DURATION).plusMillis(1));
+  }
+
+  @Test
+  void ownerAndLeaseColumnsAreNullableAndIndexed() throws SQLException {
+    try (Connection db = dataSource.getConnection()) {
+      assertThat(
+              strings(
+                  db,
+                  "SELECT column_name || ' ' || is_nullable FROM information_schema.columns"
+                      + " WHERE table_schema = 'public' AND table_name = 'browser_sessions'"
+                      + " AND column_name IN ('owner_id', 'lease_expires_at') ORDER BY 1"))
+          .containsExactly("lease_expires_at YES", "owner_id YES");
+      assertThat(
+              strings(
+                  db,
+                  "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public'"
+                      + " AND indexname = 'idx_browser_sessions_status_lease'"))
+          .singleElement()
+          .asString()
+          .contains("(status, lease_expires_at)");
+    }
+  }
+
+  @Test
+  void migrationKeepsExistingRowsAndPreviousReleaseStillRuns(@TempDir Path previousMigrations)
+      throws SQLException, IOException {
+    // The migrations the previous release ships.
+    for (String name :
+        List.of("V1__create_browser_sessions.sql", "V2__make_environment_nullable.sql")) {
+      try (InputStream sql = getClass().getResourceAsStream("/db/migration/" + name)) {
+        Files.copy(sql, previousMigrations.resolve(name));
+      }
+    }
+    FluentConfiguration previous =
+        upgradeSchema().locations("filesystem:" + previousMigrations.toAbsolutePath());
+    previous.load().migrate();
+
+    try (Connection db = dataSource.getConnection()) {
+      UUID before = insertAsPreviousRelease(db);
+      upgradeSchema().load().migrate();
+      UUID after = insertAsPreviousRelease(db);
+
+      assertThat(
+              strings(
+                  db,
+                  "SELECT id::text FROM upgrade.browser_sessions"
+                      + " WHERE owner_id IS NULL AND lease_expires_at IS NULL"))
+          .containsExactlyInAnyOrder(before.toString(), after.toString());
+    }
+
+    // The previous release restarting. Quarkus rejects migrations it does not know unless told
+    // otherwise, so it needs QUARKUS_FLYWAY_IGNORE_FUTURE_MIGRATIONS=true.
+    assertThat(previous.ignoreMigrationPatterns("*:future").load().migrate().migrationsExecuted)
+        .isZero();
   }
 
   @Test
@@ -114,6 +209,34 @@ class BrowserSessionRepositoryIT {
 
     assertClosed(load(orphan), Status.EXPIRED, ClosedReason.ERROR);
     assertClosed(load(closed), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  private FluentConfiguration upgradeSchema() {
+    return Flyway.configure().dataSource(dataSource).schemas("upgrade");
+  }
+
+  // The columns the previous release inserts, then leaves the rest to their defaults.
+  private static UUID insertAsPreviousRelease(Connection db) throws SQLException {
+    UUID id = UUID.randomUUID();
+    try (Statement statement = db.createStatement()) {
+      statement.executeUpdate(
+          "INSERT INTO upgrade.browser_sessions (id, browser_type, status, is_mobile, created_at,"
+              + " last_used_at, expires_at, idle_ttl_secs, absolute_ttl_secs) VALUES ('"
+              + id
+              + "', 'CHROME', 'ACTIVE', false, now(), now(), now(), 300, 1800)");
+    }
+    return id;
+  }
+
+  private static List<String> strings(Connection db, String query) throws SQLException {
+    try (Statement statement = db.createStatement();
+        ResultSet rows = statement.executeQuery(query)) {
+      List<String> values = new ArrayList<>();
+      while (rows.next()) {
+        values.add(rows.getString(1));
+      }
+      return values;
+    }
   }
 
   private static SessionHandle newHandle(Duration idleTtl, Duration absoluteTtl) {

@@ -50,6 +50,13 @@ public class BrowserSessionEntity extends PanacheEntityBase {
   @Column(name = "absolute_ttl_secs", nullable = false)
   private int absoluteTtlSecs;
 
+  // Both are null on rows written by a release that predates them.
+  @Column(name = "owner_id", length = 64)
+  private String ownerId;
+
+  @Column(name = "lease_expires_at")
+  private Instant leaseExpiresAt;
+
   protected BrowserSessionEntity() {}
 
   public BrowserSessionEntity(
@@ -61,7 +68,9 @@ public class BrowserSessionEntity extends PanacheEntityBase {
       Instant lastUsedAt,
       Instant expiresAt,
       int idleTtlSecs,
-      int absoluteTtlSecs) {
+      int absoluteTtlSecs,
+      String ownerId,
+      Instant leaseExpiresAt) {
     this.id = id;
     this.browserType = browserType;
     this.status = status;
@@ -71,6 +80,8 @@ public class BrowserSessionEntity extends PanacheEntityBase {
     this.expiresAt = expiresAt;
     this.idleTtlSecs = idleTtlSecs;
     this.absoluteTtlSecs = absoluteTtlSecs;
+    this.ownerId = ownerId;
+    this.leaseExpiresAt = leaseExpiresAt;
   }
 
   public UUID getId() {
@@ -115,6 +126,14 @@ public class BrowserSessionEntity extends PanacheEntityBase {
 
   public int getAbsoluteTtlSecs() {
     return absoluteTtlSecs;
+  }
+
+  public String getOwnerId() {
+    return ownerId;
+  }
+
+  public Instant getLeaseExpiresAt() {
+    return leaseExpiresAt;
   }
 
   public void setStatus(Status status) {
