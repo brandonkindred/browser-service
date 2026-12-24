@@ -182,7 +182,7 @@
   </Match>
 
   <Match>
-    <Class name="io.browserservice.api.session.SessionHandle"/>
+    <Class name="io.browserservice.api.session.DriverBinding"/>
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
 

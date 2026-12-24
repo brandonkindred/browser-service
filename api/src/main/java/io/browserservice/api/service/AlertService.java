@@ -7,7 +7,7 @@ import io.browserservice.api.dto.AlertRespondRequest;
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.DriverBinding;
 import jakarta.inject.Singleton;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -25,7 +25,7 @@ public class AlertService {
   }
 
   public AlertStateResponse getAlert(UUID sessionId, CallerId caller) {
-    return executor.run(sessionId, caller, Policy.INTERACTIVE, h -> readAlert(h, true));
+    return executor.run(sessionId, caller, Policy.INTERACTIVE, h -> readAlert(h.binding(), true));
   }
 
   /**
@@ -33,8 +33,8 @@ public class AlertService {
    * WS {@code AlertWatcher} (under {@code tryDoWithLock}, which must not refresh idle TTL). Unlike
    * {@link #getAlert(UUID, CallerId)} it is unguarded and never propagates driver failures.
    */
-  public static AlertStateResponse peekAlert(SessionHandle handle) {
-    return readAlert(handle, false);
+  public static AlertStateResponse peekAlert(DriverBinding binding) {
+    return readAlert(binding, false);
   }
 
   /** Not retried: accept / dismiss are not idempotent. */
@@ -45,7 +45,7 @@ public class AlertService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          Alert alert = nullOnFailure(() -> h.driver().switchTo().alert(), true);
+          Alert alert = nullOnFailure(() -> h.binding().driver().switchTo().alert(), true);
           if (alert == null) {
             return;
           }
@@ -66,8 +66,8 @@ public class AlertService {
         });
   }
 
-  private static AlertStateResponse readAlert(SessionHandle handle, boolean propagateTransport) {
-    Alert alert = nullOnFailure(() -> handle.driver().switchTo().alert(), propagateTransport);
+  private static AlertStateResponse readAlert(DriverBinding binding, boolean propagateTransport) {
+    Alert alert = nullOnFailure(() -> binding.driver().switchTo().alert(), propagateTransport);
     if (alert == null) {
       return new AlertStateResponse(false, null);
     }

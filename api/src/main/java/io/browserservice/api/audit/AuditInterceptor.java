@@ -77,7 +77,7 @@ public class AuditInterceptor {
       return target.url;
     }
     if (observed == null) {
-      return handle.auditUrl();
+      return handle.record().auditUrl();
     }
     return observed.isEmpty() ? null : observed;
   }
@@ -89,7 +89,7 @@ public class AuditInterceptor {
     return registry
         .get()
         .find(target.sessionId)
-        .filter(handle -> handle.owner().equals(target.caller))
+        .filter(handle -> handle.record().owner().equals(target.caller))
         .orElse(null);
   }
 

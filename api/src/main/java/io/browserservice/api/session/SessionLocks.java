@@ -20,7 +20,7 @@ public class SessionLocks {
   public <T> T doWithLock(SessionHandle handle, SessionWork<T> work) {
     boolean locked = false;
     try {
-      locked = handle.lock().tryLock(lockAcquireTimeoutMs, TimeUnit.MILLISECONDS);
+      locked = handle.binding().lock().tryLock(lockAcquireTimeoutMs, TimeUnit.MILLISECONDS);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       throw new SessionBusyException(handle.id());
@@ -34,7 +34,7 @@ public class SessionLocks {
       return work.execute(handle);
     } finally {
       AuditContext.observeUrl(handle.auditUrl());
-      handle.lock().unlock();
+      handle.binding().lock().unlock();
     }
   }
 
@@ -57,7 +57,7 @@ public class SessionLocks {
    * Watcher polling must not refresh idle TTL: only real user operations keep a session alive.
    */
   public <T> Optional<T> tryDoWithLock(SessionHandle handle, SessionWork<T> work) {
-    ReentrantLock lock = handle.lock();
+    ReentrantLock lock = handle.binding().lock();
     // The untimed tryLock() barges past queued threads, so look at the queue first.
     if (lock.isLocked() || lock.hasQueuedThreads() || !lock.tryLock()) {
       return Optional.empty();

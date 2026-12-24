@@ -1,5 +1,6 @@
 package io.browserservice.api.ws.push;
 
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.ws.dto.EventFrame;
@@ -61,7 +62,7 @@ public final class BrowserLogDrain implements SessionEventWatcher {
     // Collect entries under the session lock; broadcast OUTSIDE the lock so a slow WS
     // writer (backpressure, large fan-out) cannot delay user commands that also need
     // this lock.
-    List<LogEntry> entries = locks.tryDoWithLock(handle, this::drain).orElse(null);
+    List<LogEntry> entries = locks.tryDoWithLock(handle, h -> drain(h.binding())).orElse(null);
     if (entries == null || entries.isEmpty()) {
       return;
     }
@@ -70,9 +71,9 @@ public final class BrowserLogDrain implements SessionEventWatcher {
     }
   }
 
-  private List<LogEntry> drain(SessionHandle h) {
+  private List<LogEntry> drain(DriverBinding binding) {
     try {
-      return h.driver().manage().logs().get(LogType.BROWSER).getAll();
+      return binding.driver().manage().logs().get(LogType.BROWSER).getAll();
     } catch (UnsupportedCommandException e) {
       disable("UnsupportedCommandException");
       return List.of();

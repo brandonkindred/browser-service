@@ -17,6 +17,7 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
@@ -94,7 +95,8 @@ public class CaptureService {
           SessionExecutor.Policy.CAPTURE,
           sess -> {
             try {
-              DriverOps ops = sess.ops();
+              DriverBinding binding = sess.binding();
+              DriverOps ops = binding.ops();
               try {
                 ops.navigateTo(req.url());
               } catch (TimeoutException e) {
@@ -105,9 +107,9 @@ public class CaptureService {
               sess.auditUrl(req.url());
               ops.waitForPageToLoad();
 
-              ElementStateResponse element = resolveElement(sess, xpath);
+              ElementStateResponse element = resolveElement(binding, xpath);
 
-              ScreenshotPng shot = renderer.render(sess, strategy);
+              ScreenshotPng shot = renderer.render(binding, strategy);
               byte[] pngBytes = shot.png();
               UUID captureId = cache.put(pngBytes, shot.width(), shot.height());
               CaptureScreenshotRef ref =
@@ -118,7 +120,7 @@ public class CaptureService {
                 source = ops.getSource();
               }
 
-              String currentUrl = sess.driver().getCurrentUrl();
+              String currentUrl = binding.driver().getCurrentUrl();
               return new CaptureResponse(captureId, currentUrl, ref, source, element);
             } catch (RuntimeException e) {
               throw e;
@@ -145,24 +147,24 @@ public class CaptureService {
     }
   }
 
-  private ElementStateResponse resolveElement(SessionHandle sess, String xpath) {
+  private ElementStateResponse resolveElement(DriverBinding binding, String xpath) {
     if (xpath == null || xpath.isBlank()) {
       return null;
     }
     WebElement element;
     try {
-      element = sess.ops().findElement(xpath);
+      element = binding.ops().findElement(xpath);
     } catch (NoSuchElementException e) {
       return new ElementStateResponse(null, false, false, Map.of(), null);
     }
-    String handle = sess.elements().put(element);
+    String handle = binding.elements().put(element);
     boolean displayed;
     try {
       displayed = element.isDisplayed();
     } catch (Exception e) {
       displayed = false;
     }
-    Map<String, String> attributes = sess.ops().extractAttributes(element);
+    Map<String, String> attributes = binding.ops().extractAttributes(element);
     Rect rect;
     try {
       org.openqa.selenium.Rectangle r = element.getRect();

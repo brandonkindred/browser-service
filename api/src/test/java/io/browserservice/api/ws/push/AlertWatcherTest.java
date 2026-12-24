@@ -124,12 +124,12 @@ class AlertWatcherTest {
     Thread holder =
         new Thread(
             () -> {
-              handle.lock().lock();
+              handle.binding().lock().lock();
               try {
                 Thread.sleep(300);
               } catch (InterruptedException ignored) {
               } finally {
-                handle.lock().unlock();
+                handle.binding().lock().unlock();
               }
             });
     holder.setDaemon(true);

@@ -25,6 +25,7 @@ import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.SessionHandle;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
@@ -70,22 +71,23 @@ public class BrowserOperationsService {
         Policy.INTERACTIVE,
         h -> {
           try {
-            DriverOps ops = h.ops();
+            DriverOps ops = h.binding().ops();
             ops.navigateTo(req.url());
             // Under the lock, so later operations see the URL in execution order.
             h.auditUrl(req.url());
             ops.waitForPageToLoad();
-            return new NavigateResponse(h.driver().getCurrentUrl(), NavigateStatus.LOADED);
+            return new NavigateResponse(
+                h.binding().driver().getCurrentUrl(), NavigateStatus.LOADED);
           } catch (TimeoutException e) {
             h.auditUrl(req.url());
-            return new NavigateResponse(safeUrl(h.driver()), NavigateStatus.TIMEOUT);
+            return new NavigateResponse(safeUrl(h.binding().driver()), NavigateStatus.TIMEOUT);
           } catch (WebDriverException e) {
             // Real driver failures (UnreachableBrowserException etc.) must reach the
             // guard so the circuit breaker can trip on a dead replica. Without this
             // re-throw, the RuntimeException catch below would mask them as ERROR.
             throw e;
           } catch (RuntimeException e) {
-            return new NavigateResponse(safeUrl(h.driver()), NavigateStatus.ERROR);
+            return new NavigateResponse(safeUrl(h.binding().driver()), NavigateStatus.ERROR);
           }
         });
   }
@@ -97,8 +99,8 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          String src = h.ops().getSource();
-          return new PageSourceResponse(safeUrl(h.driver()), src);
+          String src = h.binding().ops().getSource();
+          return new PageSourceResponse(safeUrl(h.binding().driver()), src);
         });
   }
 
@@ -111,7 +113,7 @@ public class BrowserOperationsService {
         h -> {
           boolean is503;
           try {
-            String html = h.ops().getSource();
+            String html = h.binding().ops().getSource();
             is503 = HtmlUtils.is503Error(html);
           } catch (WebDriverException e) {
             // Driver-level failure must reach the guard so the breaker can trip and
@@ -122,7 +124,7 @@ public class BrowserOperationsService {
             // than Exception so Errors (OOM, etc.) keep propagating.
             is503 = false;
           }
-          return new PageStatusResponse(safeUrl(h.driver()), is503);
+          return new PageStatusResponse(safeUrl(h.binding().driver()), is503);
         });
   }
 
@@ -133,8 +135,8 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          Dimension size = h.driver().manage().window().getSize();
-          Point scroll = h.ops().getViewportScrollOffset();
+          Dimension size = h.binding().driver().manage().window().getSize();
+          Point scroll = h.binding().ops().getViewportScrollOffset();
           return new ViewportStateResponse(
               new Viewport(size.getWidth(), size.getHeight()),
               new ScrollOffset(scroll.getX(), scroll.getY()));
@@ -148,8 +150,8 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          performScroll(h, req);
-          Point scroll = h.ops().getViewportScrollOffset();
+          performScroll(h.binding(), req);
+          Point scroll = h.binding().ops().getViewportScrollOffset();
           return new ScrollOffset(scroll.getX(), scroll.getY());
         });
   }
@@ -164,7 +166,7 @@ public class BrowserOperationsService {
         Policy.INTERACTIVE,
         h -> {
           try {
-            return renderer.render(h, strategy);
+            return renderer.render(h.binding(), strategy);
           } catch (IOException e) {
             throw new io.browserservice.api.error.UpstreamUnavailableException(
                 "failed to capture screenshot: " + e.getMessage(), e);
@@ -175,7 +177,7 @@ public class BrowserOperationsService {
   @Audited(value = AuditType.DOM_ACTION, action = "dom.remove")
   public void removeDom(UUID sessionId, CallerId caller, DomRemoveRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    if (handle.isMobile()) {
+    if (handle.record().mobile()) {
       throw new DesktopSessionRequiredException();
     }
     if (req.preset() == DomRemovePreset.BY_CLASS
@@ -187,7 +189,7 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          Browser browser = h.asBrowser();
+          Browser browser = h.binding().asBrowser();
           switch (req.preset()) {
             case DRIFT_CHAT -> browser.removeDriftChat();
             case GDPR_MODAL -> browser.removeGDPRmodals();
@@ -200,7 +202,7 @@ public class BrowserOperationsService {
   @Audited(value = AuditType.DOM_ACTION, action = "mouse.move")
   public void moveMouse(UUID sessionId, CallerId caller, MouseMoveRequest req) {
     SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    if (handle.isMobile()) {
+    if (handle.record().mobile()) {
       throw new DesktopSessionRequiredException();
     }
     executor.runVoid(
@@ -208,7 +210,7 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          Browser browser = h.asBrowser();
+          Browser browser = h.binding().asBrowser();
           try {
             switch (req.mode()) {
               case OUT_OF_FRAME -> browser.moveMouseOutOfFrame();
@@ -233,15 +235,15 @@ public class BrowserOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          JavascriptExecutor js = (JavascriptExecutor) h.driver();
+          JavascriptExecutor js = (JavascriptExecutor) h.binding().driver();
           Object[] args = req.args() == null ? new Object[0] : req.args().toArray();
           Object result = js.executeScript(req.script(), args);
           return new ExecuteResponse(result);
         });
   }
 
-  private void performScroll(SessionHandle h, ScrollRequest req) {
-    DriverOps ops = h.ops();
+  private void performScroll(DriverBinding binding, ScrollRequest req) {
+    DriverOps ops = binding.ops();
     switch (req.mode()) {
       case TO_TOP -> ops.scrollToTopOfPage();
       case TO_BOTTOM -> ops.scrollToBottomOfPage();
@@ -249,17 +251,17 @@ public class BrowserOperationsService {
         if (req.elementHandle() == null || req.elementHandle().isBlank()) {
           throw new ValidationFailedException("element_handle is required for TO_ELEMENT");
         }
-        ops.scrollToElement(h.elements().get(req.elementHandle()));
+        ops.scrollToElement(binding.elements().get(req.elementHandle()));
       }
       case TO_ELEMENT_CENTERED -> {
         if (req.elementHandle() == null || req.elementHandle().isBlank()) {
           throw new ValidationFailedException("element_handle is required for TO_ELEMENT_CENTERED");
         }
-        WebElement el = h.elements().get(req.elementHandle());
-        if (h.isMobile()) {
+        WebElement el = binding.elements().get(req.elementHandle());
+        if (binding.isMobile()) {
           ops.scrollToElement(el);
         } else {
-          h.asBrowser().scrollToElementCentered(el);
+          binding.asBrowser().scrollToElementCentered(el);
         }
       }
       case DOWN_PERCENT -> {

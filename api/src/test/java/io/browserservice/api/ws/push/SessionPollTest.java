@@ -192,7 +192,7 @@ class SessionPollTest {
             () -> {
               order.add("first");
               command.start();
-              while (!handle.lock().hasQueuedThread(command)) {
+              while (!handle.binding().lock().hasQueuedThread(command)) {
                 Thread.onSpinWait();
               }
             });

@@ -1,15 +1,12 @@
 package io.browserservice.api.session;
 
 import com.looksee.browser.Browser;
-import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.concurrent.locks.ReentrantLock;
-import org.openqa.selenium.WebDriver;
 
 /** A {@code /v1} session: a {@link ManagedSession} bound to a live driver on this pod. */
 public final class SessionHandle implements ManagedSession {
@@ -17,11 +14,11 @@ public final class SessionHandle implements ManagedSession {
   // Replaced, never mutated. Updates go through the atomic methods, so that concurrent changes to
   // different fields are not lost.
   private final AtomicReference<SessionRecord> current;
-  private final DriverBinding binding;
+  private final DriverBinding driverBinding;
 
   private SessionHandle(SessionRecord record, DriverBinding binding) {
     this.current = new AtomicReference<>(record);
-    this.binding = binding;
+    this.driverBinding = binding;
   }
 
   private static SessionHandle open(
@@ -64,9 +61,17 @@ public final class SessionHandle implements ManagedSession {
     return open(owner, null, device, type, idleTtl, absoluteTtl, () -> {});
   }
 
-  /** The session's metadata as it is now. */
-  SessionRecord record() {
+  /**
+   * The session's metadata as it is now. The record is a snapshot: it does not follow later
+   * changes, so ask again rather than keep one across anything that may change the session.
+   */
+  public SessionRecord record() {
     return current.get();
+  }
+
+  /** The live driver, lock and element handles. */
+  public DriverBinding binding() {
+    return driverBinding;
   }
 
   @Override
@@ -92,10 +97,6 @@ public final class SessionHandle implements ManagedSession {
     return record().owner();
   }
 
-  public BrowserType browserType() {
-    return record().browserType();
-  }
-
   @Override
   public Instant createdAt() {
     return record().createdAt();
@@ -117,51 +118,8 @@ public final class SessionHandle implements ManagedSession {
   }
 
   @Override
-  public Instant expiresAt() {
-    return record().expiresAt();
-  }
-
-  @Override
-  public boolean isExpired(Instant now) {
-    return record().isExpired(now);
-  }
-
-  @Override
-  public ExpiryReason expiryReason(Instant now) {
-    return record().expiryReason(now);
-  }
-
-  public ElementHandleRegistry elements() {
-    return binding.elements();
-  }
-
-  public ReentrantLock lock() {
-    return binding.lock();
-  }
-
-  @Override
   public boolean isClosed() {
     return record().closed();
-  }
-
-  public boolean isMobile() {
-    return record().mobile();
-  }
-
-  public Browser asBrowser() {
-    return binding.asBrowser();
-  }
-
-  public MobileDevice asMobileDevice() {
-    return binding.asMobileDevice();
-  }
-
-  public DriverOps ops() {
-    return binding.ops();
-  }
-
-  public WebDriver driver() {
-    return ops().getDriver();
   }
 
   /**
@@ -180,7 +138,7 @@ public final class SessionHandle implements ManagedSession {
     if (current.getAndUpdate(SessionRecord::asClosed).closed()) {
       return false;
     }
-    binding.close();
+    driverBinding.close();
     return true;
   }
 }

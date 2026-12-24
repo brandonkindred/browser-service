@@ -2,6 +2,7 @@ package io.browserservice.api.ws.push;
 
 import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.service.AlertService;
+import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.ws.dto.EventFrame;
@@ -14,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * event{kind:"alert.appeared"}} on the rising edge — not once per tick while the alert remains
  * visible, and not after dismissal.
  *
- * <p>Reuses {@link AlertService#peekAlert(SessionHandle)} (the lock-free helper extracted for this
+ * <p>Reuses {@link AlertService#peekAlert(DriverBinding)} (the lock-free helper extracted for this
  * watcher) so the alert detection stays consistent with the REST surface.
  */
 public final class AlertWatcher implements SessionEventWatcher {
@@ -46,7 +47,9 @@ public final class AlertWatcher implements SessionEventWatcher {
 
   @Override
   public void tick() {
-    locks.tryDoWithLock(handle, AlertService::peekAlert).ifPresent(this::emitOnRisingEdge);
+    locks
+        .tryDoWithLock(handle, h -> AlertService.peekAlert(h.binding()))
+        .ifPresent(this::emitOnRisingEdge);
   }
 
   private void emitOnRisingEdge(AlertStateResponse state) {

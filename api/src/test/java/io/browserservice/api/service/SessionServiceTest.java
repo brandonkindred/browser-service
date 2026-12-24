@@ -23,6 +23,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -117,7 +118,7 @@ class SessionServiceTest {
         .thenReturn(DriverFactory.Desktop.unleased(browser));
     org.mockito.Mockito.doThrow(new RuntimeException("db down"))
         .when(tracker)
-        .recordCreate(org.mockito.ArgumentMatchers.any(SessionHandle.class));
+        .recordCreate(org.mockito.ArgumentMatchers.any(SessionRecord.class));
 
     assertThatThrownBy(
             () -> service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE))
@@ -282,8 +283,8 @@ class SessionServiceTest {
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
 
-    org.mockito.ArgumentCaptor<SessionHandle> captor =
-        org.mockito.ArgumentCaptor.forClass(SessionHandle.class);
+    org.mockito.ArgumentCaptor<SessionRecord> captor =
+        org.mockito.ArgumentCaptor.forClass(SessionRecord.class);
     verify(tracker).recordCreate(captor.capture());
     assertThat(captor.getValue().id()).isEqualTo(created.sessionId());
     assertThat(captor.getValue().owner()).isEqualTo(ALICE);

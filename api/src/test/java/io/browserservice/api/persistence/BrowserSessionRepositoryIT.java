@@ -41,6 +41,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
@@ -87,7 +88,7 @@ class BrowserSessionRepositoryIT {
   void createRecordsActiveSession() {
     SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
 
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
 
     BrowserSessionEntity row = load(handle);
     assertThat(row.getStatus()).isEqualTo(Status.ACTIVE);
@@ -108,8 +109,8 @@ class BrowserSessionRepositoryIT {
     SessionHandle second = newHandle(LONG_TTL, LONG_TTL);
     Instant before = Instant.now();
 
-    tracker.recordCreate(first);
-    tracker.recordCreate(second);
+    tracker.recordCreate(first.record());
+    tracker.recordCreate(second.record());
 
     Instant after = Instant.now();
     BrowserSessionEntity row = load(first);
@@ -177,7 +178,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void clientCloseRecordsReason() {
     SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
 
     tracker.recordClientClose(handle.id());
 
@@ -205,7 +206,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void startupRecoveryLeavesCurrentLeaseAlone() {
     SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
     // The lease decides, even when expires_at has passed.
     setColumns(handle, "expiresAt = ?1", Instant.now().minus(Duration.ofHours(1)));
 
@@ -218,8 +219,8 @@ class BrowserSessionRepositoryIT {
   void startupRecoveryExpiresLapsedActiveRowsOnly() {
     SessionHandle abandoned = newHandle(LONG_TTL, LONG_TTL);
     SessionHandle closed = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(abandoned);
-    tracker.recordCreate(closed);
+    tracker.recordCreate(abandoned.record());
+    tracker.recordCreate(closed.record());
     tracker.recordClientClose(closed.id());
     lapseLease(abandoned);
     lapseLease(closed);
@@ -235,7 +236,7 @@ class BrowserSessionRepositoryIT {
     SessionHandle past = newHandle(LONG_TTL, LONG_TTL);
     SessionHandle justPast = newHandle(LONG_TTL, LONG_TTL);
     SessionHandle future = newHandle(LONG_TTL, LONG_TTL);
-    List.of(past, justPast, future).forEach(tracker::recordCreate);
+    Stream.of(past, justPast, future).map(SessionHandle::record).forEach(tracker::recordCreate);
     String preMigration = "ownerId = null, leaseExpiresAt = null, expiresAt = ?1";
     setColumns(past, preMigration, Instant.now().minus(Duration.ofHours(1)));
     // The previous release may not have flushed this session's latest activity yet.
@@ -281,7 +282,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void recoveryDoesNotOverrideConcurrentRenewal() throws Exception {
     SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
     lapseLease(handle);
 
     ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -313,7 +314,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void standbyDoesNotExpireSessions() {
     SessionHandle handle = newHandle(LONG_TTL, LONG_TTL);
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
     lapseLease(handle);
 
     System.setProperty("browserservice.standby", "true");
@@ -450,7 +451,7 @@ class BrowserSessionRepositoryIT {
   private SessionHandle register(SessionHandle handle) {
     registry.acquirePermit();
     registry.register(handle);
-    tracker.recordCreate(handle);
+    tracker.recordCreate(handle.record());
     return handle;
   }
 

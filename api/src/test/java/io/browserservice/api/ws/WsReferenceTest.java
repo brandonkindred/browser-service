@@ -31,6 +31,7 @@ import io.browserservice.api.service.SessionExecutor;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.JwtAuthIT;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -219,6 +220,8 @@ class WsReferenceTest {
     SessionService sessions = mock(SessionService.class);
     SessionHandle handle = mock(SessionHandle.class);
     when(sessions.requireOwner(any(), any())).thenReturn(handle);
+    SessionRecord record = mock(SessionRecord.class);
+    when(handle.record()).thenReturn(record);
     SessionExecutor executor = mock(SessionExecutor.class);
     BrowserOperationsService browser =
         new BrowserOperationsService(
@@ -230,7 +233,7 @@ class WsReferenceTest {
 
     assertThat(WsReference.SESSION_KIND.keySet())
         .containsExactlyInAnyOrder("element.action", "mouse.move", "dom.remove", "touch.tap");
-    when(handle.isMobile()).thenReturn(true);
+    when(record.mobile()).thenReturn(true);
     assertThatThrownBy(
             () -> elements.action(id, caller, new ElementActionRequest("h", Action.CLICK, null)))
         .isInstanceOf(DesktopSessionRequiredException.class);
@@ -238,7 +241,7 @@ class WsReferenceTest {
         .isInstanceOf(DesktopSessionRequiredException.class);
     assertThatThrownBy(() -> browser.removeDom(id, caller, new DomRemoveRequest(null, null)))
         .isInstanceOf(DesktopSessionRequiredException.class);
-    when(handle.isMobile()).thenReturn(false);
+    when(record.mobile()).thenReturn(false);
     assertThatThrownBy(() -> elements.touch(id, caller, new ElementTouchRequest("h", null, null)))
         .isInstanceOf(MobileSessionRequiredException.class);
   }

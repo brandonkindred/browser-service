@@ -30,19 +30,19 @@ class SessionHandleTest {
             Duration.ofSeconds(30),
             Duration.ofSeconds(60));
 
-    assertThat(handle.isMobile()).isFalse();
-    assertThat(handle.asBrowser()).isSameAs(browser);
-    assertThat(handle.ops()).isSameAs(browser);
-    assertThat(handle.driver()).isSameAs(driver);
-    assertThat(handle.browserType()).isEqualTo(BrowserType.CHROME);
+    assertThat(handle.record().mobile()).isFalse();
+    assertThat(handle.binding().asBrowser()).isSameAs(browser);
+    assertThat(handle.binding().ops()).isSameAs(browser);
+    assertThat(handle.binding().driver()).isSameAs(driver);
+    assertThat(handle.record().browserType()).isEqualTo(BrowserType.CHROME);
     assertThat(handle.idleTtl()).isEqualTo(Duration.ofSeconds(30));
     assertThat(handle.absoluteTtl()).isEqualTo(Duration.ofSeconds(60));
     assertThat(handle.createdAt()).isNotNull();
     assertThat(handle.lastUsedAt()).isEqualTo(handle.createdAt());
     assertThat(handle.isClosed()).isFalse();
     assertThat(handle.id()).isNotNull();
-    assertThat(handle.lock()).isNotNull();
-    assertThat(handle.elements()).isNotNull();
+    assertThat(handle.binding().lock()).isNotNull();
+    assertThat(handle.binding().elements()).isNotNull();
   }
 
   @Test
@@ -59,12 +59,12 @@ class SessionHandleTest {
             Duration.ofSeconds(15),
             Duration.ofSeconds(45));
 
-    assertThat(handle.isMobile()).isTrue();
-    assertThat(handle.asMobileDevice()).isSameAs(device);
-    assertThat(handle.ops()).isSameAs(device);
-    assertThat(handle.driver()).isSameAs(driver);
+    assertThat(handle.record().mobile()).isTrue();
+    assertThat(handle.binding().asMobileDevice()).isSameAs(device);
+    assertThat(handle.binding().ops()).isSameAs(device);
+    assertThat(handle.binding().driver()).isSameAs(driver);
     assertThat(handle.owner().value()).isEqualTo("test-tenant:alice");
-    assertThatThrownBy(handle::asBrowser).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(handle.binding()::asBrowser).isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -77,7 +77,7 @@ class SessionHandleTest {
             BrowserType.CHROME,
             Duration.ofSeconds(30),
             Duration.ofSeconds(60));
-    assertThatThrownBy(handle::asMobileDevice).isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(handle.binding()::asMobileDevice).isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -109,7 +109,7 @@ class SessionHandleTest {
 
     // Read paths a describe/list response would touch — none should refresh idle.
     handle.id();
-    handle.browserType();
+    handle.record().browserType();
     handle.createdAt();
     handle.lastUsedAt();
     handle.expiresAt();

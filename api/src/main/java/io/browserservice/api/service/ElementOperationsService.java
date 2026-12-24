@@ -16,6 +16,7 @@ import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverBinding;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
 import java.util.Map;
@@ -44,9 +45,10 @@ public class ElementOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
+          DriverBinding binding = h.binding();
           WebElement element;
           try {
-            element = h.ops().findElement(req.xpath());
+            element = binding.ops().findElement(req.xpath());
           } catch (NoSuchElementException e) {
             return new ElementStateResponse(null, false, false, Map.of(), null);
           }
@@ -54,9 +56,9 @@ public class ElementOperationsService {
           // Read everything that might throw BEFORE registering the handle, so a retry
           // after a mid-read WebDriverException doesn't leak an orphaned entry.
           boolean displayed = safeIsDisplayed(element);
-          Map<String, String> attributes = h.ops().extractAttributes(element);
+          Map<String, String> attributes = binding.ops().extractAttributes(element);
           Rect rect = safeRect(element);
-          String id = h.elements().put(element);
+          String id = binding.elements().put(element);
           return new ElementStateResponse(id, true, displayed, attributes, rect);
         });
   }
@@ -64,7 +66,7 @@ public class ElementOperationsService {
   @Audited(value = AuditType.DOM_ACTION, action = "element.action")
   public void action(UUID sessionId, CallerId caller, ElementActionRequest req) {
     // Checked before the executor so a wrong session type is reported without waiting on the lock.
-    if (sessionService.requireOwner(sessionId, caller).isMobile()) {
+    if (sessionService.requireOwner(sessionId, caller).record().mobile()) {
       throw new DesktopSessionRequiredException();
     }
     executor.runVoid(
@@ -72,15 +74,16 @@ public class ElementOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          WebElement element = h.elements().get(req.elementHandle());
-          new ActionFactory(h.asBrowser().getDriver())
+          DriverBinding binding = h.binding();
+          WebElement element = binding.elements().get(req.elementHandle());
+          new ActionFactory(binding.asBrowser().getDriver())
               .execAction(element, req.input(), req.action());
         });
   }
 
   @Audited(value = AuditType.DOM_ACTION, action = "touch.tap")
   public void touch(UUID sessionId, CallerId caller, ElementTouchRequest req) {
-    if (!sessionService.requireOwner(sessionId, caller).isMobile()) {
+    if (!sessionService.requireOwner(sessionId, caller).record().mobile()) {
       throw new MobileSessionRequiredException();
     }
     executor.runVoid(
@@ -88,8 +91,9 @@ public class ElementOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          WebElement element = h.elements().get(req.elementHandle());
-          new MobileActionFactory(h.asMobileDevice().getDriver())
+          DriverBinding binding = h.binding();
+          WebElement element = binding.elements().get(req.elementHandle());
+          new MobileActionFactory(binding.asMobileDevice().getDriver())
               .execAction(element, req.input(), req.action());
         });
   }
@@ -103,11 +107,12 @@ public class ElementOperationsService {
         caller,
         Policy.INTERACTIVE,
         h -> {
-          WebElement element = h.elements().get(req.elementHandle());
+          DriverBinding binding = h.binding();
+          WebElement element = binding.elements().get(req.elementHandle());
           try {
-            return h.isMobile()
-                ? renderer.passthrough(() -> h.asMobileDevice().getElementScreenshot(element))
-                : renderer.reencode(h.asBrowser().getElementScreenshot(element));
+            return binding.isMobile()
+                ? renderer.passthrough(() -> binding.asMobileDevice().getElementScreenshot(element))
+                : renderer.reencode(binding.asBrowser().getElementScreenshot(element));
           } catch (RuntimeException e) {
             throw e;
           } catch (Exception e) {
