@@ -27,6 +27,8 @@ import org.openqa.selenium.Point;
 import org.openqa.selenium.TakesScreenshot;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.Interactive;
+import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 
 public class BrowserTest {
 
@@ -251,15 +253,17 @@ public class BrowserTest {
   }
 
   @Test
-  public void testMoveMouseOutOfFrame() {
-    // Should not throw
-    assertDoesNotThrow(() -> browser.moveMouseOutOfFrame());
-  }
+  public void testMoveMouseFailuresReachTheCaller() {
+    WebDriver failing = mock(WebDriver.class, withSettings().extraInterfaces(Interactive.class));
+    doThrow(new MoveTargetOutOfBoundsException("out of bounds"))
+        .when((Interactive) failing)
+        .perform(any());
+    browser.setDriver(failing);
 
-  @Test
-  public void testMoveMouseToNonInteractive() {
-    Point point = new Point(100, 200);
-    assertDoesNotThrow(() -> browser.moveMouseToNonInteractive(point));
+    assertThrows(MoveTargetOutOfBoundsException.class, () -> browser.moveMouseOutOfFrame());
+    assertThrows(
+        MoveTargetOutOfBoundsException.class,
+        () -> browser.moveMouseToNonInteractive(new Point(100, 200)));
   }
 
   @Test

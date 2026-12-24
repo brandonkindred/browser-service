@@ -36,6 +36,7 @@ import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -208,14 +209,19 @@ public class BrowserOperationsService {
         Policy.INTERACTIVE,
         h -> {
           Browser browser = h.asBrowser();
-          switch (req.mode()) {
-            case OUT_OF_FRAME -> browser.moveMouseOutOfFrame();
-            case TO_NON_INTERACTIVE -> {
-              if (req.x() == null || req.y() == null) {
-                throw new ValidationFailedException("x and y are required for TO_NON_INTERACTIVE");
+          try {
+            switch (req.mode()) {
+              case OUT_OF_FRAME -> browser.moveMouseOutOfFrame();
+              case TO_NON_INTERACTIVE -> {
+                if (req.x() == null || req.y() == null) {
+                  throw new ValidationFailedException(
+                      "x and y are required for TO_NON_INTERACTIVE");
+                }
+                browser.moveMouseToNonInteractive(new Point(req.x(), req.y()));
               }
-              browser.moveMouseToNonInteractive(new Point(req.x(), req.y()));
             }
+          } catch (MoveTargetOutOfBoundsException e) {
+            throw new ValidationFailedException("mouse move target is outside the viewport", e);
           }
         });
   }

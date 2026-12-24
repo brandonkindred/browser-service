@@ -4,6 +4,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.remote.UnreachableBrowserException;
 
 /** Drives real requests through the interceptors and reads the audit log lines back. */
 @QuarkusTest
@@ -132,6 +134,32 @@ class SessionAuditTrailTest {
     assertThat(close.get("request_id").asText()).isEqualTo("req-close");
     assertThat(close.get("client_ip").asText()).isEqualTo("203.0.113.9");
     assertThat(close.get("target_url").asText()).isEqualTo(navigate.get("target_url").asText());
+  }
+
+  @Test
+  void failedMouseMoveIsRecordedAsFailure() {
+    Browser browser = mock(Browser.class);
+    when(browser.getDriver()).thenReturn(mock(WebDriver.class));
+    doThrow(new UnreachableBrowserException("gone")).when(browser).moveMouseOutOfFrame();
+    SessionHandle handle =
+        SessionHandle.desktop(
+            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    registry.acquirePermit();
+    registry.register(handle);
+    try {
+      post(
+          "alice",
+          "/v1/sessions/" + handle.id() + "/mouse/move",
+          "{\"mode\":\"OUT_OF_FRAME\"}",
+          502);
+
+      assertThat(events(handle.id().toString()))
+          .filteredOn(e -> e.get("action").asText().equals("mouse.move"))
+          .extracting(e -> e.get("outcome").asText() + " " + e.get("reason").asText())
+          .containsExactly("FAILURE UnreachableBrowserException");
+    } finally {
+      registry.remove(handle.id());
+    }
   }
 
   @Test
