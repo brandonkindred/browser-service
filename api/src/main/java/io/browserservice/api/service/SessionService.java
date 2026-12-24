@@ -11,7 +11,6 @@ import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.dto.Viewport;
-import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
@@ -106,14 +105,11 @@ public class SessionService {
   /**
    * Looks up the session and verifies the caller owns it. Throws {@link
    * io.browserservice.api.error.SessionNotFoundException} if the session is not registered (or has
-   * been closed) and {@link SessionForbiddenException} if the caller is not the owner.
+   * been closed) and {@link io.browserservice.api.error.SessionForbiddenException} if the caller is
+   * not the owner.
    */
   public SessionHandle requireOwner(UUID id, CallerId caller) {
-    SessionHandle handle = registry.get(id);
-    if (!handle.owner().equals(caller)) {
-      throw new SessionForbiddenException(id);
-    }
-    return handle;
+    return SessionExecutor.requireOwner(registry, id, caller);
   }
 
   private SessionStateResponse toStateLocked(SessionHandle handle) {
