@@ -1,6 +1,7 @@
 package io.browserservice.api.config;
 
 import com.looksee.browser.BrowserFactory;
+import com.looksee.browser.MobileFactory;
 import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
@@ -39,6 +40,7 @@ public class EngineConfig {
     ap.setPlatformName(props.appium().platform());
     ap.setDeviceName(props.appium().deviceName());
     ap.setConnectionTimeout(props.appium().connectTimeoutMs());
+    ap.setReadTimeout(props.appium().readTimeoutMs());
     ap.setMaxRetries(props.appium().maxRetries());
     return ap;
   }
@@ -59,6 +61,8 @@ public class EngineConfig {
     bs.setRealMobile(props.browserstack().realMobile());
     bs.setLocal(props.browserstack().local());
     bs.setDebug(props.browserstack().debug());
+    bs.setConnectionTimeout(props.browserstack().connectTimeoutMs());
+    bs.setReadTimeout(props.browserstack().readTimeoutMs());
     return bs;
   }
 
@@ -75,6 +79,9 @@ public class EngineConfig {
     BrowserFactory.setClientTimeouts(
         Duration.ofMillis(props.selenium().connectTimeoutMs()),
         Duration.ofMillis(props.selenium().readTimeoutMs()));
+    MobileFactory.setClientTimeouts(
+        Duration.ofMillis(props.appium().connectTimeoutMs()),
+        Duration.ofMillis(props.appium().readTimeoutMs()));
 
     String seleniumUrls = props.selenium().urls();
     if (seleniumUrls != null && !seleniumUrls.isBlank()) {

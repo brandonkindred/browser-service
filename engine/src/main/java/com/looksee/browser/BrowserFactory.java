@@ -112,15 +112,41 @@ public final class BrowserFactory {
    * @throws IllegalArgumentException if either timeout is not positive
    */
   public static void setClientTimeouts(Duration connectTimeout, Duration readTimeout) {
+    requirePositive("Selenium", connectTimeout, readTimeout);
+    baseConfig =
+        ClientConfig.defaultConfig().connectionTimeout(connectTimeout).readTimeout(readTimeout);
+  }
+
+  static void requirePositive(String client, Duration connectTimeout, Duration readTimeout) {
     if (!connectTimeout.isPositive() || !readTimeout.isPositive()) {
       throw new IllegalArgumentException(
-          "Selenium timeouts must be positive: connect "
+          client
+              + " timeouts must be positive: connect "
               + connectTimeout
               + ", read "
               + readTimeout);
     }
-    baseConfig =
-        ClientConfig.defaultConfig().connectionTimeout(connectTimeout).readTimeout(readTimeout);
+  }
+
+  /**
+   * The HTTP client configuration for BrowserStack desktop and mobile drivers. Credentials travel
+   * in the capabilities, so none are added here.
+   *
+   * @param properties supplies the connect and read timeouts
+   * @return a configuration with no hub URL set
+   * @throws IllegalArgumentException if either timeout is not positive
+   */
+  public static ClientConfig browserStackClientConfig(BrowserStackProperties properties) {
+    Duration connectTimeout = Duration.ofMillis(properties.getConnectionTimeout());
+    Duration readTimeout = Duration.ofMillis(properties.getReadTimeout());
+    requirePositive("BrowserStack", connectTimeout, readTimeout);
+    return ClientConfig.defaultConfig().connectionTimeout(connectTimeout).readTimeout(readTimeout);
+  }
+
+  static RemoteWebDriver newBrowserStackDriver(
+      URL hub, Capabilities capabilities, BrowserStackProperties properties) {
+    ClientConfig config = browserStackClientConfig(properties).baseUrl(hub);
+    return new RemoteWebDriver(new HttpCommandExecutor(config), capabilities);
   }
 
   /**
@@ -240,7 +266,7 @@ public final class BrowserFactory {
     }
 
     log.debug("Creating BrowserStack RemoteWebDriver for browser: {}", browser);
-    return new RemoteWebDriver(hubUrl, caps);
+    return newBrowserStackDriver(hubUrl, caps, properties);
   }
 
   private static String capitalize(String str) {

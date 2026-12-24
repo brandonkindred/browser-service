@@ -179,6 +179,7 @@ browserservice:
     urls: "${APPIUM_URLS:}"
     platform: "ANDROID"
     connect-timeout-ms: 60000
+    read-timeout-ms: 300000
     max-retries: 3
   browserstack:
     enabled: false
@@ -187,6 +188,8 @@ browserservice:
     real-mobile: true
     local: false
     debug: true
+    connect-timeout-ms: 30000
+    read-timeout-ms: 180000
   webdriver:
     api-keys: "${WEBDRIVER_API_KEYS:}"
   web-socket:

@@ -75,6 +75,12 @@ public class BrowserStackProperties {
   /** Connection timeout in milliseconds. Default is 30000 (30 seconds). */
   private int connectionTimeout = 30000;
 
+  /**
+   * How long to wait for BrowserStack to answer a command, in milliseconds. Also limits session
+   * creation. Default is 180000 (3 minutes) since devices can be slow to start.
+   */
+  private int readTimeout = 180000;
+
   /** Maximum number of retry attempts. Default is 3. */
   private int maxRetries = 3;
 }
