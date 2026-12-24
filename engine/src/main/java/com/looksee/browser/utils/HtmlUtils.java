@@ -15,7 +15,7 @@ public final class HtmlUtils {
    *     <p>precondition: source != null
    */
   public static boolean is503Error(String source) {
-    assert source != null;
+    Args.notNull(source, "source");
 
     return source.contains("503 Service Temporarily Unavailable");
   }

@@ -1,5 +1,6 @@
 package com.looksee.browser;
 
+import com.looksee.browser.utils.Args;
 import com.looksee.browser.utils.HtmlUtils;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -120,7 +121,7 @@ public abstract class AbstractWebDriverSession implements DriverOps {
   @Override
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   public void navigateTo(String url) {
-    assert url != null;
+    Args.notEmpty(url, "url");
     getDriver().get(url);
     try {
       waitForPageToLoad();
@@ -143,29 +144,26 @@ public abstract class AbstractWebDriverSession implements DriverOps {
 
   @Override
   public WebElement findWebElementByXpath(String xpath) {
-    assert xpath != null;
-    assert !xpath.isEmpty();
+    Args.notEmpty(xpath, "xpath");
     return driver.findElement(By.xpath(xpath));
   }
 
   @Override
   public WebElement findElement(String xpath) throws WebDriverException {
-    assert xpath != null;
-    assert !xpath.isEmpty();
+    Args.notEmpty(xpath, "xpath");
     return getDriver().findElement(By.xpath(xpath));
   }
 
   @Override
   public boolean isDisplayed(String xpath) {
-    assert xpath != null;
-    assert !xpath.isEmpty();
+    Args.notEmpty(xpath, "xpath");
     return driver.findElement(By.xpath(xpath)).isDisplayed();
   }
 
   @Override
   @SuppressWarnings("unchecked")
   public Map<String, String> extractAttributes(WebElement element) {
-    assert element != null;
+    Args.notNull(element, "element");
     List<String> attributeStrings =
         (ArrayList<String>)
             ((JavascriptExecutor) driver).executeScript(JS_EXTRACT_ATTRIBUTES, element);
@@ -189,7 +187,7 @@ public abstract class AbstractWebDriverSession implements DriverOps {
 
   /** Shared by desktop and mobile; not on {@link DriverOps}. */
   public void removeElement(String className) {
-    assert className != null;
+    Args.notEmpty(className, "className");
     if (this.getDriver() instanceof JavascriptExecutor) {
       JavascriptExecutor js = (JavascriptExecutor) driver;
       js.executeScript("return document.getElementsByClassName('" + className + "')[0].remove();");
@@ -198,7 +196,7 @@ public abstract class AbstractWebDriverSession implements DriverOps {
 
   @Override
   public void scrollToElement(WebElement element) {
-    assert element != null;
+    Args.notNull(element, "element");
     ((JavascriptExecutor) driver)
         .executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
     getViewportScrollOffset();

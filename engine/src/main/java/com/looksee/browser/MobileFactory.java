@@ -1,6 +1,7 @@
 package com.looksee.browser;
 
 import com.looksee.browser.config.BrowserStackProperties;
+import com.looksee.browser.utils.Args;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.ios.IOSDriver;
 import java.net.URL;
@@ -38,8 +39,8 @@ public final class MobileFactory {
   @SuppressWarnings("rawtypes")
   public static WebDriver createDriver(String platformType, URL serverUrl)
       throws WebDriverException {
-    assert platformType != null;
-    assert serverUrl != null;
+    Args.notEmpty(platformType, "platformType");
+    Args.notNull(serverUrl, "serverUrl");
 
     switch (platformType.toLowerCase()) {
       case "android":
@@ -60,8 +61,8 @@ public final class MobileFactory {
    *     <p>precondition: platformType != null precondition: serverUrl != null
    */
   public static MobileDevice createMobileDevice(String platformType, URL serverUrl) {
-    assert platformType != null;
-    assert serverUrl != null;
+    Args.notEmpty(platformType, "platformType");
+    Args.notNull(serverUrl, "serverUrl");
 
     WebDriver driver = createDriver(platformType, serverUrl);
     return SessionSetup.quitOnFailure(driver, () -> new MobileDevice(driver, platformType));
@@ -77,7 +78,7 @@ public final class MobileFactory {
    */
   @SuppressWarnings("rawtypes")
   public static WebDriver openWithAndroid(URL appiumUrl) throws WebDriverException {
-    assert appiumUrl != null;
+    Args.notNull(appiumUrl, "appiumUrl");
 
     DesiredCapabilities caps = new DesiredCapabilities();
     caps.setCapability("platformName", "Android");
@@ -99,7 +100,7 @@ public final class MobileFactory {
    */
   @SuppressWarnings("rawtypes")
   public static WebDriver openWithIOS(URL appiumUrl) throws WebDriverException {
-    assert appiumUrl != null;
+    Args.notNull(appiumUrl, "appiumUrl");
 
     DesiredCapabilities caps = new DesiredCapabilities();
     caps.setCapability("platformName", "iOS");
@@ -124,9 +125,9 @@ public final class MobileFactory {
    */
   public static MobileDevice createBrowserStackMobileDevice(
       String platformType, URL hubUrl, BrowserStackProperties properties) {
-    assert platformType != null;
-    assert hubUrl != null;
-    assert properties != null;
+    Args.notEmpty(platformType, "platformType");
+    Args.notNull(hubUrl, "hubUrl");
+    Args.notNull(properties, "properties");
 
     WebDriver driver = createBrowserStackMobileDriver(platformType, hubUrl, properties);
     return SessionSetup.quitOnFailure(driver, () -> new MobileDevice(driver, platformType));

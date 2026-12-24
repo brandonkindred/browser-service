@@ -1,6 +1,7 @@
 package com.looksee.browser;
 
 import com.looksee.browser.enums.MobileAction;
+import com.looksee.browser.utils.Args;
 import io.appium.java_client.PerformsTouchActions;
 import io.appium.java_client.TouchAction;
 import io.appium.java_client.touch.WaitOptions;
@@ -31,7 +32,7 @@ public class MobileActionFactory {
    *     <p>precondition: driver != null
    */
   public MobileActionFactory(WebDriver driver) {
-    assert driver != null;
+    Args.notNull(driver, "driver");
 
     if (!(driver instanceof PerformsTouchActions)) {
       throw new IllegalArgumentException(
@@ -47,14 +48,17 @@ public class MobileActionFactory {
    * @param input the input to send (used with SEND_KEYS)
    * @param action the mobile action to perform
    * @throws WebDriverException if the action cannot be performed
-   *     <p>precondition: elem != null precondition: input != null precondition: action != null
+   *     <p>precondition: elem != null precondition: input is not empty for SEND_KEYS precondition:
+   *     action != null
    */
   @SuppressWarnings("rawtypes")
   public void execAction(WebElement elem, String input, MobileAction action)
       throws WebDriverException {
-    assert elem != null;
-    assert input != null;
-    assert action != null;
+    Args.notNull(elem, "elem");
+    Args.notNull(action, "action");
+    if (action == MobileAction.SEND_KEYS && (input == null || input.isEmpty())) {
+      throw new MissingInputException(action);
+    }
 
     switch (action) {
       case TAP:
@@ -112,7 +116,7 @@ public class MobileActionFactory {
    */
   @SuppressWarnings("rawtypes")
   public void tap(WebElement elem) {
-    assert elem != null;
+    Args.notNull(elem, "elem");
     new TouchAction(driver).tap(ElementOption.element(elem)).perform();
   }
 
@@ -124,7 +128,7 @@ public class MobileActionFactory {
    */
   @SuppressWarnings("rawtypes")
   public void longPress(WebElement elem) {
-    assert elem != null;
+    Args.notNull(elem, "elem");
     new TouchAction(driver).longPress(ElementOption.element(elem)).release().perform();
   }
 
@@ -135,6 +139,7 @@ public class MobileActionFactory {
    */
   @SuppressWarnings("rawtypes")
   public void swipeScreen(SwipeDirection direction) {
+    Args.notNull(direction, "direction");
     Dimension size = ((WebDriver) driver).manage().window().getSize();
     int centerX = size.width / 2;
     int centerY = size.height / 2;
@@ -187,7 +192,8 @@ public class MobileActionFactory {
    */
   @SuppressWarnings("rawtypes")
   public void swipeFromElement(WebElement elem, SwipeDirection direction) {
-    assert elem != null;
+    Args.notNull(elem, "elem");
+    Args.notNull(direction, "direction");
 
     int offsetX = 0;
     int offsetY = 0;
