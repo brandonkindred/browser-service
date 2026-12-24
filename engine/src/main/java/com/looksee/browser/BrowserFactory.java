@@ -69,7 +69,7 @@ public final class BrowserFactory {
     assert hubUrl != null;
 
     WebDriver driver = createDriver(browserType, hubUrl);
-    return new Browser(driver, browserType);
+    return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));
   }
 
   /**
@@ -131,9 +131,12 @@ public final class BrowserFactory {
     ImmutableCapabilities capabilities = new ImmutableCapabilities("browserName", "firefox");
 
     RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities);
-    driver.manage().window().maximize();
-
-    return driver;
+    return SessionSetup.quitOnFailure(
+        driver,
+        () -> {
+          driver.manage().window().maximize();
+          return driver;
+        });
   }
 
   /**
@@ -155,7 +158,7 @@ public final class BrowserFactory {
     assert properties != null;
 
     WebDriver driver = createBrowserStackDriver(browserType, hubUrl, properties);
-    return new Browser(driver, browserType);
+    return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));
   }
 
   /**

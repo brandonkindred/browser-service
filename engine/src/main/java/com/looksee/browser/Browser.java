@@ -65,8 +65,14 @@ public class Browser extends AbstractWebDriverSession {
     assert hub_node_url != null;
 
     this.setBrowserName(browser);
-    this.bindDriver(BrowserFactory.createDriver(browser, hub_node_url));
-    initViewportState();
+    WebDriver driver = BrowserFactory.createDriver(browser, hub_node_url);
+    this.bindDriver(driver);
+    SessionSetup.quitOnFailure(
+        driver,
+        () -> {
+          initViewportState();
+          return this;
+        });
   }
 
   /**

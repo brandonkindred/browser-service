@@ -64,7 +64,7 @@ public final class MobileFactory {
     assert serverUrl != null;
 
     WebDriver driver = createDriver(platformType, serverUrl);
-    return new MobileDevice(driver, platformType);
+    return SessionSetup.quitOnFailure(driver, () -> new MobileDevice(driver, platformType));
   }
 
   /**
@@ -129,7 +129,7 @@ public final class MobileFactory {
     assert properties != null;
 
     WebDriver driver = createBrowserStackMobileDriver(platformType, hubUrl, properties);
-    return new MobileDevice(driver, platformType);
+    return SessionSetup.quitOnFailure(driver, () -> new MobileDevice(driver, platformType));
   }
 
   /**

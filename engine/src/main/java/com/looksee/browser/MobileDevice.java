@@ -49,8 +49,14 @@ public class MobileDevice extends AbstractWebDriverSession {
     assert serverUrl != null;
 
     this.setPlatformName(platformType);
-    this.bindDriver(MobileFactory.createDriver(platformType, serverUrl));
-    initViewportState();
+    WebDriver driver = MobileFactory.createDriver(platformType, serverUrl);
+    this.bindDriver(driver);
+    SessionSetup.quitOnFailure(
+        driver,
+        () -> {
+          initViewportState();
+          return this;
+        });
   }
 
   /**
