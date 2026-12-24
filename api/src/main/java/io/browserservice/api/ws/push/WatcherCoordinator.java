@@ -9,9 +9,11 @@ import io.browserservice.api.ws.WsSessionConnections;
 import jakarta.inject.Named;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,10 +26,10 @@ import org.springframework.stereotype.Component;
  *   <li>Watchers start when the <strong>first</strong> WS connection binds to a session.
  *   <li>Watchers stop when the <strong>last</strong> connection unbinds, or when a tick discovers
  *       the session has been removed from the registry (manual close, reaper).
- *   <li>Each watched session has one scheduled task ({@link SessionPoll}) that drives all of its
- *       watchers at their own periods.
- *   <li>All scheduling shares the single application-wide {@code ws-scheduler}; we never allocate
- *       one scheduler per session.
+ *   <li>Each watched session has one task ({@link SessionPoll}) that drives all of its watchers at
+ *       their own periods.
+ *   <li>All timing shares the single application-wide {@code ws-scheduler} and all ticks run on the
+ *       shared, bounded {@code ws-watcher} pool; we never allocate either one per session.
  * </ul>
  */
 @Component
@@ -40,6 +42,8 @@ public class WatcherCoordinator {
   private final SessionLocks locks;
   private final EventBroadcaster broadcaster;
   private final ScheduledExecutorService scheduler;
+  private final ThreadPoolExecutor watcherPool;
+  private final Set<UUID> polling = ConcurrentHashMap.newKeySet();
   private final EngineProperties.WebSocketProps props;
 
   private final ConcurrentHashMap<UUID, SessionPoll> running = new ConcurrentHashMap<>();
@@ -58,12 +62,14 @@ public class WatcherCoordinator {
       SessionLocks locks,
       EventBroadcaster broadcaster,
       @Named("webSocketScheduler") ScheduledExecutorService webSocketScheduler,
+      @Named("webSocketWatcherPool") ThreadPoolExecutor webSocketWatcherPool,
       EngineProperties props) {
     this.connections = connections;
     this.registry = registry;
     this.locks = locks;
     this.broadcaster = broadcaster;
     this.scheduler = webSocketScheduler;
+    this.watcherPool = webSocketWatcherPool;
     this.props = props.webSocket();
   }
 
@@ -89,6 +95,8 @@ public class WatcherCoordinator {
               sessionId,
               watchers,
               scheduler,
+              watcherPool,
+              polling,
               () -> isAlive(sessionId),
               () -> stopWatchers(sessionId),
               System::nanoTime);

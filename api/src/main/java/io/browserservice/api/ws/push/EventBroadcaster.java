@@ -52,7 +52,7 @@ public class EventBroadcaster {
     }
     for (WsConnectionState conn : connections.snapshot(sessionId)) {
       // Look up the live connection by its Quarkus id — the @SessionScoped proxy
-      // isn't usable from the scheduler thread that drives watcher ticks.
+      // isn't usable from the watcher pool threads that run watcher ticks.
       WebSocketConnection live =
           openConnections.findByConnectionId(conn.wsConnectionId()).orElse(null);
       if (live == null) {

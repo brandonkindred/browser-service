@@ -24,13 +24,16 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +48,7 @@ class WatcherCoordinatorTest {
   private WsSessionConnections connections;
   private EventBroadcaster broadcaster;
   private ScheduledExecutorService scheduler;
+  private ThreadPoolExecutor workers;
   private WatcherCoordinator coordinator;
 
   private SessionHandle handle;
@@ -65,8 +69,11 @@ class WatcherCoordinatorTest {
               t.setDaemon(true);
               return t;
             });
+    workers =
+        new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<Runnable>());
     coordinator =
-        new WatcherCoordinator(connections, registry, locks, broadcaster, scheduler, props);
+        new WatcherCoordinator(
+            connections, registry, locks, broadcaster, scheduler, workers, props);
 
     Browser browser = mock(Browser.class);
     WebDriver driver = mock(WebDriver.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
@@ -87,6 +94,7 @@ class WatcherCoordinatorTest {
   @AfterEach
   void tearDown() {
     scheduler.shutdownNow();
+    workers.shutdownNow();
   }
 
   @Test
@@ -207,7 +215,8 @@ class WatcherCoordinatorTest {
     ScheduledFuture<?> future = mock(ScheduledFuture.class);
     doReturn(future).when(mockScheduler).schedule(any(Runnable.class), anyLong(), any());
     coordinator =
-        new WatcherCoordinator(connections, registry, locks, broadcaster, mockScheduler, props());
+        new WatcherCoordinator(
+            connections, registry, locks, broadcaster, mockScheduler, workers, props());
     WsConnectionState a = newConnection("alice-1");
     WsConnectionState b = newConnection("alice-2");
 
@@ -234,6 +243,52 @@ class WatcherCoordinatorTest {
     }
 
     assertThat(coordinator.isWatching(sessionId)).isFalse();
+  }
+
+  @Test
+  void saturatedPoolHoldsOneRunPerSessionAndDropsItOnDetach() throws Exception {
+    CountDownLatch blocked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    workers.execute(
+        () -> {
+          blocked.countDown();
+          try {
+            release.await();
+          } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+          }
+        });
+    assertThat(blocked.await(5, TimeUnit.SECONDS)).isTrue();
+    WsConnectionState a = newConnection("alice-1");
+
+    coordinator.onSessionAttached(sessionId, a);
+    awaitQueued(1);
+    // Several more alert periods pass without piling up further runs.
+    Thread.sleep(700);
+    assertThat(workers.getQueue()).hasSize(1);
+
+    coordinator.onSessionDetached(sessionId, a);
+    assertThat(workers.getQueue()).isEmpty();
+
+    coordinator.onSessionAttached(sessionId, a);
+    awaitQueued(1);
+    registry.remove(sessionId);
+    release.countDown();
+
+    // The queued run happens once a worker is free, and sees the session is gone.
+    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    while (coordinator.isWatching(sessionId) && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertThat(coordinator.isWatching(sessionId)).isFalse();
+  }
+
+  private void awaitQueued(int size) throws InterruptedException {
+    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+    while (workers.getQueue().size() < size && System.nanoTime() < deadline) {
+      Thread.sleep(10);
+    }
+    assertThat(workers.getQueue()).hasSize(size);
   }
 
   private static WsConnectionState newConnection(String id) {
