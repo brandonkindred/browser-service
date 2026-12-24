@@ -205,6 +205,11 @@ public class WebDriverProxyResource {
       record(command, AuditOutcome.FAILURE, caller, sessionId, url, reason);
       throw e;
     }
+    // The service records the close, once, when it removes the session.
+    if (command.type() == AuditType.CLOSE
+        && WebDriverProxyService.confirmsDelete(response.statusCode())) {
+      return response;
+    }
     boolean ok = response.statusCode() < 400;
     if (ok && navigation && session != null) {
       session.auditUrl(url);

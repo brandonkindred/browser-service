@@ -305,8 +305,9 @@ class WebDriverProxyLeaseTest {
       answerReaper.countDown();
       reaper.get(10, TimeUnit.SECONDS);
     }
-    assertThat(leases()).isEqualTo(1);
-    assertThat(permits()).isEqualTo(2);
+    // The confirmed delete closed the session, and the failed reap did not bring it back.
+    assertHeld(1);
+    assertThat(service.findSession(id)).isEmpty();
 
     replica.onDelete = () -> {};
     replica.deleteStatus = 404;
@@ -375,19 +376,19 @@ class WebDriverProxyLeaseTest {
   }
 
   /** Just enough of a Selenium replica to create, command and delete sessions. */
-  private static final class Replica {
+  static final class Replica {
 
     private final HttpServer server;
     private final ExecutorService threads = Executors.newCachedThreadPool();
     private final AtomicInteger creates = new AtomicInteger();
-    private final AtomicInteger deletes = new AtomicInteger();
+    final AtomicInteger deletes = new AtomicInteger();
     private volatile String sessionId;
     private volatile int createStatus = 200;
     private volatile String createBody;
-    private volatile int deleteStatus = 200;
+    volatile int deleteStatus = 200;
     private volatile int commandStatus = 200;
     private volatile String commandBody = "{\"value\":null}";
-    private volatile Runnable onDelete = () -> {};
+    volatile Runnable onDelete = () -> {};
 
     Replica() throws IOException {
       server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);

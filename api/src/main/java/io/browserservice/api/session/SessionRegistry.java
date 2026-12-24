@@ -7,9 +7,11 @@ import io.browserservice.api.error.SessionNotFoundException;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * In-memory registry of live browser sessions for the current JVM.
@@ -21,7 +23,7 @@ import java.util.concurrent.Semaphore;
  *
  * <p>The {@code UUID} lookups, {@link #snapshot()} and {@link #size()} serve {@code /v1}: they see
  * only {@link SessionHandle}s. {@link #register}, {@link #find(String, Class)}, {@link
- * #snapshotAll()} and {@link #remove(String)} work on any kind of session.
+ * #snapshotAll()}, {@link #claim} and {@link #remove(String)} work on any kind of session.
  *
  * <p><b>Single-pod constraint.</b> Because session state is per-JVM, the service MUST run with
  * exactly one Cloud Run instance — neither horizontal scale-out ({@code max_instances > 1}) nor
@@ -49,6 +51,8 @@ import java.util.concurrent.Semaphore;
 public class SessionRegistry {
 
   private final ConcurrentHashMap<String, ManagedSession> sessions = new ConcurrentHashMap<>();
+  // Sessions that find() hides while their owner tries to release what they hold.
+  private final Set<ManagedSession> claimed = ConcurrentHashMap.newKeySet();
   private final Semaphore capacity;
   private final int maxConcurrent;
 
@@ -82,10 +86,10 @@ public class SessionRegistry {
     return find(id.toString(), SessionHandle.class);
   }
 
-  /** The open session of this type filed under {@code key}, if there is one. */
+  /** The open, unclaimed session of this type filed under {@code key}, if there is one. */
   public <S extends ManagedSession> Optional<S> find(String key, Class<S> type) {
     ManagedSession session = sessions.get(key);
-    if (!type.isInstance(session) || session.isClosed()) {
+    if (!type.isInstance(session) || session.isClosed() || claimed.contains(session)) {
       return Optional.empty();
     }
     return Optional.of(type.cast(session));
@@ -104,6 +108,33 @@ public class SessionRegistry {
     return List.copyOf(sessions.values());
   }
 
+  /**
+   * Claims a registered session for a close that may not succeed, such as deleting a browser that
+   * another server holds. Until {@link #unclaim}, {@link #find(String, Class)} does not return it,
+   * so nothing new uses it, but it stays registered and keeps its permit and whatever it holds.
+   * {@link #remove(String)} still closes it, and that is never undone by a later unclaim.
+   *
+   * @return {@code false} if the session is closed, not registered or already claimed
+   */
+  public boolean claim(ManagedSession session) {
+    AtomicBoolean won = new AtomicBoolean();
+    // Atomic against remove, so no claim is left behind for a session that has gone.
+    sessions.computeIfPresent(
+        session.key(),
+        (key, current) -> {
+          if (current.equals(session) && !session.isClosed()) {
+            won.set(claimed.add(session));
+          }
+          return current;
+        });
+    return won.get();
+  }
+
+  /** Gives up a claim. Only for whoever made it. Does nothing if the session has been removed. */
+  public void unclaim(ManagedSession session) {
+    claimed.remove(session);
+  }
+
   /** Removes and closes a {@code /v1} session. Leaves any other kind of session alone. */
   public boolean remove(UUID id) {
     String key = id.toString();
@@ -118,6 +149,7 @@ public class SessionRegistry {
     if (session == null) {
       return false;
     }
+    claimed.remove(session);
     boolean wasOpen = session.closeOnce();
     if (wasOpen) {
       capacity.release();

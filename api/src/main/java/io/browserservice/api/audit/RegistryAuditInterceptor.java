@@ -12,7 +12,7 @@ import java.time.Instant;
 /**
  * Records CREATE and CLOSE where every {@code /v1} session starts and ends: {@link
  * SessionRegistry}. That covers client closes, capture's short-lived sessions and the reaper alike.
- * Other kinds of session pass through unrecorded.
+ * Other kinds of session pass through unrecorded: the WebDriver proxy writes its own events.
  */
 @AuditedRegistry
 @Interceptor

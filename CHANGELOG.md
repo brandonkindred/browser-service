@@ -4,6 +4,11 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- A `/wd/hub` session now has exactly one successful `CLOSE` audit event, `wd.session.close` or
+  `wd.session.expire`. Overlapping deletes, or a delete overlapping idle expiry, used to record
+  two. A delete that the grid answers with 404 is recorded as `SUCCESS` with reason `http_404`,
+  not as `FAILURE`. A client's delete now frees the session's permit even while idle expiry is
+  deleting the same browser.
 - A WebSocket command frame with no `op` is answered with `unknown_op` (with an empty
   `details.op`). It used to be answered with `internal_error`.
 - `GET /v1/capture/{captureId}/screenshot` with a `captureId` that is not a UUID returns
