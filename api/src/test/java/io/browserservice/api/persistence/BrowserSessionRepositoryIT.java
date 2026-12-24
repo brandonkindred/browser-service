@@ -14,6 +14,7 @@ import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
+import io.quarkus.scheduler.Scheduled;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.QuarkusTestResourceLifecycleManager;
 import io.quarkus.test.junit.QuarkusTest;
@@ -209,6 +210,85 @@ class BrowserSessionRepositoryIT {
 
     assertClosed(load(orphan), Status.EXPIRED, ClosedReason.ERROR);
     assertClosed(load(closed), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  @Test
+  void flushRenewsLeaseOfLiveSession() {
+    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    // Lapsed, as after a database outage, with the activity columns out of date too.
+    Instant stale = Instant.now().minus(Duration.ofHours(1));
+    setColumns(handle, "leaseExpiresAt = ?1, lastUsedAt = ?1, expiresAt = ?1", stale);
+    Instant before = Instant.now();
+
+    tracker.flushLastUsed();
+
+    Instant after = Instant.now();
+    BrowserSessionEntity row = load(handle);
+    assertThat(row.getLeaseExpiresAt())
+        .isBetween(
+            before.plus(BrowserSessionTracker.LEASE_DURATION).minusMillis(1),
+            after.plus(BrowserSessionTracker.LEASE_DURATION).plusMillis(1));
+    assertThat(row.getLastUsedAt()).isCloseTo(handle.lastUsedAt(), within(1, ChronoUnit.MILLIS));
+    assertThat(row.getExpiresAt()).isCloseTo(handle.expiresAt(), within(1, ChronoUnit.MILLIS));
+  }
+
+  @Test
+  void leaseOutlastsTwoMissedRenewals() throws NoSuchMethodException {
+    Scheduled schedule =
+        BrowserSessionTracker.class.getMethod("flushLastUsed").getAnnotation(Scheduled.class);
+    Duration interval = Duration.parse("PT" + schedule.every());
+
+    // Two missed runs put the next successful one three intervals after the last.
+    assertThat(BrowserSessionTracker.LEASE_DURATION).isGreaterThan(interval.multipliedBy(3));
+  }
+
+  @Test
+  void flushLeavesRowsOwnedByOthers() {
+    SessionHandle otherPod = register(newHandle(LONG_TTL, LONG_TTL));
+    SessionHandle noOwner = register(newHandle(LONG_TTL, LONG_TTL));
+    Instant lease = Instant.now().plusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+    setColumns(otherPod, "ownerId = 'other-pod', leaseExpiresAt = ?1", lease);
+    setColumns(noOwner, "ownerId = null, leaseExpiresAt = ?1", lease);
+
+    tracker.flushLastUsed();
+
+    assertThat(load(otherPod).getLeaseExpiresAt()).isEqualTo(lease);
+    assertThat(load(noOwner).getLeaseExpiresAt()).isEqualTo(lease);
+  }
+
+  @Test
+  void flushDoesNotRenewOrReviveClosedRows() {
+    // Another instance can close the row while this one still holds the browser.
+    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    tracker.recordReap(handle.id(), ClosedReason.ERROR);
+    Instant lease = load(handle).getLeaseExpiresAt();
+
+    tracker.flushLastUsed();
+
+    BrowserSessionEntity row = load(handle);
+    assertClosed(row, Status.EXPIRED, ClosedReason.ERROR);
+    assertThat(row.getLeaseExpiresAt()).isEqualTo(lease);
+  }
+
+  @Test
+  void standbyDoesNotRenewLeases() {
+    SessionHandle handle = register(newHandle(LONG_TTL, LONG_TTL));
+    Instant lease = Instant.now().plusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+    setColumns(handle, "leaseExpiresAt = ?1", lease);
+
+    System.setProperty("browserservice.standby", "true");
+    try {
+      tracker.flushLastUsed();
+    } finally {
+      System.clearProperty("browserservice.standby");
+    }
+
+    assertThat(load(handle).getLeaseExpiresAt()).isEqualTo(lease);
+  }
+
+  private static void setColumns(SessionHandle handle, String assignments, Instant value) {
+    QuarkusTransaction.requiringNew()
+        .run(() -> BrowserSessionEntity.update(assignments + " where id = ?2", value, handle.id()));
   }
 
   private FluentConfiguration upgradeSchema() {
