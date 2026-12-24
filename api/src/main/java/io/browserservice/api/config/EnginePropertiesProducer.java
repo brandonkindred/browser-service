@@ -54,6 +54,8 @@ public class EnginePropertiesProducer {
           String appiumPlatform,
       @ConfigProperty(name = "browserservice.appium.connect-timeout-ms", defaultValue = "60000")
           int appiumConnectTimeoutMs,
+      @ConfigProperty(name = "browserservice.appium.read-timeout-ms", defaultValue = "300000")
+          int appiumReadTimeoutMs,
       @ConfigProperty(name = "browserservice.appium.max-retries", defaultValue = "3")
           int appiumMaxRetries,
       Config config) {
@@ -72,7 +74,12 @@ public class EnginePropertiesProducer {
             seleniumImplicitWaitEnabled,
             seleniumImplicitWaitSeconds),
         new EngineProperties.AppiumProps(
-            appiumUrls, appiumPlatform, appiumDeviceName, appiumConnectTimeoutMs, appiumMaxRetries),
+            appiumUrls,
+            appiumPlatform,
+            appiumDeviceName,
+            appiumConnectTimeoutMs,
+            appiumReadTimeoutMs,
+            appiumMaxRetries),
         browserstackProps(config),
         webSocketProps(config),
         securityProps(config));
@@ -107,7 +114,9 @@ public class EnginePropertiesProducer {
         str(config, "browserservice.browserstack.device-name", ""),
         bool(config, "browserservice.browserstack.real-mobile", true),
         bool(config, "browserservice.browserstack.local", false),
-        bool(config, "browserservice.browserstack.debug", true));
+        bool(config, "browserservice.browserstack.debug", true),
+        intv(config, "browserservice.browserstack.connect-timeout-ms", 30000),
+        intv(config, "browserservice.browserstack.read-timeout-ms", 180000));
   }
 
   private static EngineProperties.WebSocketProps webSocketProps(Config config) {

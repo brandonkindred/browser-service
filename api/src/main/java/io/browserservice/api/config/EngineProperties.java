@@ -53,7 +53,12 @@ public record EngineProperties(
       int implicitWaitSeconds) {}
 
   public record AppiumProps(
-      String urls, String platform, String deviceName, int connectTimeoutMs, int maxRetries) {}
+      String urls,
+      String platform,
+      String deviceName,
+      int connectTimeoutMs,
+      int readTimeoutMs,
+      int maxRetries) {}
 
   public record BrowserStackProps(
       boolean enabled,
@@ -70,5 +75,7 @@ public record EngineProperties(
       String deviceName,
       boolean realMobile,
       boolean local,
-      boolean debug) {}
+      boolean debug,
+      int connectTimeoutMs,
+      int readTimeoutMs) {}
 }

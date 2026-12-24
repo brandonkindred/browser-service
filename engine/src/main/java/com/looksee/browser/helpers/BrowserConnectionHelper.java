@@ -79,10 +79,12 @@ public class BrowserConnectionHelper {
    * @param hubUrl the BrowserStack hub URL
    * @param properties the BrowserStack configuration properties
    *     <p>precondition: hubUrl != null precondition: properties != null
+   * @throws IllegalArgumentException if a timeout in {@code properties} is not positive
    */
   public static void setBrowserStackConfig(String hubUrl, BrowserStackProperties properties) {
     Args.notEmpty(hubUrl, "hubUrl");
     Args.notNull(properties, "properties");
+    BrowserFactory.browserStackClientConfig(properties);
 
     browserStackHubUrl = hubUrl;
     browserStackProperties = properties;

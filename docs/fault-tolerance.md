@@ -34,9 +34,15 @@ The trade-off is with an open breaker. A command on a busy session waits for the
 | Session describe | `execute` | no | none |
 | Capture | `executeCapture` | no | none |
 
-Operations without a timeout are still bounded by the Selenium HTTP read timeout, `browserservice.selenium.read-timeout-ms` (60s by default). That is a limit per Selenium command, not per operation, and it also applies to session creation. Connecting to the hub is limited by `browserservice.selenium.connect-timeout-ms` (15s by default).
+Operations without a timeout are still bounded by the driver's HTTP read timeout. That is a limit per Selenium command, not per operation, and it also applies to session creation. Connecting is limited by a separate connect timeout. Both are set per driver type, under `browserservice.`:
 
-Both settings apply to Chrome and Firefox drivers. Appium and BrowserStack drivers ignore them and keep the client library's own defaults.
+| Drivers | Connect timeout (default) | Read timeout (default) |
+|---|---|---|
+| Chrome and Firefox | `selenium.connect-timeout-ms` (15s) | `selenium.read-timeout-ms` (60s) |
+| Appium | `appium.connect-timeout-ms` (60s) | `appium.read-timeout-ms` (5 min) |
+| BrowserStack, desktop and mobile | `browserstack.connect-timeout-ms` (30s) | `browserstack.read-timeout-ms` (3 min) |
+
+The Appium and BrowserStack read timeouts are longer because creating a session includes starting a device. A hung command on those drivers holds its session lock and bulkhead slot for that long.
 
 ## Circuit breakers and bulkheads
 
@@ -75,4 +81,4 @@ These paths have no breaker, bulkhead, retry or policy timeout:
 
 - **Session create and close** call WebDriver without the session lock.
 - **WS watchers** (alerts, console, navigation) use `tryDoWithLock`: they skip a poll rather than wait, and do not refresh the idle timeout. A slow poll still holds the lock while it runs.
-- **WebDriver proxy** forwards HTTP straight to Selenium, bounded by the read timeout.
+- **WebDriver proxy** forwards HTTP straight to Selenium, bounded by the Selenium read timeout.

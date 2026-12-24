@@ -123,9 +123,9 @@ class SessionRegistryTest {
     return new EngineProperties(
         new EngineProperties.SessionProps(10, 60, max, 1000),
         new EngineProperties.SeleniumProps("", 0, 0, 0, false, 0),
-        new EngineProperties.AppiumProps("", "", "", 0, 0),
+        new EngineProperties.AppiumProps("", "", "", 0, 0, 0),
         new EngineProperties.BrowserStackProps(
-            false, "", "", "", "", "", "", "", "", "", "", "", false, false, false),
+            false, "", "", "", "", "", "", "", "", "", "", "", false, false, false, 30000, 180000),
         new EngineProperties.WebSocketProps(
             32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
         new EngineProperties.SecurityProps(java.util.List.of()));

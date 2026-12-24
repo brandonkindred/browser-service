@@ -182,9 +182,9 @@ class SessionSocketCommandQueueTest {
     return new EngineProperties(
         new EngineProperties.SessionProps(10, 60, 5, 5000),
         new EngineProperties.SeleniumProps("", 0, 0, 0, false, 0),
-        new EngineProperties.AppiumProps("", "", "", 0, 0),
+        new EngineProperties.AppiumProps("", "", "", 0, 0, 0),
         new EngineProperties.BrowserStackProps(
-            false, "", "", "", "", "", "", "", "", "", "", "", false, false, false),
+            false, "", "", "", "", "", "", "", "", "", "", "", false, false, false, 30000, 180000),
         new EngineProperties.WebSocketProps(
             DEPTH, 300, 64, 200, false, 250, false, 1000, false, 2000, 50, 1024),
         new EngineProperties.SecurityProps(List.of()));

@@ -53,6 +53,12 @@ public class AppiumProperties {
    */
   private int connectionTimeout = 60000;
 
+  /**
+   * How long to wait for the Appium server to answer a command, in milliseconds. Also limits
+   * session creation. Default is 300000 (5 minutes) since devices can be slow to start.
+   */
+  private int readTimeout = 300000;
+
   /** Maximum number of retry attempts for Appium connections. Default is 3. */
   private int maxRetries = 3;
 

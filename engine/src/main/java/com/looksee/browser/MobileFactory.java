@@ -2,13 +2,14 @@ package com.looksee.browser;
 
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.utils.Args;
+import io.appium.java_client.AppiumClientConfig;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.ios.IOSDriver;
 import java.net.URL;
+import java.time.Duration;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.remote.DesiredCapabilities;
-import org.openqa.selenium.remote.RemoteWebDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -23,8 +24,33 @@ public final class MobileFactory {
 
   private static Logger log = LoggerFactory.getLogger(MobileFactory.class);
 
+  /** The Appium client's own defaults until {@link #setClientTimeouts} is called. */
+  private static volatile AppiumClientConfig baseConfig = AppiumClientConfig.defaultConfig();
+
   private MobileFactory() {
     // Utility class — prevent instantiation
+  }
+
+  /**
+   * Sets the HTTP timeouts of Appium drivers created from now on. The read timeout limits each
+   * command, including the one that creates the session, so it must allow for device start-up.
+   * BrowserStack drivers take their timeouts from {@link BrowserStackProperties} instead.
+   *
+   * @param connectTimeout how long to wait for a connection to the Appium server
+   * @param readTimeout how long to wait for the server to answer a command
+   * @throws IllegalArgumentException if either timeout is not positive
+   */
+  public static void setClientTimeouts(Duration connectTimeout, Duration readTimeout) {
+    BrowserFactory.requirePositive("Appium", connectTimeout, readTimeout);
+    baseConfig =
+        AppiumClientConfig.defaultConfig()
+            .connectionTimeout(connectTimeout)
+            .readTimeout(readTimeout);
+  }
+
+  /** The HTTP client configuration for an Appium server. */
+  static AppiumClientConfig clientConfig(URL server) {
+    return baseConfig.baseUrl(server);
   }
 
   /**
@@ -87,7 +113,7 @@ public final class MobileFactory {
     caps.setCapability("deviceName", "Android Emulator");
 
     log.debug("Requesting Android driver from Appium server");
-    return new AndroidDriver(appiumUrl, caps);
+    return new AndroidDriver(clientConfig(appiumUrl), caps);
   }
 
   /**
@@ -109,7 +135,7 @@ public final class MobileFactory {
     caps.setCapability("deviceName", "iPhone Simulator");
 
     log.debug("Requesting iOS driver from Appium server");
-    return new IOSDriver(appiumUrl, caps);
+    return new IOSDriver(clientConfig(appiumUrl), caps);
   }
 
   /**
@@ -188,6 +214,6 @@ public final class MobileFactory {
     }
 
     log.debug("Creating BrowserStack mobile RemoteWebDriver for platform: {}", platformType);
-    return new RemoteWebDriver(hubUrl, caps);
+    return BrowserFactory.newBrowserStackDriver(hubUrl, caps, properties);
   }
 }
