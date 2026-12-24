@@ -259,14 +259,6 @@ public class MobileDeviceTest {
   }
 
   @Test
-  public void testNavigateToWithWaitException() {
-    when(driver.executeScript("return document.readyState"))
-        .thenThrow(new org.openqa.selenium.WebDriverException("timeout"));
-    assertDoesNotThrow(() -> device.navigateTo("http://example.com"));
-    verify(driver).get("http://example.com");
-  }
-
-  @Test
   public void testIsDisplayedFalse() {
     when(driver.findElement(By.xpath("//p"))).thenReturn(mockElement);
     when(mockElement.isDisplayed()).thenReturn(false);

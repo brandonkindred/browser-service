@@ -27,6 +27,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import org.openqa.selenium.NoSuchElementException;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -95,7 +96,13 @@ public class CaptureService {
           sess -> {
             try {
               DriverOps ops = sess.ops();
-              ops.navigateTo(req.url());
+              try {
+                ops.navigateTo(req.url());
+              } catch (TimeoutException e) {
+                // The browser did visit the URL, so a slow page is still audited.
+                sess.auditUrl(req.url());
+                throw e;
+              }
               sess.auditUrl(req.url());
               ops.waitForPageToLoad();
 

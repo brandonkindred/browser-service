@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
@@ -23,6 +25,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 
 class CaptureServiceMoreTest {
@@ -79,6 +82,27 @@ class CaptureServiceMoreTest {
         .isInstanceOf(RuntimeException.class);
 
     // Permit released after the capture session was cleaned up.
+    assertThat(registry.size()).isZero();
+    assertThat(registry.availablePermits()).isEqualTo(5);
+  }
+
+  @Test
+  void capturePageLoadTimeoutPropagatesAfterOneWait() {
+    Browser browser = mock(Browser.class);
+    WebDriver driver = mock(WebDriver.class);
+    when(browser.getDriver()).thenReturn(driver);
+    doThrow(new TimeoutException("slow")).when(browser).navigateTo("https://example.com");
+    when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
+
+    assertThatThrownBy(
+            () ->
+                service.capture(
+                    new CaptureRequest(
+                        "https://example.com", BrowserType.CHROME, null, null, null, null),
+                    ALICE))
+        .isInstanceOf(TimeoutException.class);
+
+    verify(browser, never()).waitForPageToLoad();
     assertThat(registry.size()).isZero();
     assertThat(registry.availablePermits()).isEqualTo(5);
   }
