@@ -41,19 +41,31 @@ public class CaptureController {
   @APIResponses({
     @APIResponse(
         responseCode = "200",
-        content = @Content(schema = @Schema(implementation = CaptureResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = CaptureResponse.class))),
     @APIResponse(
         responseCode = "400",
         description = "Validation failed",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "429",
         description = "Concurrent session cap exceeded",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "502",
         description = "Upstream unavailable",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public CaptureResponse capture(@Valid @RequestBody CaptureRequest req) {
     return service.capture(req, callers.id());
@@ -66,11 +78,17 @@ public class CaptureController {
     @APIResponse(
         responseCode = "404",
         description = "Capture not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "410",
         description = "Capture expired",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public ResponseEntity<byte[]> getScreenshot(@PathVariable UUID captureId) {
     CaptureScreenshotCache.CaptureEntry entry = service.fetchScreenshot(captureId, callers.id());

@@ -4,6 +4,7 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.web.CallerContext;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -44,11 +45,17 @@ public class SessionsItemController {
     @APIResponse(
         responseCode = "200",
         description = "Session state",
-        content = @Content(schema = @Schema(implementation = SessionStateResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = SessionStateResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public SessionStateResponse get(@PathVariable UUID id) {
     return sessionService.describe(id, callers.id());
@@ -63,7 +70,10 @@ public class SessionsItemController {
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public void delete(@PathVariable UUID id) {
     sessionService.close(id, callers.id());

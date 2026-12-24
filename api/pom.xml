@@ -290,8 +290,6 @@
                migration. Restore one-by-one as #24 ports each test class. -->
           <testExcludes>
             <testExclude>io/browserservice/api/controller/ControllerHttpTest.java</testExclude>
-            <testExclude>io/browserservice/api/openapi/CallerIdSpecTest.java</testExclude>
-            <testExclude>io/browserservice/api/openapi/SpecExportTest.java</testExclude>
             <!-- Uses Logback's ListAppender to assert on log lines; Quarkus uses
                  jboss-logmanager so logback isn't the SLF4J binding at runtime. -->
             <testExclude>io/browserservice/api/session/SessionReaperTest.java</testExclude>

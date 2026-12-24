@@ -49,7 +49,10 @@ public class ElementScreenshotsController {
     @APIResponse(
         responseCode = "404",
         description = "Session or element handle not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public ResponseEntity<?> captureElement(
       @PathVariable UUID id, @Valid @RequestBody ElementScreenshotRequest req) {

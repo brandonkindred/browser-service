@@ -5,6 +5,7 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -43,15 +44,24 @@ public class DomController {
     @APIResponse(
         responseCode = "400",
         description = "Validation failed",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "409",
         description = "Mobile session (desktop required)",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public void remove(@PathVariable UUID id, @Valid @RequestBody DomRemoveRequest req) {
     service.removeDom(id, callers.id(), req);

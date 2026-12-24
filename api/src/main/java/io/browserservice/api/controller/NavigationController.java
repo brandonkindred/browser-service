@@ -8,6 +8,7 @@ import io.browserservice.api.dto.PageStatusResponse;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -41,15 +42,24 @@ public class NavigationController {
     @APIResponse(
         responseCode = "200",
         description = "Navigation complete",
-        content = @Content(schema = @Schema(implementation = NavigateResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = NavigateResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "502",
         description = "Upstream error",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public NavigateResponse navigate(@PathVariable UUID id, @Valid @RequestBody NavigateRequest req) {
     return service.navigate(id, callers.id(), req);
@@ -60,11 +70,17 @@ public class NavigationController {
   @APIResponses({
     @APIResponse(
         responseCode = "200",
-        content = @Content(schema = @Schema(implementation = PageSourceResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = PageSourceResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public PageSourceResponse source(@PathVariable UUID id) {
     return service.getSource(id, callers.id());
@@ -77,11 +93,17 @@ public class NavigationController {
   @APIResponses({
     @APIResponse(
         responseCode = "200",
-        content = @Content(schema = @Schema(implementation = PageStatusResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = PageStatusResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public PageStatusResponse status(@PathVariable UUID id) {
     return service.getStatus(id, callers.id());

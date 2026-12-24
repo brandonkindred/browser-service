@@ -6,6 +6,7 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.AlertService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -40,11 +41,17 @@ public class AlertsController {
   @APIResponses({
     @APIResponse(
         responseCode = "200",
-        content = @Content(schema = @Schema(implementation = AlertStateResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = AlertStateResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public AlertStateResponse getAlert(@PathVariable UUID id) {
     return service.getAlert(id, callers.id());
@@ -58,7 +65,10 @@ public class AlertsController {
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public void respond(@PathVariable UUID id, @Valid @RequestBody AlertRespondRequest req) {
     service.respond(id, callers.id(), req);

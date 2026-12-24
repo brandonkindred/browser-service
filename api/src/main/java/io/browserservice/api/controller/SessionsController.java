@@ -7,6 +7,7 @@ import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -45,19 +46,31 @@ public class SessionsController {
     @APIResponse(
         responseCode = "201",
         description = "Created",
-        content = @Content(schema = @Schema(implementation = SessionResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = SessionResponse.class))),
     @APIResponse(
         responseCode = "400",
         description = "Validation failed",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "429",
         description = "Concurrent session cap exceeded",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "502",
         description = "Upstream hub unavailable",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public SessionResponse create(@Valid @RequestBody CreateSessionRequest req) {
     return sessionService.create(req, callers.id());
@@ -69,7 +82,10 @@ public class SessionsController {
     @APIResponse(
         responseCode = "200",
         description = "Session list",
-        content = @Content(schema = @Schema(implementation = SessionListResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = SessionListResponse.class)))
   })
   public SessionListResponse list() {
     return sessionService.list(callers.id());

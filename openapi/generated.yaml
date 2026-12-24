@@ -1,13 +1,29 @@
 components:
   schemas:
+    Action:
+      enum:
+      - click
+      - clickAndHold
+      - contextClick
+      - doubleClick
+      - hover
+      - mouseover
+      - release
+      - sendKeys
+      - unknown
+      type: string
+    AlertChoice:
+      enum:
+      - accept
+      - dismiss
+      type: string
     AlertRespondRequest:
       description: Respond to the current browser alert.
       properties:
         choice:
+          allOf:
+          - $ref: '#/components/schemas/AlertChoice'
           description: Alert choice
-          enum:
-          - dismiss
-          - accept
           type: string
         input:
           description: Optional input for prompt alerts
@@ -27,24 +43,27 @@ components:
           nullable: true
           type: string
       type: object
+    BrowserType:
+      enum:
+      - ANDROID
+      - CHROME
+      - FIREFOX
+      - IE
+      - IOS
+      - SAFARI
+      type: string
     CaptureRequest:
       description: One-shot navigate + capture + close request.
       properties:
         browserType:
+          allOf:
+          - $ref: '#/components/schemas/BrowserType'
           description: Browser type
-          enum:
-          - chrome
-          - firefox
-          - safari
-          - ie
-          - android
-          - ios
           type: string
         encoding:
-          description: Screenshot output encoding.
-          enum:
-          - BINARY
-          - BASE64
+          allOf:
+          - $ref: '#/components/schemas/PngEncoding'
+          description: Response encoding (BINARY emits an href, BASE64 inlines the bytes).
           nullable: true
           type: string
         includeSource:
@@ -52,16 +71,14 @@ components:
           nullable: true
           type: boolean
         strategy:
-          description: Screenshot capture strategy.
-          enum:
-          - VIEWPORT
-          - FULL_PAGE_SHUTTERBUG
-          - FULL_PAGE_ASHOT
-          - FULL_PAGE_SHUTTERBUG_PAUSED
+          allOf:
+          - $ref: '#/components/schemas/ScreenshotStrategy'
+          description: Screenshot strategy (defaults to VIEWPORT)
           nullable: true
           type: string
         url:
           description: Target URL
+          pattern: \S
           type: string
         xpath:
           description: Optional XPath to locate and describe a single element
@@ -75,16 +92,24 @@ components:
       description: One-shot capture result.
       properties:
         captureId:
+          allOf:
+          - $ref: '#/components/schemas/UUID'
           description: Capture identifier usable to fetch the bytes later
-          format: uuid
           type: string
         currentUrl:
           description: URL after the load completed
           type: string
         element:
-          $ref: '#/components/schemas/ElementStateResponse'
+          allOf:
+          - $ref: '#/components/schemas/ElementStateResponse'
+          description: Resolved element state (when xpath is set)
+          nullable: true
+          type: object
         screenshot:
-          $ref: '#/components/schemas/CaptureScreenshotRef'
+          allOf:
+          - $ref: '#/components/schemas/CaptureScreenshotRef'
+          description: Screenshot reference
+          type: object
         source:
           description: Page HTML source (when include_source=true)
           nullable: true
@@ -114,20 +139,16 @@ components:
       description: Request to create a new browser session.
       properties:
         browserType:
+          allOf:
+          - $ref: '#/components/schemas/BrowserType'
           description: Browser type
           enum:
-          - chrome
-          - firefox
-          - safari
-          - ie
-          - android
-          - ios
+          - ANDROID
           - CHROME
           - FIREFOX
-          - SAFARI
           - IE
-          - ANDROID
           - IOS
+          - SAFARI
           example: CHROME
           type: string
         idleTtlSeconds:
@@ -139,16 +160,21 @@ components:
       required:
       - browserType
       type: object
+    DomRemovePreset:
+      description: DOM removal preset.
+      enum:
+      - BY_CLASS
+      - DRIFT_CHAT
+      - GDPR
+      - GDPR_MODAL
+      type: string
     DomRemoveRequest:
       description: Remove one or more DOM overlays by preset or class name.
       properties:
         preset:
-          description: DOM removal preset.
-          enum:
-          - DRIFT_CHAT
-          - GDPR_MODAL
-          - GDPR
-          - BY_CLASS
+          allOf:
+          - $ref: '#/components/schemas/DomRemovePreset'
+          description: Preset identifier
           type: string
         value:
           description: Class name (required when preset == BY_CLASS)
@@ -161,20 +187,13 @@ components:
       description: Perform a desktop action on an element.
       properties:
         action:
+          allOf:
+          - $ref: '#/components/schemas/Action'
           description: Desktop action to perform
-          enum:
-          - click
-          - doubleClick
-          - hover
-          - clickAndHold
-          - contextClick
-          - release
-          - sendKeys
-          - mouseover
-          - unknown
           type: string
         elementHandle:
           description: Element handle to act on
+          pattern: \S
           type: string
         input:
           description: Optional input (used by SEND_KEYS)
@@ -189,12 +208,12 @@ components:
       properties:
         elementHandle:
           description: Opaque handle previously returned by /element/find
+          pattern: \S
           type: string
         encoding:
-          description: Screenshot output encoding.
-          enum:
-          - BINARY
-          - BASE64
+          allOf:
+          - $ref: '#/components/schemas/PngEncoding'
+          description: Response encoding (defaults to BINARY)
           nullable: true
           type: string
       required:
@@ -202,11 +221,9 @@ components:
       type: object
     ElementStateResponse:
       description: Resolved element state including handle, visibility, attributes, and rect.
-      nullable: true
       properties:
         attributes:
           additionalProperties:
-            description: Flattened attribute map
             type: string
           description: Flattened attribute map
           type: object
@@ -220,30 +237,23 @@ components:
           description: Whether the element exists in the DOM
           type: boolean
         rect:
-          $ref: '#/components/schemas/Rect'
+          allOf:
+          - $ref: '#/components/schemas/Rect'
+          description: Element bounding rect
+          nullable: true
+          type: object
       type: object
     ElementTouchRequest:
       description: Perform a mobile touch gesture on an element.
       properties:
         action:
+          allOf:
+          - $ref: '#/components/schemas/MobileAction'
           description: Mobile action to perform
-          enum:
-          - tap
-          - doubleTap
-          - longPress
-          - swipeUp
-          - swipeDown
-          - swipeLeft
-          - swipeRight
-          - scrollUp
-          - scrollDown
-          - pinch
-          - zoom
-          - sendKeys
-          - unknown
           type: string
         elementHandle:
           description: Element handle to act on
+          pattern: \S
           type: string
         input:
           description: Optional input (used by SEND_KEYS)
@@ -261,9 +271,7 @@ components:
           example: session_not_found
           type: string
         details:
-          additionalProperties:
-            description: Optional structured details keyed by field name.
-            type: object
+          additionalProperties: {}
           description: Optional structured details keyed by field name.
           type: object
         message:
@@ -277,21 +285,22 @@ components:
       description: Uniform error envelope returned for non-2xx responses.
       properties:
         error:
-          $ref: '#/components/schemas/ErrorDetail'
+          allOf:
+          - $ref: '#/components/schemas/ErrorDetail'
+          description: Error detail payload.
+          type: object
       type: object
     ExecuteRequest:
       description: Execute arbitrary JavaScript inside the session.
       properties:
         args:
           description: Optional positional arguments passed to the script
-          items:
-            description: Optional positional arguments passed to the script
-            nullable: true
-            type: object
+          items: {}
           nullable: true
           type: array
         script:
           description: JavaScript source to run
+          pattern: \S
           type: string
       required:
       - script
@@ -309,6 +318,7 @@ components:
       properties:
         xpath:
           description: XPath expression to resolve
+          pattern: \S
           type: string
       required:
       - xpath
@@ -332,14 +342,39 @@ components:
           description: URL that was probed
           type: string
       type: object
+    Instant:
+      example: '2022-03-10T16:15:50Z'
+      format: date-time
+      type: string
+    MobileAction:
+      enum:
+      - doubleTap
+      - longPress
+      - pinch
+      - scrollDown
+      - scrollUp
+      - sendKeys
+      - swipeDown
+      - swipeLeft
+      - swipeRight
+      - swipeUp
+      - tap
+      - unknown
+      - zoom
+      type: string
+    MouseMoveMode:
+      description: Mouse move destination mode.
+      enum:
+      - OUT_OF_FRAME
+      - TO_NON_INTERACTIVE
+      type: string
     MouseMoveRequest:
       description: Move the mouse to a predefined destination.
       properties:
         mode:
-          description: Mouse move destination mode.
-          enum:
-          - OUT_OF_FRAME
-          - TO_NON_INTERACTIVE
+          allOf:
+          - $ref: '#/components/schemas/MouseMoveMode'
+          description: Mouse move mode
           type: string
         x:
           description: Target x (required when mode == TO_NON_INTERACTIVE)
@@ -365,6 +400,7 @@ components:
           type: integer
         url:
           description: Target URL
+          pattern: \S
           type: string
       required:
       - url
@@ -376,13 +412,18 @@ components:
           description: Current URL after navigation
           type: string
         status:
-          description: Result of a navigation attempt.
-          enum:
-          - LOADED
-          - TIMEOUT
-          - ERROR
+          allOf:
+          - $ref: '#/components/schemas/NavigateStatus'
+          description: Outcome of the navigation attempt
           type: string
       type: object
+    NavigateStatus:
+      description: Result of a navigation attempt.
+      enum:
+      - ERROR
+      - LOADED
+      - TIMEOUT
+      type: string
     PageSourceResponse:
       description: Current page source (HTML).
       properties:
@@ -403,6 +444,12 @@ components:
           description: Whether the page appears to be a 503 error page
           type: boolean
       type: object
+    PngEncoding:
+      description: Screenshot output encoding.
+      enum:
+      - BASE64
+      - BINARY
+      type: string
     ReadinessResponse:
       description: Readiness probe result including reachability of each upstream hub/server.
       properties:
@@ -419,13 +466,12 @@ components:
         status:
           description: Aggregate readiness status
           enum:
-          - ready
           - degraded
+          - ready
           type: string
       type: object
     Rect:
       description: Axis-aligned bounding rectangle in CSS pixels.
-      nullable: true
       properties:
         height:
           description: Rect height
@@ -444,27 +490,56 @@ components:
           format: int32
           type: integer
       type: object
+    ScreenshotBase64Response:
+      description: Base64-encoded screenshot response.
+      properties:
+        height:
+          description: Image height (px)
+          format: int32
+          type: integer
+        imageBase64:
+          description: Base64-encoded PNG bytes
+          type: string
+        width:
+          description: Image width (px)
+          format: int32
+          type: integer
+      type: object
     ScreenshotRequest:
       description: Request to capture a page screenshot.
       properties:
         encoding:
-          description: Screenshot output encoding.
-          enum:
-          - BINARY
-          - BASE64
+          allOf:
+          - $ref: '#/components/schemas/PngEncoding'
+          description: Response encoding (defaults to BINARY)
           nullable: true
           type: string
         strategy:
-          description: Screenshot capture strategy.
-          enum:
-          - VIEWPORT
-          - FULL_PAGE_SHUTTERBUG
-          - FULL_PAGE_ASHOT
-          - FULL_PAGE_SHUTTERBUG_PAUSED
+          allOf:
+          - $ref: '#/components/schemas/ScreenshotStrategy'
+          description: Capture strategy
           type: string
       required:
       - strategy
       type: object
+    ScreenshotStrategy:
+      description: Screenshot capture strategy.
+      enum:
+      - FULL_PAGE_ASHOT
+      - FULL_PAGE_SHUTTERBUG
+      - FULL_PAGE_SHUTTERBUG_PAUSED
+      - VIEWPORT
+      type: string
+    ScrollMode:
+      description: Scroll mode.
+      enum:
+      - DOWN_FULL
+      - DOWN_PERCENT
+      - TO_BOTTOM
+      - TO_ELEMENT
+      - TO_ELEMENT_CENTERED
+      - TO_TOP
+      type: string
     ScrollOffset:
       description: Current page scroll offset in CSS pixels.
       properties:
@@ -487,14 +562,9 @@ components:
           nullable: true
           type: string
         mode:
-          description: Scroll mode.
-          enum:
-          - TO_TOP
-          - TO_BOTTOM
-          - TO_ELEMENT
-          - TO_ELEMENT_CENTERED
-          - DOWN_PERCENT
-          - DOWN_FULL
+          allOf:
+          - $ref: '#/components/schemas/ScrollMode'
+          description: Scroll mode
           type: string
         percent:
           description: Percent (0-1) of viewport to scroll down (required for DOWN_PERCENT)
@@ -517,29 +587,27 @@ components:
       description: Summary of an active browser session.
       properties:
         browserType:
+          allOf:
+          - $ref: '#/components/schemas/BrowserType'
           description: Browser type
-          enum:
-          - chrome
-          - firefox
-          - safari
-          - ie
-          - android
-          - ios
           type: string
         createdAt:
+          allOf:
+          - $ref: '#/components/schemas/Instant'
           description: Instant the session was created
-          format: date-time
           type: string
         expiresAt:
+          allOf:
+          - $ref: '#/components/schemas/Instant'
           description: Instant at which the session will be reaped
-          format: date-time
           type: string
         ownerId:
-          description: Caller that owns the session (`X-Caller-Id` of the creator)
+          description: Caller that owns the session — canonical `tenant_id:sub` derived from the creator's OIDC bearer token
           type: string
         sessionId:
+          allOf:
+          - $ref: '#/components/schemas/UUID'
           description: Session identifier
-          format: uuid
           type: string
       type: object
     SessionStateResponse:
@@ -550,47 +618,58 @@ components:
           format: int64
           type: integer
         browserType:
+          allOf:
+          - $ref: '#/components/schemas/BrowserType'
           description: Browser type
-          enum:
-          - chrome
-          - firefox
-          - safari
-          - ie
-          - android
-          - ios
           type: string
         createdAt:
+          allOf:
+          - $ref: '#/components/schemas/Instant'
           description: Instant the session was created
-          format: date-time
           type: string
         currentUrl:
           description: Current URL as reported by the driver
           nullable: true
           type: string
         expiresAt:
+          allOf:
+          - $ref: '#/components/schemas/Instant'
           description: Instant at which the session will be reaped
-          format: date-time
           type: string
         idleTtlSeconds:
           description: Idle TTL in seconds
           format: int64
           type: integer
         lastUsedAt:
+          allOf:
+          - $ref: '#/components/schemas/Instant'
           description: Instant of the most recent operation that refreshed the idle clock — read-only endpoints (this one included) do not advance it
-          format: date-time
           type: string
         ownerId:
-          description: Caller that owns the session (`X-Caller-Id` of the creator)
+          description: Caller that owns the session — canonical `tenant_id:sub` derived from the creator's OIDC bearer token
           type: string
         scrollOffset:
-          $ref: '#/components/schemas/ScrollOffset'
+          allOf:
+          - $ref: '#/components/schemas/ScrollOffset'
+          description: Current scroll offset
+          nullable: true
+          type: object
         sessionId:
+          allOf:
+          - $ref: '#/components/schemas/UUID'
           description: Session identifier
-          format: uuid
           type: string
         viewport:
-          $ref: '#/components/schemas/Viewport'
+          allOf:
+          - $ref: '#/components/schemas/Viewport'
+          description: Current viewport size
+          nullable: true
+          type: object
       type: object
+    UUID:
+      format: uuid
+      pattern: '[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}'
+      type: string
     Viewport:
       description: Browser viewport size in CSS pixels.
       properties:
@@ -609,18 +688,30 @@ components:
       description: Current viewport size and scroll offset.
       properties:
         scrollOffset:
-          $ref: '#/components/schemas/ScrollOffset'
+          allOf:
+          - $ref: '#/components/schemas/ScrollOffset'
+          description: Scroll offset
+          type: object
         viewport:
-          $ref: '#/components/schemas/Viewport'
+          allOf:
+          - $ref: '#/components/schemas/Viewport'
+          description: Viewport size
+          type: object
       type: object
+  securitySchemes:
+    bearerAuth:
+      bearerFormat: JWT
+      description: OIDC-signed JWT bearer token. Required on every /v1/ request.
+      scheme: bearer
+      type: http
 info:
-  description: Standalone service that exposes Selenium/Appium browser sessions over HTTP.
+  description: Standalone service that exposes Selenium/Appium browser sessions over HTTP. Remote browser sessions for programmatic web interaction.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
   title: Browser Service
   version: v1
-openapi: 3.0.1
+openapi: 3.0.3
 paths:
   /healthz:
     get:
@@ -628,7 +719,7 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/HealthResponse'
           description: OK
@@ -641,7 +732,7 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ReadinessResponse'
           description: OK
@@ -651,14 +742,6 @@ paths:
   /v1/capture:
     post:
       operationId: capture
-      parameters:
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
       requestBody:
         content:
           application/json:
@@ -668,28 +751,30 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/CaptureResponse'
           description: OK
         '400':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
         '429':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Concurrent session cap exceeded
         '502':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream unavailable
+      security:
+      - bearerAuth: []
       summary: Capture a URL end-to-end in a single call
       tags:
       - Capture
@@ -701,69 +786,49 @@ paths:
         name: captureId
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
             image/png:
               schema:
-                format: byte
+                format: binary
                 type: string
           description: PNG bytes
         '404':
           content:
-            image/png:
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Capture not found
         '410':
           content:
-            image/png:
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Capture expired
+      security:
+      - bearerAuth: []
       summary: Fetch a deferred capture screenshot
       tags:
       - Capture
   /v1/sessions:
     get:
       operationId: listSessions
-      parameters:
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/SessionListResponse'
           description: Session list
+      security:
+      - bearerAuth: []
       summary: List active sessions
       tags:
       - Sessions
     post:
       operationId: createSession
-      parameters:
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
       requestBody:
         content:
           application/json:
@@ -773,28 +838,30 @@ paths:
       responses:
         '201':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/SessionResponse'
           description: Created
         '400':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
         '429':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Concurrent session cap exceeded
         '502':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream hub unavailable
+      security:
+      - bearerAuth: []
       summary: Create a browser session
       tags:
       - Sessions
@@ -806,24 +873,18 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '204':
           description: Closed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Close a session
       tags:
       - Sessions
@@ -834,28 +895,22 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/SessionStateResponse'
           description: Session state
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Describe a session
       tags:
       - Sessions
@@ -867,28 +922,22 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/AlertStateResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Detect the current alert, if any
       tags:
       - Alerts
@@ -900,15 +949,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -920,10 +961,12 @@ paths:
           description: Alert handled (idempotent)
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Respond to the current alert
       tags:
       - Alerts
@@ -935,15 +978,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -955,22 +990,24 @@ paths:
           description: Removed (idempotent)
         '400':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
         '409':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Mobile session (desktop required)
+      security:
+      - bearerAuth: []
       summary: Remove DOM overlays by preset or class name
       tags:
       - DOM
@@ -982,15 +1019,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1002,16 +1031,18 @@ paths:
           description: Action performed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session or element handle not found
         '409':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Mobile session (desktop required)
+      security:
+      - bearerAuth: []
       summary: Perform a desktop action on an element
       tags:
       - Elements
@@ -1023,15 +1054,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1041,16 +1064,18 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ElementStateResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Locate an element by XPath
       tags:
       - Elements
@@ -1062,15 +1087,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1081,21 +1098,18 @@ paths:
         '200':
           content:
             application/json:
-              schema:
-                type: object
+              schema: {}
             image/png:
-              schema:
-                type: object
+              schema: {}
           description: PNG bytes or base64 JSON
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            image/png:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
           description: Session or element handle not found
+      security:
+      - bearerAuth: []
       summary: Capture a screenshot of a single element
       tags:
       - Screenshots
@@ -1107,15 +1121,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1127,16 +1133,18 @@ paths:
           description: Gesture performed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session or element handle not found
         '409':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Desktop session (mobile required)
+      security:
+      - bearerAuth: []
       summary: Perform a mobile touch gesture on an element
       tags:
       - Touch
@@ -1148,15 +1156,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1166,16 +1166,18 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ExecuteResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Execute arbitrary JavaScript
       tags:
       - Script
@@ -1187,15 +1189,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1207,22 +1201,24 @@ paths:
           description: Moved
         '400':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
         '409':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Mobile session (desktop required)
+      security:
+      - bearerAuth: []
       summary: Move the mouse
       tags:
       - Mouse
@@ -1234,15 +1230,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1252,22 +1240,24 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/NavigateResponse'
           description: Navigation complete
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
         '502':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream error
+      security:
+      - bearerAuth: []
       summary: Navigate to a URL
       tags:
       - Navigation
@@ -1279,15 +1269,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1298,18 +1280,13 @@ paths:
         '200':
           content:
             application/json:
-              schema:
-                type: object
+              schema: {}
             image/png:
-              schema:
-                type: object
+              schema: {}
           description: PNG bytes or base64 JSON
         '400':
           content:
             application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-            image/png:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
@@ -1318,10 +1295,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-            image/png:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Capture a page screenshot
       tags:
       - Screenshots
@@ -1333,15 +1309,7 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       requestBody:
         content:
           application/json:
@@ -1351,22 +1319,24 @@ paths:
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ScrollOffset'
           description: OK
         '400':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session or element handle not found
+      security:
+      - bearerAuth: []
       summary: Scroll the viewport
       tags:
       - Scrolling
@@ -1378,28 +1348,22 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/PageSourceResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Get the current page source (HTML)
       tags:
       - Navigation
@@ -1411,28 +1375,22 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/PageStatusResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Get derived page status (current URL + 503 detection)
       tags:
       - Navigation
@@ -1444,62 +1402,93 @@ paths:
         name: id
         required: true
         schema:
-          format: uuid
-          type: string
-      - description: Identifies the calling client. Bound to created sessions for ownership.
-        in: header
-        name: X-Caller-Id
-        required: true
-        schema:
-          maxLength: 128
-          type: string
+          $ref: '#/components/schemas/UUID'
       responses:
         '200':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ViewportStateResponse'
           description: OK
         '404':
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Session not found
+      security:
+      - bearerAuth: []
       summary: Get current viewport size and scroll offset
       tags:
       - Scrolling
+  /wd/hub/session:
+    post:
+      operationId: wdCreateSession
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              format: binary
+              type: string
+      responses:
+        '200':
+          description: OK
+      summary: Create a new WebDriver session
+      tags:
+      - WebDriver
+  /wd/hub/session/{sessionId}:
+    delete:
+      operationId: wdDeleteSession
+      parameters:
+      - in: path
+        name: sessionId
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+      summary: Delete a WebDriver session
+      tags:
+      - WebDriver
+  /wd/hub/status:
+    get:
+      operationId: wdGetStatus
+      responses:
+        '200':
+          description: OK
+      summary: Get grid status
+      tags:
+      - WebDriver
 servers:
 - description: Internal VPC endpoint
-  url: http://browser-service.internal/v1
+  url: http://browser-service.internal
 - description: Local development
-  url: http://localhost:8080/v1
+  url: http://localhost:8080
 tags:
-- description: Page navigation and source
-  name: Navigation
+- description: Browser alert detection and response
+  name: Alerts
 - description: One-shot navigate + capture + close
   name: Capture
 - description: Direct DOM manipulation helpers
   name: DOM
+- description: Find elements and perform desktop actions
+  name: Elements
 - description: Desktop mouse operations
   name: Mouse
-- description: Viewport scrolling operations
-  name: Scrolling
+- description: Page navigation and source
+  name: Navigation
 - description: Health, readiness, metrics
   name: Ops
-- description: Find elements and perform actions on them
-  name: Elements
+- description: Page and element screenshots
+  name: Screenshots
 - description: Arbitrary JavaScript execution
   name: Script
+- description: Viewport scrolling operations
+  name: Scrolling
 - description: Session lifecycle
   name: Sessions
 - description: Mobile touch gestures
   name: Touch
-- description: Find elements and perform desktop actions
-  name: Elements
-- description: Viewport, full-page, and element screenshots
-  name: Screenshots
-- description: Page and element screenshots
-  name: Screenshots
-- description: Browser alert detection and response
-  name: Alerts
+- description: W3C WebDriver protocol proxy
+  name: WebDriver

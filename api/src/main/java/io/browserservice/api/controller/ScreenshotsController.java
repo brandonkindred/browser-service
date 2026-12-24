@@ -55,11 +55,17 @@ public class ScreenshotsController {
     @APIResponse(
         responseCode = "400",
         description = "Validation failed",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON_VALUE,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public ResponseEntity<?> capture(
       @PathVariable UUID id, @Valid @RequestBody ScreenshotRequest req) {

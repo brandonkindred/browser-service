@@ -5,6 +5,7 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -43,11 +44,17 @@ public class TouchController {
     @APIResponse(
         responseCode = "404",
         description = "Session or element handle not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "409",
         description = "Desktop session (mobile required)",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public void touch(@PathVariable UUID id, @Valid @RequestBody ElementTouchRequest req) {
     service.touch(id, callers.id(), req);

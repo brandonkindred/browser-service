@@ -74,6 +74,7 @@ quarkus:
       enabled: false
   smallrye-openapi:
     path: "/v3/api-docs"
+    auto-add-security: false
   swagger-ui:
     path: "/swagger-ui.html"
     always-include: true

@@ -1,51 +1,34 @@
 package io.browserservice.api.config;
 
+import com.looksee.browser.enums.Action;
+import com.looksee.browser.enums.AlertChoice;
+import com.looksee.browser.enums.MobileAction;
 import io.quarkus.smallrye.openapi.OpenApiFilter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.eclipse.microprofile.openapi.OASFactory;
 import org.eclipse.microprofile.openapi.OASFilter;
-import org.eclipse.microprofile.openapi.annotations.OpenAPIDefinition;
-import org.eclipse.microprofile.openapi.annotations.info.Info;
-import org.eclipse.microprofile.openapi.annotations.info.License;
-import org.eclipse.microprofile.openapi.annotations.servers.Server;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.eclipse.microprofile.openapi.models.Components;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
 import org.eclipse.microprofile.openapi.models.PathItem;
+import org.eclipse.microprofile.openapi.models.info.Info;
+import org.eclipse.microprofile.openapi.models.media.Schema;
 import org.eclipse.microprofile.openapi.models.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.models.security.SecurityScheme;
+import org.eclipse.microprofile.openapi.models.servers.Server;
 
-@OpenAPIDefinition(
-    info =
-        @Info(
-            title = "Browser Service",
-            version = "v1",
-            description =
-                "Standalone service that exposes Selenium/Appium browser sessions over HTTP. "
-                    + "Remote browser sessions for programmatic web interaction.",
-            license = @License(name = "MIT", url = "https://opensource.org/licenses/MIT")),
-    servers = {
-      @Server(url = "http://browser-service.internal/v1", description = "Internal VPC endpoint"),
-      @Server(url = "http://localhost:8080/v1", description = "Local development")
-    },
-    tags = {
-      @Tag(name = "Sessions", description = "Session lifecycle"),
-      @Tag(name = "Navigation", description = "Page navigation and source"),
-      @Tag(name = "Screenshots", description = "Viewport, full-page, and element screenshots"),
-      @Tag(name = "Elements", description = "Find elements and perform actions on them"),
-      @Tag(name = "Touch", description = "Mobile touch gestures"),
-      @Tag(name = "Scrolling", description = "Viewport scrolling operations"),
-      @Tag(name = "DOM", description = "Direct DOM manipulation helpers"),
-      @Tag(name = "Alerts", description = "Browser alert detection and response"),
-      @Tag(name = "Mouse", description = "Desktop mouse operations"),
-      @Tag(name = "Script", description = "Arbitrary JavaScript execution"),
-      @Tag(name = "Capture", description = "One-shot navigate + capture + close"),
-      @Tag(name = "Ops", description = "Health, readiness, metrics")
-    })
+/**
+ * Completes the generated spec. Info and servers are set here because {@code @OpenAPIDefinition} is
+ * only read from a JAX-RS {@code Application} class, which this service does not have. The
+ * automatic OIDC security scheme is off ({@code quarkus.smallrye-openapi.auto-add-security}): it
+ * embeds the issuer URL, so the spec would differ from run to run.
+ */
 @OpenApiFilter
 public class OpenApiConfig implements OASFilter {
 
@@ -59,6 +42,12 @@ public class OpenApiConfig implements OASFilter {
    */
   @Override
   public void filterOpenAPI(OpenAPI openApi) {
+    openApi.setInfo(info());
+    openApi.setServers(
+        List.of(
+            server("http://browser-service.internal", "Internal VPC endpoint"),
+            server("http://localhost:8080", "Local development")));
+
     Components components = openApi.getComponents();
     if (components == null) {
       components = OASFactory.createComponents();
@@ -71,6 +60,11 @@ public class OpenApiConfig implements OASFilter {
         existing == null ? new HashMap<>() : new HashMap<>(existing);
     schemes.put(BEARER_AUTH_SCHEME, bearerJwtScheme());
     components.setSecuritySchemes(schemes);
+
+    // These deserialize from their short names, but the generator lists the Java constant names.
+    useWireNames(components, Action.class, Action::getShortName);
+    useWireNames(components, AlertChoice.class, AlertChoice::toString);
+    useWireNames(components, MobileAction.class, MobileAction::getShortName);
 
     if (openApi.getPaths() == null || openApi.getPaths().getPathItems() == null) {
       return;
@@ -88,8 +82,45 @@ public class OpenApiConfig implements OASFilter {
                   continue;
                 }
                 requireBearerAuth(op);
+                requireBody(op);
               }
             });
+  }
+
+  private static <E extends Enum<E>> void useWireNames(
+      Components components, Class<E> type, Function<E, String> wireName) {
+    Map<String, Schema> schemas = components.getSchemas();
+    Schema schema = schemas == null ? null : schemas.get(type.getSimpleName());
+    if (schema != null) {
+      schema.setEnumeration(
+          Arrays.stream(type.getEnumConstants())
+              .<Object>map(wireName)
+              .collect(Collectors.toList()));
+    }
+  }
+
+  /**
+   * Marks the body of a {@code /v1/} operation as required, which the generator leaves out for
+   * Spring mappings. No {@code /v1/} operation works without its body.
+   */
+  private static void requireBody(Operation op) {
+    if (op.getRequestBody() != null) {
+      op.getRequestBody().setRequired(true);
+    }
+  }
+
+  private static Info info() {
+    return OASFactory.createInfo()
+        .title("Browser Service")
+        .version("v1")
+        .description(
+            "Standalone service that exposes Selenium/Appium browser sessions over HTTP. "
+                + "Remote browser sessions for programmatic web interaction.")
+        .license(OASFactory.createLicense().name("MIT").url("https://opensource.org/licenses/MIT"));
+  }
+
+  private static Server server(String url, String description) {
+    return OASFactory.createServer().url(url).description(description);
   }
 
   private static SecurityScheme bearerJwtScheme() {
