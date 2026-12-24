@@ -53,13 +53,12 @@ class CaptureServiceTest {
     service =
         new CaptureService(
             registry,
-            locks,
             drivers,
             cache,
             permissiveValidator(props),
             props,
             renderer(),
-            new SeleniumGuard());
+            new SessionExecutor(registry, locks, new SeleniumGuard()));
   }
 
   private static ScreenshotRenderer renderer() {
@@ -212,13 +211,12 @@ class CaptureServiceTest {
     CaptureService guarded =
         new CaptureService(
             registry,
-            locks,
             drivers,
             cache,
             blockingValidator(props),
             props,
             renderer(),
-            new SeleniumGuard());
+            new SessionExecutor(registry, locks, new SeleniumGuard()));
 
     assertThatThrownBy(
             () ->

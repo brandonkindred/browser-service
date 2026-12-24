@@ -76,13 +76,12 @@ class CaptureServiceGuardTest {
     service =
         new CaptureService(
             registry,
-            new SessionLocks(props),
             drivers,
             new CaptureScreenshotCache(props),
             new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns),
             props,
             new ScreenshotRenderer(new SimpleMeterRegistry()),
-            guard);
+            new SessionExecutor(registry, new SessionLocks(props), guard));
   }
 
   @Test
