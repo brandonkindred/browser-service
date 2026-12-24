@@ -4,6 +4,7 @@ import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumCredentials;
 import java.net.MalformedURLException;
 import java.net.URL;
+import java.time.Duration;
 import java.util.Optional;
 import org.openqa.selenium.Capabilities;
 import org.openqa.selenium.ImmutableCapabilities;
@@ -25,6 +26,9 @@ import org.slf4j.LoggerFactory;
 public final class BrowserFactory {
 
   private static Logger log = LoggerFactory.getLogger(BrowserFactory.class);
+
+  /** Selenium's own defaults until {@link #setClientTimeouts} is called. */
+  private static volatile ClientConfig baseConfig = ClientConfig.defaultConfig();
 
   private BrowserFactory() {
     // Utility class — prevent instantiation
@@ -98,22 +102,45 @@ public final class BrowserFactory {
     return driver;
   }
 
-  /** Connects to a hub, sending its credential (if any) with every command. */
-  private static RemoteWebDriver newRemoteDriver(URL hub, Capabilities capabilities) {
+  /**
+   * Sets the HTTP timeouts of Chrome and Firefox drivers created from now on. The read timeout
+   * limits each WebDriver command, including the one that creates the session.
+   *
+   * @param connectTimeout how long to wait for a connection to the hub
+   * @param readTimeout how long to wait for the hub to answer a command
+   * @throws IllegalArgumentException if either timeout is not positive
+   */
+  public static void setClientTimeouts(Duration connectTimeout, Duration readTimeout) {
+    if (!connectTimeout.isPositive() || !readTimeout.isPositive()) {
+      throw new IllegalArgumentException(
+          "Selenium timeouts must be positive: connect "
+              + connectTimeout
+              + ", read "
+              + readTimeout);
+    }
+    baseConfig =
+        ClientConfig.defaultConfig().connectionTimeout(connectTimeout).readTimeout(readTimeout);
+  }
+
+  /**
+   * The HTTP client configuration for a hub, sending its credential (if any) with every command.
+   */
+  static ClientConfig clientConfig(URL hub) {
+    ClientConfig config = baseConfig.baseUrl(hub);
     Optional<String> authorization = SeleniumCredentials.authorizationFor(hub);
     if (authorization.isEmpty()) {
-      return new RemoteWebDriver(hub, capabilities);
+      return config;
     }
-    ClientConfig config =
-        ClientConfig.defaultConfig()
-            .baseUrl(hub)
-            .withFilter(
-                next ->
-                    request -> {
-                      request.setHeader("Authorization", authorization.get());
-                      return next.execute(request);
-                    });
-    return new RemoteWebDriver(new HttpCommandExecutor(config), capabilities);
+    return config.withFilter(
+        next ->
+            request -> {
+              request.setHeader("Authorization", authorization.get());
+              return next.execute(request);
+            });
+  }
+
+  private static RemoteWebDriver newRemoteDriver(URL hub, Capabilities capabilities) {
+    return new RemoteWebDriver(new HttpCommandExecutor(clientConfig(hub)), capabilities);
   }
 
   /**
