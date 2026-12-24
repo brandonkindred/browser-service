@@ -1,7 +1,9 @@
 package io.browserservice.api.config;
 
+import io.quarkus.runtime.Startup;
 import jakarta.annotation.PreDestroy;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Disposes;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -62,6 +64,26 @@ public class WebSocketBeans {
    * to reject commands that were already accepted.
    */
   static ThreadPoolExecutor newCommandPool(int size) {
+    return newFixedPool(size, "ws-cmd-");
+  }
+
+  /**
+   * Threads that run watcher ticks, which block on WebDriver, so that the scheduler only keeps time
+   * and the idle watchdog is never delayed by a hung browser.
+   *
+   * <p>The queue needs no bound of its own: each watched session has at most one entry in it, and a
+   * cancelled poll removes its entry (see {@code SessionPoll}). FIFO order means every session gets
+   * a turn once workers free up.
+   */
+  static ThreadPoolExecutor newWatcherPool(int size) {
+    if (size < 1) {
+      throw new IllegalArgumentException(
+          "browserservice.web-socket.watcher-pool-size must be a positive integer, got " + size);
+    }
+    return newFixedPool(size, "ws-watcher-");
+  }
+
+  private static ThreadPoolExecutor newFixedPool(int size, String threadPrefix) {
     AtomicInteger counter = new AtomicInteger();
     ThreadPoolExecutor pool =
         new ThreadPoolExecutor(
@@ -71,7 +93,7 @@ public class WebSocketBeans {
             TimeUnit.SECONDS,
             new LinkedBlockingQueue<>(),
             r -> {
-              Thread t = new Thread(r, "ws-cmd-" + counter.incrementAndGet());
+              Thread t = new Thread(r, threadPrefix + counter.incrementAndGet());
               t.setDaemon(true);
               return t;
             });
@@ -85,6 +107,30 @@ public class WebSocketBeans {
   public ExecutorService webSocketCommandPool() {
     // Wrapped so injectors cannot resize or reconfigure the shared pool.
     return Executors.unconfigurableExecutorService(commandPool);
+  }
+
+  /**
+   * Created at startup so that an invalid size stops the service from starting. Exposed as the
+   * concrete type so a cancelled poll can remove its queued run.
+   */
+  @Startup
+  @Produces
+  @Singleton
+  @Named("webSocketWatcherPool")
+  public ThreadPoolExecutor webSocketWatcherPool(
+      @ConfigProperty(name = "browserservice.web-socket.watcher-pool-size", defaultValue = "20")
+          int size) {
+    return newWatcherPool(size);
+  }
+
+  /** Drops queued polls and interrupts running ones when the application stops. */
+  public void closeWatcherPool(@Disposes @Named("webSocketWatcherPool") ThreadPoolExecutor pool) {
+    pool.shutdownNow();
+    try {
+      pool.awaitTermination(2, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
   }
 
   @PreDestroy

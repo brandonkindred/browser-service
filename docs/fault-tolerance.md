@@ -89,5 +89,5 @@ The timeout is synchronous: it interrupts the request's own thread and reports t
 These paths have no breaker, bulkhead, retry or policy timeout:
 
 - **Session create and close** call WebDriver without the session lock.
-- **WS watchers** (alerts, console, navigation) use `tryDoWithLock`: they skip a poll rather than wait, and do not refresh the idle timeout. A slow poll still holds the lock while it runs.
+- **WS watchers** (alerts, console, navigation) use `tryDoWithLock`: they skip a poll rather than wait, and do not refresh the idle timeout. A slow poll still holds the lock while it runs. Polls run on their own pool, `browserservice.web-socket.watcher-pool-size` (`BROWSERSERVICE_WEB_SOCKET_WATCHER_POOL_SIZE`, default 20, the default session cap), apart from the threads that time them and the idle-connection watchdog. A hung browser holds one worker until its call returns. When every worker is busy, other sessions' events are delayed, not queued up: each session waits in line at most once. A value that is not a positive integer stops the service from starting.
 - **WebDriver proxy** forwards HTTP straight to Selenium, bounded by the Selenium read timeout.

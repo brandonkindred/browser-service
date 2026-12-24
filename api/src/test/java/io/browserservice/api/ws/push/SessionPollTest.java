@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
@@ -14,10 +17,14 @@ import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,7 +32,9 @@ import org.junit.jupiter.api.Test;
 class SessionPollTest {
 
   private final List<String> ticks = new ArrayList<>();
+  private final Set<UUID> polling = new HashSet<>();
   private ScheduledExecutorService scheduler;
+  private ThreadPoolExecutor workers;
   private Runnable pending;
   private long pendingDelay;
   private long now;
@@ -35,6 +44,15 @@ class SessionPollTest {
   @BeforeEach
   void setUp() {
     scheduler = mock(ScheduledExecutorService.class);
+    // Runs each dispatched poll inline, so a timer firing is one synchronous run.
+    workers = mock(ThreadPoolExecutor.class);
+    doAnswer(
+            inv -> {
+              inv.<Runnable>getArgument(0).run();
+              return null;
+            })
+        .when(workers)
+        .execute(any(Runnable.class));
     doAnswer(
             inv -> {
               assertThat(pending).as("only one run may be pending").isNull();
@@ -111,6 +129,46 @@ class SessionPollTest {
   }
 
   @Test
+  void pollDropsItsSlotsWhileAnEarlierPollOfTheSessionIsStillRunning() {
+    UUID sessionId = UUID.randomUUID();
+    polling.add(sessionId);
+    poll(sessionId, watcher("a", 100)).start();
+
+    runUntil(250);
+    assertThat(ticks).isEmpty();
+    assertThat(polling).containsExactly(sessionId);
+
+    polling.clear();
+    runUntil(300);
+    assertThat(ticks).containsExactly("a@300");
+    assertThat(polling).isEmpty();
+  }
+
+  @Test
+  void timerAlreadyFiringWhenCancelledDoesNotReachThePool() {
+    SessionPoll poll = poll(watcher("a", 100));
+    poll.start();
+
+    poll.cancel();
+    runUntil(500);
+
+    verify(workers).remove(poll);
+    verify(workers, never()).execute(any(Runnable.class));
+    assertThat(ticks).isEmpty();
+  }
+
+  @Test
+  void shutDownPoolEndsThePollQuietly() {
+    doThrow(new RejectedExecutionException()).when(workers).execute(any(Runnable.class));
+    poll(watcher("a", 100)).start();
+
+    runUntil(500);
+
+    assertThat(ticks).isEmpty();
+    assertThat(pending).isNull();
+  }
+
+  @Test
   void commandQueuedDuringOneWatcherGetsTheLockBeforeTheNext() throws Exception {
     EngineProperties props =
         new EngineProperties(
@@ -156,8 +214,19 @@ class SessionPollTest {
   }
 
   private SessionPoll poll(SessionEventWatcher... watchers) {
+    return poll(UUID.randomUUID(), watchers);
+  }
+
+  private SessionPoll poll(UUID sessionId, SessionEventWatcher... watchers) {
     return new SessionPoll(
-        UUID.randomUUID(), List.of(watchers), scheduler, () -> alive, () -> goneCalls++, () -> now);
+        sessionId,
+        List.of(watchers),
+        scheduler,
+        workers,
+        polling,
+        () -> alive,
+        () -> goneCalls++,
+        () -> now);
   }
 
   private void runUntil(long endMs) {

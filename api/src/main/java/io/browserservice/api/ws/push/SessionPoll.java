@@ -1,10 +1,12 @@
 package io.browserservice.api.ws.push;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -12,9 +14,16 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The single scheduled task that drives all of one session's watchers. Each run ticks the watchers
- * that are due, one after another, then schedules itself for the earliest next due time, so at most
- * one run is ever pending or executing.
+ * The single task that drives all of one session's watchers. The shared scheduler only times it:
+ * when the earliest watcher is due, the scheduler hands this task to the watcher pool, because a
+ * tick blocks on WebDriver. Each run ticks the watchers that are due, one after another, then sets
+ * the timer for the next due time, so a poll is in only one place at once: waiting on the timer,
+ * queued for a worker, or running. The pool's queue therefore holds at most one entry per watched
+ * session.
+ *
+ * <p>A detach followed by a new attach creates a second poll while the first may still be blocked
+ * in a tick. {@code polling} holds the sessions with a run in progress; a run that finds its
+ * session there drops its due slots.
  *
  * <p>Each watcher takes (or skips) the session lock on its own, so the lock is free between
  * watchers and a user command queued during one tick goes ahead of the next. A watcher that skips
@@ -29,6 +38,8 @@ final class SessionPoll implements Runnable {
   private final UUID sessionId;
   private final List<SessionEventWatcher> watchers;
   private final ScheduledExecutorService scheduler;
+  private final ThreadPoolExecutor workers;
+  private final Set<UUID> polling;
   private final BooleanSupplier sessionAlive;
   private final Runnable onSessionGone;
   private final LongSupplier nanoClock;
@@ -42,12 +53,16 @@ final class SessionPoll implements Runnable {
       UUID sessionId,
       List<SessionEventWatcher> watchers,
       ScheduledExecutorService scheduler,
+      ThreadPoolExecutor workers,
+      Set<UUID> polling,
       BooleanSupplier sessionAlive,
       Runnable onSessionGone,
       LongSupplier nanoClock) {
     this.sessionId = sessionId;
     this.watchers = List.copyOf(watchers);
     this.scheduler = scheduler;
+    this.workers = workers;
+    this.polling = polling;
     this.sessionAlive = sessionAlive;
     this.onSessionGone = onSessionGone;
     this.nanoClock = nanoClock;
@@ -66,16 +81,33 @@ final class SessionPoll implements Runnable {
     scheduleNext();
   }
 
-  /** Stops further runs. An in-flight watcher tick finishes, but no other watcher starts. */
+  /**
+   * Stops further runs and drops a queued one. An in-flight watcher tick finishes, but no other
+   * watcher starts.
+   */
   synchronized void cancel() {
     cancelled = true;
     if (pending != null) {
       pending.cancel(false);
     }
+    workers.remove(this);
+  }
+
+  /** Runs on the scheduler, so it must not block. */
+  private synchronized void dispatch() {
+    if (cancelled) {
+      return;
+    }
+    try {
+      workers.execute(this);
+    } catch (RejectedExecutionException e) {
+      log.debug("watcher poll not run session={}: watcher pool shut down", sessionId);
+    }
   }
 
   @Override
   public void run() {
+    boolean claimed = polling.add(sessionId);
     try {
       long startedAt = nanoClock.getAsLong();
       for (int i = 0; i < nextDue.length; i++) {
@@ -85,16 +117,21 @@ final class SessionPoll implements Runnable {
         if (cancelled) {
           return;
         }
-        if (!sessionAlive.getAsBoolean()) {
-          // Session has been removed (manual close or reaper). Self-cancel.
-          onSessionGone.run();
-          return;
+        if (claimed) {
+          if (!sessionAlive.getAsBoolean()) {
+            // Session has been removed (manual close or reaper). Self-cancel.
+            onSessionGone.run();
+            return;
+          }
+          tick(watchers.get(i));
         }
-        tick(watchers.get(i));
         long overdue = Math.max(0, nanoClock.getAsLong() - nextDue[i]);
         nextDue[i] += (overdue / periodNanos[i] + 1) * periodNanos[i];
       }
     } finally {
+      if (claimed) {
+        polling.remove(sessionId);
+      }
       scheduleNext();
     }
   }
@@ -121,7 +158,7 @@ final class SessionPoll implements Runnable {
       delay = Math.min(delay, due - now);
     }
     try {
-      pending = scheduler.schedule(this, Math.max(0, delay), TimeUnit.NANOSECONDS);
+      pending = scheduler.schedule(this::dispatch, Math.max(0, delay), TimeUnit.NANOSECONDS);
     } catch (RejectedExecutionException e) {
       log.debug("watcher poll not rescheduled session={}: scheduler shut down", sessionId);
     }

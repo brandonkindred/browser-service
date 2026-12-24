@@ -4,6 +4,9 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- WebSocket watcher polls run on their own pool, sized by
+  `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
+  idle-connection closes.
 - A mouse move that fails is now reported instead of returning `204`. A move whose target is outside
   the viewport returns `400 validation_failed`; other driver failures return `502`. Moves are
   relative to the current pointer position, so `OUT_OF_FRAME`, which moves up and left, fails on a
