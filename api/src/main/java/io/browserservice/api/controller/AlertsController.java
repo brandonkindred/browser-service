@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/v1/sessions/{id}")
+@RequestMapping("/v1/sessions")
 @Tag(name = "Alerts", description = "Browser alert detection and response")
 public class AlertsController {
 
@@ -36,7 +36,7 @@ public class AlertsController {
     this.callers = callers;
   }
 
-  @GetMapping("/alert")
+  @GetMapping("/{id}/alert")
   @Operation(summary = "Detect the current alert, if any", operationId = "getAlert")
   @APIResponses({
     @APIResponse(
@@ -57,7 +57,7 @@ public class AlertsController {
     return service.getAlert(id, callers.id());
   }
 
-  @PostMapping("/alert/respond")
+  @PostMapping("/{id}/alert/respond")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   @Operation(summary = "Respond to the current alert", operationId = "respondToAlert")
   @APIResponses({

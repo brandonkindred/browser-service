@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 // ElementScreenshotsController — hosting both POST methods on one class trips a
 // quarkus-spring-web path-merge bug where the second mapping fails to dispatch.
 @RestController
-@RequestMapping("/v1/sessions/{id}")
+@RequestMapping("/v1/sessions")
 @Tag(name = "Screenshots", description = "Page and element screenshots")
 public class ScreenshotsController {
 
@@ -47,7 +47,7 @@ public class ScreenshotsController {
   }
 
   @PostMapping(
-      value = "/screenshot",
+      value = "/{id}/screenshot",
       produces = {MediaType.IMAGE_PNG_VALUE, MediaType.APPLICATION_JSON_VALUE})
   @Operation(summary = "Capture a page screenshot", operationId = "captureScreenshot")
   @APIResponses({
