@@ -280,8 +280,6 @@
             <testExclude>io/browserservice/api/error/ApiExceptionsTest.java</testExclude>
             <testExclude>io/browserservice/api/error/RequestIdFilterTest.java</testExclude>
             <testExclude>io/browserservice/api/integration/SeleniumGridIT.java</testExclude>
-            <testExclude>io/browserservice/api/openapi/CallerIdSpecTest.java</testExclude>
-            <testExclude>io/browserservice/api/openapi/SpecExportTest.java</testExclude>
             <testExclude>io/browserservice/api/persistence/BrowserSessionRepositoryIT.java</testExclude>
             <!-- Uses Logback's ListAppender to assert on log lines; Quarkus uses
                  jboss-logmanager so logback isn't the SLF4J binding at runtime. -->

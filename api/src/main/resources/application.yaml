@@ -74,6 +74,16 @@ quarkus:
       enabled: false
   smallrye-openapi:
     path: "/v3/api-docs"
+    auto-add-security: false
+    info-title: "Browser Service"
+    info-version: "v1"
+    info-description: "Standalone service that exposes Selenium/Appium browser sessions\
+      \ over HTTP. Remote browser sessions for programmatic web interaction."
+    info-license-name: "MIT"
+    info-license-url: "https://opensource.org/licenses/MIT"
+    servers:
+    - "http://browser-service.internal"
+    - "http://localhost:8080"
   swagger-ui:
     path: "/swagger-ui.html"
     always-include: true

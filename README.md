@@ -230,7 +230,7 @@ graph LR
 - `pom.xml` — parent aggregator.
 - `engine/` — framework-free Selenium/Appium engine (artifactId `browser-service-engine`). Consumable as a plain jar by downstream callers that want the engine in-process.
 - `api/` — Spring Boot 3 REST layer (artifactId `browser-service-api`). Wraps the engine with `/v1/...` endpoints, session registry, screenshot caching, and ops probes.
-- `openapi/generated.yaml` — **source of truth for consumers.** Generated from the hand-written controllers + DTOs by `SpecExportTest` at build time. Regenerate with `mvn test -pl api -Dtest=SpecExportTest -Dopenapi.update=true`.
+- `openapi/generated.yaml` — **source of truth for consumers.** Generated from the hand-written controllers + DTOs by `SpecExportTest` at build time. Regenerate with `./mvnw test -pl api -am -Dtest=SpecExportTest -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.update=true`.
 - `docs/design/openapi-draft-v1.yaml` — archived pre-implementation design draft.
 - `Dockerfile` — multi-stage image (maven → layertools → eclipse-temurin:21-jre).
 
@@ -437,7 +437,7 @@ Each phase ends in a shippable, revertible state.
 Issues and PRs are welcome. Before opening a PR:
 
 - `./mvnw clean verify` is green.
-- If you touched a controller or DTO, regenerate the spec: `./mvnw test -pl api -Dtest=SpecExportTest -Dopenapi.update=true`.
+- If you touched a controller or DTO, regenerate the spec: `./mvnw test -pl api -am -Dtest=SpecExportTest -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.update=true`.
 - See [`API_TESTING.md`](API_TESTING.md) and [`TESTING.md`](TESTING.md) for the testing playbook.
 
 ## Licence

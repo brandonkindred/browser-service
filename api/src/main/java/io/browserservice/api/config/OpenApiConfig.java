@@ -7,11 +7,6 @@ import java.util.List;
 import java.util.Map;
 import org.eclipse.microprofile.openapi.OASFactory;
 import org.eclipse.microprofile.openapi.OASFilter;
-import org.eclipse.microprofile.openapi.annotations.OpenAPIDefinition;
-import org.eclipse.microprofile.openapi.annotations.info.Info;
-import org.eclipse.microprofile.openapi.annotations.info.License;
-import org.eclipse.microprofile.openapi.annotations.servers.Server;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.eclipse.microprofile.openapi.models.Components;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
@@ -19,33 +14,12 @@ import org.eclipse.microprofile.openapi.models.PathItem;
 import org.eclipse.microprofile.openapi.models.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.models.security.SecurityScheme;
 
-@OpenAPIDefinition(
-    info =
-        @Info(
-            title = "Browser Service",
-            version = "v1",
-            description =
-                "Standalone service that exposes Selenium/Appium browser sessions over HTTP. "
-                    + "Remote browser sessions for programmatic web interaction.",
-            license = @License(name = "MIT", url = "https://opensource.org/licenses/MIT")),
-    servers = {
-      @Server(url = "http://browser-service.internal/v1", description = "Internal VPC endpoint"),
-      @Server(url = "http://localhost:8080/v1", description = "Local development")
-    },
-    tags = {
-      @Tag(name = "Sessions", description = "Session lifecycle"),
-      @Tag(name = "Navigation", description = "Page navigation and source"),
-      @Tag(name = "Screenshots", description = "Viewport, full-page, and element screenshots"),
-      @Tag(name = "Elements", description = "Find elements and perform actions on them"),
-      @Tag(name = "Touch", description = "Mobile touch gestures"),
-      @Tag(name = "Scrolling", description = "Viewport scrolling operations"),
-      @Tag(name = "DOM", description = "Direct DOM manipulation helpers"),
-      @Tag(name = "Alerts", description = "Browser alert detection and response"),
-      @Tag(name = "Mouse", description = "Desktop mouse operations"),
-      @Tag(name = "Script", description = "Arbitrary JavaScript execution"),
-      @Tag(name = "Capture", description = "One-shot navigate + capture + close"),
-      @Tag(name = "Ops", description = "Health, readiness, metrics")
-    })
+/**
+ * Adds the security scheme to the generated spec. Title, license and servers come from {@code
+ * quarkus.smallrye-openapi.*} in {@code application.yaml}, which also turns off the automatic OIDC
+ * scheme: it would repeat this one and embed the deployment's issuer URL. Server URLs have no
+ * {@code /v1} suffix because the generated paths already carry it.
+ */
 @OpenApiFilter
 public class OpenApiConfig implements OASFilter {
 
