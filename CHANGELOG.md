@@ -23,10 +23,10 @@ Changes that clients or operators can notice.
   browser session, so it also applies to later page loads there, such as one started by a click.
 - `/metrics` has `bs_grid_leases_in_use{replica}`, and
   `browserservice.selenium.replica-capacity` (default 1) sets how many sessions a replica may hold.
-  `/wd/hub` sessions lease a replica; `/v1` sessions and captures do not yet.
-- `/wd/hub` session creation now goes to the replica with the fewest `/wd/hub` sessions, and fails
-  at once with `503 grid_exhausted` when every replica is at `replica-capacity`, instead of waiting
-  in a replica's queue. A replica is freed once it confirms the delete (a 2xx or 404).
+  `/v1` desktop sessions and captures and `/wd/hub` sessions lease from the same pool; when every
+  replica is full they return `503 grid_exhausted`. Mobile and BrowserStack sessions take no lease.
+- A new session goes to the replica with the fewest leases, and `/wd/hub` no longer waits in a
+  replica's queue. A `/wd/hub` replica is freed once it confirms the delete (a 2xx or 404).
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.

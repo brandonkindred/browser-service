@@ -72,6 +72,13 @@ public class SessionsController {
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
+    @APIResponse(
+        responseCode = "503",
+        description = "Every Selenium replica is at capacity",
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
   public Response create(CreateSessionRequest req) {

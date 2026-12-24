@@ -71,7 +71,8 @@ class CaptureServiceGuardTest {
     registry = new SessionRegistry(props);
     drivers = mock(DriverFactory.class);
     browser = mock(Browser.class);
-    when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
+    when(drivers.createDesktop(BrowserType.CHROME))
+        .thenReturn(DriverFactory.Desktop.unleased(browser));
     DnsResolver dns = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     service =
         new CaptureService(

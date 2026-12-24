@@ -425,6 +425,7 @@ open api/target/site/jacoco/index.html
 | `404 session_not_found` | Session was closed or never existed | Open a new one. |
 | `410 session_expired` | Idle (5 min) or absolute (30 min) TTL fired | Open a new one. |
 | `429 session_cap_exceeded` | More than 20 concurrent sessions for this caller (see `application.yaml`) | Close some. |
+| `503 grid_exhausted` on `POST /v1/sessions` or `/v1/capture` | Every Selenium replica is at `browserservice.selenium.replica-capacity` | Close a session, or add replicas to `SELENIUM_GRID_URLS`. |
 | `502 upstream_unavailable` on `POST /v1/sessions` | Selenium hub not reachable | `curl http://localhost:4444/status`; check the `selenium-chrome` container. |
 | `readyz` returns 503 | Postgres or Selenium probe failed | Inspect the JSON body — it names the failing dependency. |
 | App fails to boot with `password authentication failed` / `Connection refused` on `:5432` | Postgres is on host `:5433` from compose, but the app's default is `:5432` | Set `DATABASE_URL=jdbc:postgresql://localhost:5433/browser_service` (see § 3.A). |

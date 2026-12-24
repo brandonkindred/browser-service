@@ -60,7 +60,7 @@ abstract class AbstractHttpTest {
     device = mock(MobileDevice.class);
     when(browser.getDriver()).thenReturn(driver);
     when(device.getDriver()).thenReturn(driver);
-    when(drivers.createDesktop(any())).thenReturn(browser);
+    when(drivers.createDesktop(any())).thenReturn(DriverFactory.Desktop.unleased(browser));
     when(drivers.createMobile(any())).thenReturn(device);
   }
 
