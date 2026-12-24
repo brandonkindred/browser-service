@@ -66,7 +66,7 @@ public class ElementOperationsService {
   @Audited(value = AuditType.DOM_ACTION, action = "element.action")
   public void action(UUID sessionId, CallerId caller, ElementActionRequest req) {
     // Checked before the executor so a wrong session type is reported without waiting on the lock.
-    if (sessionService.requireOwner(sessionId, caller).record().mobile()) {
+    if (sessionService.requireOwner(sessionId, caller).mobile()) {
       throw new DesktopSessionRequiredException();
     }
     executor.runVoid(
@@ -83,7 +83,7 @@ public class ElementOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "touch.tap")
   public void touch(UUID sessionId, CallerId caller, ElementTouchRequest req) {
-    if (!sessionService.requireOwner(sessionId, caller).record().mobile()) {
+    if (!sessionService.requireOwner(sessionId, caller).mobile()) {
       throw new MobileSessionRequiredException();
     }
     executor.runVoid(

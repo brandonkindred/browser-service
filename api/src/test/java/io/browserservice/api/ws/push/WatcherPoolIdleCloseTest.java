@@ -9,6 +9,8 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.browserservice.api.testsupport.TestTokens;
 import io.browserservice.api.ws.SerialExecutor;
 import io.browserservice.api.ws.SessionSocket;
@@ -44,6 +46,8 @@ import org.openqa.selenium.WebDriver;
 @TestProfile(WatcherPoolIdleCloseTest.Profile.class)
 class WatcherPoolIdleCloseTest {
 
+  @Inject SessionStore store;
+
   private static final int SESSIONS = 4;
 
   @TestHTTPResource("/v1/ws/sessions")
@@ -61,7 +65,7 @@ class WatcherPoolIdleCloseTest {
     List<WsConnectionState> connections = new ArrayList<>();
     try {
       for (int i = 0; i < SESSIONS; i++) {
-        SessionHandle handle = blockingSession(release, blocked, tickThreads);
+        SessionHandle handle = blockingSession(store, release, blocked, tickThreads);
         registry.acquirePermit();
         registry.register(handle);
         handles.add(handle);
@@ -107,7 +111,7 @@ class WatcherPoolIdleCloseTest {
   }
 
   private static SessionHandle blockingSession(
-      CountDownLatch release, CountDownLatch blocked, Set<String> tickThreads) {
+      SessionStore store, CountDownLatch release, CountDownLatch blocked, Set<String> tickThreads) {
     Browser browser = mock(Browser.class);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
@@ -119,7 +123,8 @@ class WatcherPoolIdleCloseTest {
               release.await(30, TimeUnit.SECONDS);
               throw new NoAlertPresentException("released");
             });
-    return SessionHandle.desktop(
+    return TestSessions.desktop(
+        store,
         browser,
         CallerId.of("test-tenant", "alice"),
         BrowserType.CHROME,

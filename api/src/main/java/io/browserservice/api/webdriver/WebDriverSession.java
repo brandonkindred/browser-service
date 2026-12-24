@@ -19,9 +19,6 @@ public final class WebDriverSession implements ManagedSession {
   // Not a UUID, so it cannot take the place of a /v1 session in the registry.
   private static final String KEY_PREFIX = "wd:";
 
-  // Proxy sessions have no absolute limit. Finite, so that deadlines can still be computed.
-  private static final Duration NO_ABSOLUTE_LIMIT = Duration.ofDays(365_000);
-
   private final String wdSessionId;
   private final CallerId sessionOwner;
   private final String pinnedGridUrl;
@@ -65,7 +62,6 @@ public final class WebDriverSession implements ManagedSession {
   }
 
   /** Returns the caller who owns this session. */
-  @Override
   public CallerId owner() {
     return sessionOwner;
   }
@@ -81,25 +77,23 @@ public final class WebDriverSession implements ManagedSession {
   }
 
   /** Returns the instant when this session was created. */
-  @Override
   public Instant createdAt() {
     return created;
   }
 
   /** Returns the instant when this session was last used. */
-  @Override
   public Instant lastUsedAt() {
     return lastUsed;
   }
 
-  @Override
+  /** Returns how long the session may go unused. */
   public Duration idleTtl() {
     return idleLimit;
   }
 
-  @Override
-  public Duration absoluteTtl() {
-    return NO_ABSOLUTE_LIMIT;
+  /** When the session goes idle. Proxy sessions have no absolute limit. */
+  public Instant expiresAt() {
+    return lastUsed.plus(idleLimit);
   }
 
   @Override
@@ -122,7 +116,6 @@ public final class WebDriverSession implements ManagedSession {
   }
 
   /** Last URL navigated to, for the audit trail. */
-  @Override
   public String auditUrl() {
     return lastUrl;
   }

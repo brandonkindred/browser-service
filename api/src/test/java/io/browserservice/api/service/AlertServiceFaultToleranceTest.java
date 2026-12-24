@@ -12,6 +12,8 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -30,6 +32,8 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
 @QuarkusTest
 @TestProfile(SeleniumGuardTest.NoDbProfile.class)
 class AlertServiceFaultToleranceTest {
+
+  @Inject SessionStore store;
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
 
@@ -74,8 +78,13 @@ class AlertServiceFaultToleranceTest {
 
   private UUID register(Browser browser) {
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(60), Duration.ofSeconds(120));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(60),
+            Duration.ofSeconds(120));
     registry.acquirePermit();
     registry.register(handle);
     return handle.id();

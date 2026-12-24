@@ -1,19 +1,28 @@
 package io.browserservice.api.session;
 
+import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionBusyException;
+import io.browserservice.api.error.SessionNotFoundException;
 import jakarta.inject.Singleton;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 
+@SuppressFBWarnings(
+    value = "EI_EXPOSE_REP2",
+    justification = "Holds injected collaborators, which are shared on purpose")
 @Singleton
 public class SessionLocks {
 
   private final long lockAcquireTimeoutMs;
 
-  public SessionLocks(EngineProperties props) {
+  private final SessionStore store;
+
+  public SessionLocks(EngineProperties props, SessionStore store) {
+    this.store = store;
     this.lockAcquireTimeoutMs = props.session().lockAcquireTimeoutMs();
   }
 
@@ -29,11 +38,19 @@ public class SessionLocks {
       throw new SessionBusyException(handle.id());
     }
     try {
-      // Single, authoritative idle-refresh site. Do not add another anywhere.
-      handle.touch();
-      return work.execute(handle);
+      // Single, authoritative idle-refresh site. Do not add another anywhere. Refusing here also
+      // stops a command that was waiting when the session closed.
+      SessionRecord touched =
+          store
+              .touch(handle.id(), Instant.now())
+              .orElseThrow(() -> new SessionNotFoundException(handle.id()));
+      try {
+        return work.execute(handle);
+      } finally {
+        // The record as it was touched serves if the session closed during the work.
+        AuditContext.observeUrl(store.lookup(handle.id()).found().orElse(touched).auditUrl());
+      }
     } finally {
-      AuditContext.observeUrl(handle.auditUrl());
       handle.binding().lock().unlock();
     }
   }
@@ -53,8 +70,8 @@ public class SessionLocks {
    * without running {@code work}, when the lock is held or other threads are queued for it, so that
    * background polling yields to user commands.
    *
-   * <p>Critically, this variant does <strong>not</strong> call {@link SessionHandle#touch()}.
-   * Watcher polling must not refresh idle TTL: only real user operations keep a session alive.
+   * <p>Critically, this variant does <strong>not</strong> call {@link SessionStore#touch}. Watcher
+   * polling must not refresh idle TTL: only real user operations keep a session alive.
    */
   public <T> Optional<T> tryDoWithLock(SessionHandle handle, SessionWork<T> work) {
     ReentrantLock lock = handle.binding().lock();

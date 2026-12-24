@@ -13,8 +13,11 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.browserservice.api.ws.dto.EventFrame;
 import java.time.Duration;
 import java.util.List;
@@ -27,6 +30,8 @@ import org.openqa.selenium.UnhandledAlertException;
 import org.openqa.selenium.WebDriver;
 
 class NavigationWatcherTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   interface ScriptingDriver extends WebDriver, JavascriptExecutor {}
 
@@ -49,13 +54,15 @@ class NavigationWatcherTest {
                     180000),
                 new EngineProperties.WebSocketProps(
                     32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
-                new EngineProperties.SecurityProps(java.util.List.of())));
+                new EngineProperties.SecurityProps(java.util.List.of())),
+            store);
     broadcaster = mock(EventBroadcaster.class);
     Browser browser = mock(Browser.class);
     driver = mock(ScriptingDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             browser,
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,

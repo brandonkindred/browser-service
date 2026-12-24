@@ -15,6 +15,8 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.testsupport.TestTokens;
 import io.browserservice.api.web.JwtAuthIT;
@@ -55,6 +57,8 @@ class SessionAuditTrailTest {
 
   @Inject SessionRegistry registry;
 
+  @Inject SessionLifecycle lifecycle;
+
   private final List<String> lines = new CopyOnWriteArrayList<>();
   private final Handler capture =
       new Handler() {
@@ -86,11 +90,10 @@ class SessionAuditTrailTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn(PAGE);
-    SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    SessionRecord record = newRecord();
+    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
     registry.acquirePermit();
-    registry.register(handle);
+    lifecycle.open(record, handle);
     String session = "/v1/sessions/" + handle.id();
 
     post("alice", session + "/navigate", "{\"url\":\"" + PAGE + "\"}", 200);
@@ -153,15 +156,15 @@ class SessionAuditTrailTest {
   }
 
   @Test
-  void removingByKeyRecordsOneCloseForV1Sessions() {
+  void closingTwiceRecordsOneClose() {
     Browser browser = mock(Browser.class);
-    SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    SessionRecord record = newRecord();
+    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
     registry.acquirePermit();
-    registry.register(handle);
+    lifecycle.open(record, handle);
 
-    registry.remove(handle.key());
+    lifecycle.close(handle.id());
+    lifecycle.close(handle.id());
 
     assertThat(events(handle.key()))
         .extracting(e -> e.get("action").asText())
@@ -173,11 +176,10 @@ class SessionAuditTrailTest {
     Browser browser = mock(Browser.class);
     when(browser.getDriver()).thenReturn(mock(WebDriver.class));
     doThrow(new UnreachableBrowserException("gone")).when(browser).moveMouseOutOfFrame();
-    SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    SessionRecord record = newRecord();
+    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
     registry.acquirePermit();
-    registry.register(handle);
+    lifecycle.open(record, handle);
     try {
       post(
           "alice",
@@ -190,7 +192,7 @@ class SessionAuditTrailTest {
           .extracting(e -> e.get("outcome").asText() + " " + e.get("reason").asText())
           .containsExactly("FAILURE UnreachableBrowserException");
     } finally {
-      registry.remove(handle.id());
+      lifecycle.close(handle.id());
     }
   }
 
@@ -207,11 +209,10 @@ class SessionAuditTrailTest {
             })
         .when(browser)
         .navigateTo(anyString());
-    SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
+    SessionRecord record = newRecord();
+    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
     registry.acquirePermit();
-    registry.register(handle);
+    lifecycle.open(record, handle);
     String session = "/v1/sessions/" + handle.id();
     ExecutorService pool = Executors.newFixedThreadPool(2);
     try {
@@ -231,13 +232,18 @@ class SessionAuditTrailTest {
     } finally {
       release.countDown();
       pool.shutdownNow();
-      registry.remove(handle.id());
+      lifecycle.close(handle.id());
     }
 
     assertThat(events(handle.id().toString()))
         .filteredOn(e -> "DOM_ACTION".equals(e.get("event_type").asText()))
         .extracting(e -> e.path("target_url").asText())
         .containsExactly("http://93.184.216.34/account?token=***");
+  }
+
+  private static SessionRecord newRecord() {
+    return SessionRecord.open(
+        ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
   }
 
   private static void post(String subject, String path, String body, int status) {

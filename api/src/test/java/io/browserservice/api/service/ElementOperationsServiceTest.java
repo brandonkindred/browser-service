@@ -23,9 +23,13 @@ import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
@@ -39,6 +43,8 @@ import org.openqa.selenium.WebElement;
 
 class ElementOperationsServiceTest {
 
+  private final SessionStore store = new InMemorySessionStore();
+
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
 
@@ -50,18 +56,20 @@ class ElementOperationsServiceTest {
   void setUp() {
     EngineProperties props = props();
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     SessionService sessionService =
         new SessionService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
-            new SessionExecutor(registry, locks, new SeleniumGuard()),
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
     service =
         new ElementOperationsService(
             sessionService,
-            new SessionExecutor(registry, locks, new SeleniumGuard()),
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             new ScreenshotRenderer(new SimpleMeterRegistry()));
   }
 
@@ -294,8 +302,13 @@ class ElementOperationsServiceTest {
 
   private SessionHandle registerDesktop(Browser browser) {
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     return handle;
@@ -303,8 +316,13 @@ class ElementOperationsServiceTest {
 
   private SessionHandle registerMobile(MobileDevice device) {
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     return handle;

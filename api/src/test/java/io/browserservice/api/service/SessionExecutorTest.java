@@ -5,14 +5,20 @@ import static io.browserservice.api.service.SessionExecutor.Policy.INTERACTIVE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.error.SessionForbiddenException;
+import io.browserservice.api.error.SessionHeldElsewhereException;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLookup;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -38,6 +44,24 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
 @QuarkusTest
 @TestProfile(SeleniumGuardTest.NoDbProfile.class)
 class SessionExecutorTest {
+
+  @Inject SessionStore store;
+
+  @Test
+  void sessionHeldByAnotherPodIsNotReportedAsMissing() {
+    UUID id = UUID.randomUUID();
+    SessionRecord record =
+        SessionRecord.open(
+            ALICE, BrowserType.CHROME, Duration.ofSeconds(60), Duration.ofSeconds(60));
+    SessionStore shared = mock(SessionStore.class);
+    when(shared.lookup(id)).thenReturn(new SessionLookup.HeldElsewhere(record, "pod-b"));
+
+    assertThatThrownBy(() -> SessionExecutor.requireOwner(shared, id, ALICE))
+        .isInstanceOf(SessionHeldElsewhereException.class);
+    // Another caller learns only that it is not theirs.
+    assertThatThrownBy(() -> SessionExecutor.requireOwner(shared, id, BOB))
+        .isInstanceOf(SessionForbiddenException.class);
+  }
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
@@ -132,7 +156,7 @@ class SessionExecutorTest {
   @Test
   void refreshesTheIdleClockOncePerCommandBeforeTheWork() throws InterruptedException {
     SessionHandle handle = register();
-    Instant before = handle.lastUsedAt();
+    Instant before = TestSessions.record(store, handle).lastUsedAt();
     Thread.sleep(5);
 
     Instant during =
@@ -141,13 +165,13 @@ class SessionExecutorTest {
             ALICE,
             INTERACTIVE,
             h -> {
-              Instant seen = h.lastUsedAt();
+              Instant seen = TestSessions.record(store, h).lastUsedAt();
               sleep(5);
               return seen;
             });
 
     assertThat(during).isAfter(before);
-    assertThat(handle.lastUsedAt()).isEqualTo(during);
+    assertThat(TestSessions.record(store, handle).lastUsedAt()).isEqualTo(during);
   }
 
   @Test
@@ -194,7 +218,8 @@ class SessionExecutorTest {
 
   private SessionHandle register() {
     SessionHandle handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             ALICE,
             BrowserType.CHROME,

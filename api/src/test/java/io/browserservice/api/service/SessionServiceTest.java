@@ -21,10 +21,13 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
-import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +36,8 @@ import org.openqa.selenium.Point;
 import org.openqa.selenium.WebDriver;
 
 class SessionServiceTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
@@ -48,13 +53,19 @@ class SessionServiceTest {
   void setUp() {
     EngineProperties props = props(2);
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     drivers = mock(DriverFactory.class);
     tracker = mock(BrowserSessionTracker.class);
     guard = org.mockito.Mockito.spy(new SeleniumGuard());
     service =
         new SessionService(
-            registry, new SessionExecutor(registry, locks, guard), drivers, tracker, props);
+            new SessionLifecycle(store, registry),
+            store,
+            registry,
+            new SessionExecutor(store, registry, locks, guard),
+            drivers,
+            tracker,
+            props);
   }
 
   @Test
@@ -95,7 +106,7 @@ class SessionServiceTest {
     // One session was stored
     assertThat(registry.snapshot())
         .singleElement()
-        .extracting(handle -> handle.idleTtl().toSeconds())
+        .extracting(handle -> TestSessions.record(store, handle).idleTtl().toSeconds())
         .isEqualTo(42L);
   }
 
@@ -310,17 +321,17 @@ class SessionServiceTest {
   }
 
   @Test
-  void requireOwnerHappyPathReturnsHandle() {
+  void requireOwnerHappyPathReturnsRecord() {
     Browser browser = mockBrowserWithDriver();
     when(drivers.createDesktop(BrowserType.CHROME))
         .thenReturn(DriverFactory.Desktop.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
-    SessionHandle handle = service.requireOwner(created.sessionId(), ALICE);
+    SessionRecord session = service.requireOwner(created.sessionId(), ALICE);
 
-    assertThat(handle.id()).isEqualTo(created.sessionId());
-    assertThat(handle.owner()).isEqualTo(ALICE);
+    assertThat(session.id()).isEqualTo(created.sessionId());
+    assertThat(session.owner()).isEqualTo(ALICE);
   }
 
   @Test

@@ -25,9 +25,12 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.GridConnectorDriverFactory;
 import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
@@ -47,6 +50,8 @@ import org.openqa.selenium.WebDriverException;
  * pool, factory, registry and services; only the grid and the database are mocked.
  */
 class SessionLeaseLifecycleTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
 
@@ -102,11 +107,22 @@ class SessionLeaseLifecycleTest {
     registry = new SessionRegistry(props);
     pool = new GridPool(props, 2, meters);
     var drivers = new GridConnectorDriverFactory(connector, props, pool);
-    var executor = new SessionExecutor(registry, new SessionLocks(props), new SeleniumGuard());
-    sessions = new SessionService(registry, executor, drivers, tracker, props);
+    var executor =
+        new SessionExecutor(store, registry, new SessionLocks(props, store), new SeleniumGuard());
+    sessions =
+        new SessionService(
+            new SessionLifecycle(store, registry),
+            store,
+            registry,
+            executor,
+            drivers,
+            tracker,
+            props);
     DnsResolver publicHost = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     captures =
         new CaptureService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
             drivers,
             new CaptureScreenshotCache(props),
@@ -137,7 +153,8 @@ class SessionLeaseLifecycleTest {
 
   private void reap() throws InterruptedException {
     Thread.sleep(10);
-    new SessionReaper(registry, tracker, meters).reap();
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+        .reap();
   }
 
   @Test

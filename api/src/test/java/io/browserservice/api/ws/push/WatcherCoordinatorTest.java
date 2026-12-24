@@ -14,9 +14,12 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.browserservice.api.ws.SerialExecutor;
 import io.browserservice.api.ws.WsConnectionState;
 import io.browserservice.api.ws.WsSessionConnections;
@@ -43,6 +46,8 @@ import org.openqa.selenium.WebDriver;
 
 class WatcherCoordinatorTest {
 
+  private final SessionStore store = new InMemorySessionStore();
+
   private SessionRegistry registry;
   private SessionLocks locks;
   private WsSessionConnections connections;
@@ -58,7 +63,7 @@ class WatcherCoordinatorTest {
   void setUp() {
     EngineProperties props = props();
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     connections = new WsSessionConnections();
     broadcaster = mock(EventBroadcaster.class);
     scheduler =
@@ -80,7 +85,8 @@ class WatcherCoordinatorTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.switchTo().alert()).thenThrow(new NoAlertPresentException("no"));
     handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             browser,
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,

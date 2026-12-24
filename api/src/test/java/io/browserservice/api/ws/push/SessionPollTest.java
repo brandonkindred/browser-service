@@ -13,8 +13,11 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,6 +33,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 class SessionPollTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private final List<String> ticks = new ArrayList<>();
   private final Set<UUID> polling = new HashSet<>();
@@ -173,9 +178,10 @@ class SessionPollTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(10, 60, 5, 5000), null, null, null, null, null);
-    SessionLocks locks = new SessionLocks(props);
+    SessionLocks locks = new SessionLocks(props, store);
     SessionHandle handle =
-        SessionHandle.desktop(
+        TestSessions.desktop(
+            store,
             mock(Browser.class),
             CallerId.of("test-tenant", "alice"),
             BrowserType.CHROME,

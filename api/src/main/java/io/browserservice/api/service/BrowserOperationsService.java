@@ -26,7 +26,8 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
-import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionRecord;
+import io.browserservice.api.session.SessionStore;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
 import java.io.IOException;
@@ -47,12 +48,15 @@ public class BrowserOperationsService {
   private final UrlSafetyValidator urlValidator;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
+  private final SessionStore store;
 
   public BrowserOperationsService(
       SessionService sessionService,
       UrlSafetyValidator urlValidator,
       ScreenshotRenderer renderer,
-      SessionExecutor executor) {
+      SessionExecutor executor,
+      SessionStore store) {
+    this.store = store;
     this.sessionService = sessionService;
     this.urlValidator = urlValidator;
     this.renderer = renderer;
@@ -74,12 +78,12 @@ public class BrowserOperationsService {
             DriverOps ops = h.binding().ops();
             ops.navigateTo(req.url());
             // Under the lock, so later operations see the URL in execution order.
-            h.auditUrl(req.url());
+            store.setAuditUrl(h.id(), req.url());
             ops.waitForPageToLoad();
             return new NavigateResponse(
                 h.binding().driver().getCurrentUrl(), NavigateStatus.LOADED);
           } catch (TimeoutException e) {
-            h.auditUrl(req.url());
+            store.setAuditUrl(h.id(), req.url());
             return new NavigateResponse(safeUrl(h.binding().driver()), NavigateStatus.TIMEOUT);
           } catch (WebDriverException e) {
             // Real driver failures (UnreachableBrowserException etc.) must reach the
@@ -176,8 +180,8 @@ public class BrowserOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "dom.remove")
   public void removeDom(UUID sessionId, CallerId caller, DomRemoveRequest req) {
-    SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    if (handle.record().mobile()) {
+    SessionRecord session = sessionService.requireOwner(sessionId, caller);
+    if (session.mobile()) {
       throw new DesktopSessionRequiredException();
     }
     if (req.preset() == DomRemovePreset.BY_CLASS
@@ -201,8 +205,8 @@ public class BrowserOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "mouse.move")
   public void moveMouse(UUID sessionId, CallerId caller, MouseMoveRequest req) {
-    SessionHandle handle = sessionService.requireOwner(sessionId, caller);
-    if (handle.record().mobile()) {
+    SessionRecord session = sessionService.requireOwner(sessionId, caller);
+    if (session.mobile()) {
       throw new DesktopSessionRequiredException();
     }
     executor.runVoid(

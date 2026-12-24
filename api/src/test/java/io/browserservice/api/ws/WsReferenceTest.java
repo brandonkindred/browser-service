@@ -30,7 +30,6 @@ import io.browserservice.api.service.ScreenshotRenderer;
 import io.browserservice.api.service.SessionExecutor;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.JwtAuthIT;
@@ -218,14 +217,16 @@ class WsReferenceTest {
   @Test
   void sessionKindNotesMatchTheServices() {
     SessionService sessions = mock(SessionService.class);
-    SessionHandle handle = mock(SessionHandle.class);
-    when(sessions.requireOwner(any(), any())).thenReturn(handle);
     SessionRecord record = mock(SessionRecord.class);
-    when(handle.record()).thenReturn(record);
+    when(sessions.requireOwner(any(), any())).thenReturn(record);
     SessionExecutor executor = mock(SessionExecutor.class);
     BrowserOperationsService browser =
         new BrowserOperationsService(
-            sessions, mock(UrlSafetyValidator.class), mock(ScreenshotRenderer.class), executor);
+            sessions,
+            mock(UrlSafetyValidator.class),
+            mock(ScreenshotRenderer.class),
+            executor,
+            mock(io.browserservice.api.session.SessionStore.class));
     ElementOperationsService elements =
         new ElementOperationsService(sessions, executor, mock(ScreenshotRenderer.class));
     UUID id = UUID.randomUUID();

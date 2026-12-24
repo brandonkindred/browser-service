@@ -7,8 +7,8 @@ import io.browserservice.api.dto.NavigateStatus;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.SessionHandle;
-import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionRecord;
+import io.browserservice.api.session.SessionStore;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.inject.Instance;
 import jakarta.interceptor.AroundInvoke;
@@ -26,12 +26,12 @@ import java.util.UUID;
 public class AuditInterceptor {
 
   private final SessionAudit audit;
-  private final Instance<SessionRegistry> registry;
+  private final Instance<SessionStore> store;
 
   /** Creates the interceptor. */
-  public AuditInterceptor(SessionAudit audit, Instance<SessionRegistry> registry) {
+  public AuditInterceptor(SessionAudit audit, Instance<SessionStore> store) {
     this.audit = audit;
-    this.registry = registry;
+    this.store = store;
   }
 
   // Every failure is recorded and rethrown unchanged.
@@ -41,29 +41,29 @@ public class AuditInterceptor {
     Audited audited = context.getMethod().getAnnotation(Audited.class);
     Target target = Target.of(context.getParameters());
     // Only the owner's events may read or change the URL the session remembers.
-    SessionHandle handle = lookUpOwned(target);
+    SessionRecord session = lookUpOwned(target);
     AuditContext.takeUrl();
 
     Object result;
     try {
       result = context.proceed();
     } catch (SsrfBlockedException e) {
-      write(audited, target, handle, AuditOutcome.BLOCKED, e.reason().name());
+      write(audited, target, session, AuditOutcome.BLOCKED, e.reason().name());
       throw e;
     } catch (SessionForbiddenException e) {
-      write(audited, target, handle, AuditOutcome.DENIED, e.getClass().getSimpleName());
+      write(audited, target, session, AuditOutcome.DENIED, e.getClass().getSimpleName());
       throw e;
     } catch (Exception e) {
       // The class name only: messages can carry URLs or page content.
-      write(audited, target, handle, AuditOutcome.FAILURE, e.getClass().getSimpleName());
+      write(audited, target, session, AuditOutcome.FAILURE, e.getClass().getSimpleName());
       throw e;
     }
     if (!audited.failuresOnly()) {
       if (result instanceof NavigateResponse navigation
           && navigation.status() != NavigateStatus.LOADED) {
-        write(audited, target, handle, AuditOutcome.FAILURE, navigation.status().name());
+        write(audited, target, session, AuditOutcome.FAILURE, navigation.status().name());
       } else {
-        write(audited, target, handle, AuditOutcome.SUCCESS, null);
+        write(audited, target, session, AuditOutcome.SUCCESS, null);
       }
     }
     return result;
@@ -71,31 +71,33 @@ public class AuditInterceptor {
 
   // The URL asked for, else the one seen under the session lock, else (never locked) the current
   // one.
-  private static String urlFor(Target target, SessionHandle handle) {
+  private String urlFor(Target target, SessionRecord session) {
     String observed = AuditContext.takeUrl();
-    if (target.url != null || handle == null) {
+    if (target.url != null || session == null) {
       return target.url;
     }
     if (observed == null) {
-      return handle.record().auditUrl();
+      // As it is now, unless the session has closed since the operation began.
+      return store.get().lookup(session.id()).found().orElse(session).auditUrl();
     }
     return observed.isEmpty() ? null : observed;
   }
 
-  private SessionHandle lookUpOwned(Target target) {
+  private SessionRecord lookUpOwned(Target target) {
     if (target.sessionId == null) {
       return null;
     }
-    return registry
+    return store
         .get()
-        .find(target.sessionId)
-        .filter(handle -> handle.record().owner().equals(target.caller))
+        .lookup(target.sessionId)
+        .found()
+        .filter(session -> session.owner().equals(target.caller))
         .orElse(null);
   }
 
   private void write(
-      Audited audited, Target target, SessionHandle handle, AuditOutcome outcome, String reason) {
-    String url = urlFor(target, handle);
+      Audited audited, Target target, SessionRecord session, AuditOutcome outcome, String reason) {
+    String url = urlFor(target, session);
     String sessionId = target.sessionId == null ? null : target.sessionId.toString();
     for (AuditType type : audited.value()) {
       audit.record(type, audited.action(), outcome, target.caller, sessionId, url, reason);

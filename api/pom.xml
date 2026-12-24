@@ -118,6 +118,14 @@
       <artifactId>smallrye-jwt</artifactId>
     </dependency>
 
+    <!-- Only for @SuppressFBWarnings, which is read from the class file and not needed to run. -->
+    <dependency>
+      <groupId>com.github.spotbugs</groupId>
+      <artifactId>spotbugs-annotations</artifactId>
+      <version>${spotbugs.version}</version>
+      <scope>provided</scope>
+    </dependency>
+
     <dependency>
       <groupId>org.projectlombok</groupId>
       <artifactId>lombok</artifactId>

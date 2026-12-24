@@ -18,8 +18,11 @@ import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
@@ -41,6 +44,8 @@ import org.junit.jupiter.api.Test;
 
 /** Proxy sessions in the shared registry, and the audit events written for them. */
 class WebDriverProxyRegistryTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final CallerId BOB = CallerId.of("test-tenant", "bob");
@@ -147,7 +152,7 @@ class WebDriverProxyRegistryTest {
 
     assertThat(registry.snapshotAll())
         .singleElement()
-        .satisfies(session -> assertThat(session.owner()).isEqualTo(ALICE));
+        .satisfies(session -> assertThat(((WebDriverSession) session).owner()).isEqualTo(ALICE));
     assertThat(service.findSession(id)).isPresent();
     assertThatThrownBy(() -> service.forward("GET", id, "url", null, BOB))
         .isInstanceOf(SessionForbiddenException.class);
@@ -165,7 +170,13 @@ class WebDriverProxyRegistryTest {
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
 
     // Past its idle TTL, but not the /v1 reaper's to close.
-    new SessionReaper(registry, tracker, new SimpleMeterRegistry()).reap();
+    new SessionReaper(
+            new SessionLifecycle(store, registry),
+            store,
+            registry,
+            tracker,
+            new SimpleMeterRegistry())
+        .reap();
 
     assertThat(registry.snapshot()).isEmpty();
     assertThat(registry.size()).isZero();

@@ -18,8 +18,10 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -51,6 +53,8 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
 @TestProfile(SeleniumGuardTest.NoDbProfile.class)
 class CaptureServiceGuardTest {
 
+  @Inject SessionStore store;
+
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final int BULKHEAD_SIZE = 4;
   private static final int MAX_SESSIONS = 5;
@@ -76,13 +80,15 @@ class CaptureServiceGuardTest {
     DnsResolver dns = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     service =
         new CaptureService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
             drivers,
             new CaptureScreenshotCache(props),
             new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns),
             props,
             new ScreenshotRenderer(new SimpleMeterRegistry()),
-            new SessionExecutor(registry, new SessionLocks(props), guard));
+            new SessionExecutor(store, registry, new SessionLocks(props, store), guard));
   }
 
   @Test

@@ -39,9 +39,13 @@ import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.net.InetAddress;
@@ -59,6 +63,8 @@ import org.openqa.selenium.WebElement;
 
 class BrowserOperationsServiceTest {
 
+  private final SessionStore store = new InMemorySessionStore();
+
   private SimpleMeterRegistry meters;
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
@@ -74,11 +80,13 @@ class BrowserOperationsServiceTest {
     meters = new SimpleMeterRegistry();
     EngineProperties props = props();
     registry = new SessionRegistry(props);
-    locks = new SessionLocks(props);
+    locks = new SessionLocks(props, store);
     SessionService sessionService =
         new SessionService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
-            new SessionExecutor(registry, locks, new SeleniumGuard()),
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
@@ -88,7 +96,8 @@ class BrowserOperationsServiceTest {
             sessionService,
             urlValidator,
             new ScreenshotRenderer(meters),
-            new SessionExecutor(registry, locks, new SeleniumGuard()));
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
+            store);
   }
 
   private static UrlSafetyValidator permissiveValidator(EngineProperties props) {
@@ -232,8 +241,10 @@ class BrowserOperationsServiceTest {
     EngineProperties props = props();
     SessionService sessionService =
         new SessionService(
+            new SessionLifecycle(store, registry),
+            store,
             registry,
-            new SessionExecutor(registry, locks, new SeleniumGuard()),
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
@@ -242,7 +253,8 @@ class BrowserOperationsServiceTest {
             sessionService,
             blockingValidator(props),
             new ScreenshotRenderer(new SimpleMeterRegistry()),
-            new SessionExecutor(registry, locks, new SeleniumGuard()));
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
+            store);
 
     assertThatThrownBy(
             () -> guarded.navigate(id, ALICE, new NavigateRequest("http://internal.example", null)))
@@ -388,8 +400,13 @@ class BrowserOperationsServiceTest {
     when(browser.getDriver()).thenReturn(driver);
     when(browser.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
@@ -420,8 +437,13 @@ class BrowserOperationsServiceTest {
     when(browser.getDriver()).thenReturn(driver);
     when(browser.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
@@ -439,8 +461,13 @@ class BrowserOperationsServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     WebElement element = mock(WebElement.class);
@@ -508,8 +535,13 @@ class BrowserOperationsServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
 
@@ -524,8 +556,13 @@ class BrowserOperationsServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
 
@@ -540,8 +577,13 @@ class BrowserOperationsServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
 
@@ -556,8 +598,13 @@ class BrowserOperationsServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScrollOffset()).thenReturn(new Point(0, 0));
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
 
@@ -806,8 +853,13 @@ class BrowserOperationsServiceTest {
 
   private UUID register(Browser browser) {
     SessionHandle handle =
-        SessionHandle.desktop(
-            browser, ALICE, BrowserType.CHROME, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.desktop(
+            store,
+            browser,
+            ALICE,
+            BrowserType.CHROME,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     return handle.id();
@@ -815,8 +867,13 @@ class BrowserOperationsServiceTest {
 
   private UUID registerMobile(MobileDevice device) {
     SessionHandle handle =
-        SessionHandle.mobile(
-            device, ALICE, BrowserType.ANDROID, Duration.ofSeconds(30), Duration.ofSeconds(60));
+        TestSessions.mobile(
+            store,
+            device,
+            ALICE,
+            BrowserType.ANDROID,
+            Duration.ofSeconds(30),
+            Duration.ofSeconds(60));
     registry.acquirePermit();
     registry.register(handle);
     return handle.id();

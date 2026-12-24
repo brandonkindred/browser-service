@@ -1,6 +1,5 @@
 package io.browserservice.api.session;
 
-import io.browserservice.api.audit.AuditedRegistry;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
@@ -14,7 +13,8 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * In-memory registry of live browser sessions for the current JVM.
+ * In-memory registry of the live browser drivers of the current JVM. The metadata of {@code /v1}
+ * sessions is in {@link SessionStore}; {@link SessionLifecycle} keeps the two in step.
  *
  * <p>State lives entirely on the heap: a {@link ConcurrentHashMap} of {@link ManagedSession}s plus
  * a {@link Semaphore} that enforces the per-pod concurrent-session cap. A {@link SessionHandle}
@@ -71,7 +71,6 @@ public class SessionRegistry {
     capacity.release();
   }
 
-  @AuditedRegistry
   public void register(ManagedSession session) {
     sessions.put(session.key(), session);
   }
@@ -138,12 +137,10 @@ public class SessionRegistry {
   /** Removes and closes a {@code /v1} session. Leaves any other kind of session alone. */
   public boolean remove(UUID id) {
     String key = id.toString();
-    // Audited by remove(String), which this self-invocation is also intercepted by.
     return sessions.get(key) instanceof SessionHandle && remove(key);
   }
 
   /** Removes and closes a session of any kind, giving back its permit if this call closed it. */
-  @AuditedRegistry
   public boolean remove(String key) {
     ManagedSession session = sessions.remove(key);
     if (session == null) {
