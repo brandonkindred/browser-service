@@ -331,15 +331,6 @@ public class BrowserTest {
   }
 
   @Test
-  public void testNavigateToWithWaitException() {
-    // When waitForPageToLoad throws, navigateTo should still succeed
-    when(driver.executeScript("return document.readyState"))
-        .thenThrow(new org.openqa.selenium.WebDriverException("timeout"));
-    assertDoesNotThrow(() -> browser.navigateTo("http://example.com"));
-    verify(driver).get("http://example.com");
-  }
-
-  @Test
   public void testExtractAttributesWithSpecialCharsInName() {
     List<List<String>> attrs = new ArrayList<>();
     attrs.add(List.of("data-val", "test"));

@@ -3,8 +3,10 @@ package io.browserservice.api.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.withSettings;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
@@ -141,6 +143,37 @@ class BrowserOperationsServiceTest {
     NavigateResponse resp =
         service.navigate(id, ALICE, new NavigateRequest("https://example.com", null));
     assertThat(resp.status()).isEqualTo(NavigateStatus.TIMEOUT);
+  }
+
+  @Test
+  void navigateToPageThatNeverLoadsWaitsOnce() {
+    WebDriver driver =
+        mock(WebDriver.class, withSettings().extraInterfaces(JavascriptExecutor.class));
+    WebDriver.Options options = mock(WebDriver.Options.class);
+    WebDriver.Timeouts timeouts = mock(WebDriver.Timeouts.class);
+    when(driver.manage()).thenReturn(options);
+    when(options.timeouts()).thenReturn(timeouts);
+    when(driver.getCurrentUrl()).thenReturn("https://example.com");
+    org.mockito.Mockito.doThrow(new TimeoutException("slow"))
+        .when(driver)
+        .get("https://example.com");
+    // The engine reads the viewport size when the session is created.
+    when(((JavascriptExecutor) driver)
+            .executeScript(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(Object[].class)))
+        .thenReturn("100");
+    // A real engine session, so that waits are counted across both layers.
+    UUID id = register(new Browser(driver, "chrome"));
+    org.mockito.Mockito.clearInvocations(driver);
+
+    NavigateResponse resp =
+        service.navigate(id, ALICE, new NavigateRequest("https://example.com", null));
+
+    assertThat(resp.status()).isEqualTo(NavigateStatus.TIMEOUT);
+    verify(timeouts).pageLoadTimeout(Duration.ofSeconds(30));
+    verify(driver).get("https://example.com");
+    verify((JavascriptExecutor) driver, never()).executeScript("return document.readyState");
   }
 
   @Test
