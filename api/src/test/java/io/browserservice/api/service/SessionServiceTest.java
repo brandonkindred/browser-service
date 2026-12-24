@@ -40,6 +40,7 @@ class SessionServiceTest {
   private SessionLocks locks;
   private DriverFactory drivers;
   private BrowserSessionTracker tracker;
+  private SeleniumGuard guard;
   private SessionService service;
 
   @BeforeEach
@@ -49,7 +50,10 @@ class SessionServiceTest {
     locks = new SessionLocks(props);
     drivers = mock(DriverFactory.class);
     tracker = mock(BrowserSessionTracker.class);
-    service = new SessionService(registry, locks, drivers, tracker, props);
+    guard = org.mockito.Mockito.spy(new SeleniumGuard());
+    service =
+        new SessionService(
+            registry, new SessionExecutor(registry, locks, guard), drivers, tracker, props);
   }
 
   @Test
@@ -184,6 +188,18 @@ class SessionServiceTest {
     assertThat(state.expiresAt())
         .as("expiresAt is min(lastUsedAt + idleTtl, createdAt + absoluteTtl)")
         .isEqualTo(state.lastUsedAt().plusSeconds(state.idleTtlSeconds()));
+  }
+
+  @Test
+  void describeRunsUnderTheInteractiveGuard() {
+    Browser browser = mockBrowserWithDriver();
+    when(drivers.createDesktop(BrowserType.CHROME)).thenReturn(browser);
+    SessionResponse created =
+        service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
+
+    service.describe(created.sessionId(), ALICE);
+
+    verify(guard).execute(org.mockito.ArgumentMatchers.any());
   }
 
   @Test

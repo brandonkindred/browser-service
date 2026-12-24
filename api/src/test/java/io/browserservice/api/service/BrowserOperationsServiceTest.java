@@ -76,7 +76,7 @@ class BrowserOperationsServiceTest {
     SessionService sessionService =
         new SessionService(
             registry,
-            locks,
+            new SessionExecutor(registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
@@ -84,10 +84,9 @@ class BrowserOperationsServiceTest {
     service =
         new BrowserOperationsService(
             sessionService,
-            locks,
             urlValidator,
-            new SeleniumGuard(),
-            new ScreenshotRenderer(meters));
+            new ScreenshotRenderer(meters),
+            new SessionExecutor(registry, locks, new SeleniumGuard()));
   }
 
   private static UrlSafetyValidator permissiveValidator(EngineProperties props) {
@@ -201,17 +200,16 @@ class BrowserOperationsServiceTest {
     SessionService sessionService =
         new SessionService(
             registry,
-            locks,
+            new SessionExecutor(registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
     BrowserOperationsService guarded =
         new BrowserOperationsService(
             sessionService,
-            locks,
             blockingValidator(props),
-            new SeleniumGuard(),
-            new ScreenshotRenderer(new SimpleMeterRegistry()));
+            new ScreenshotRenderer(new SimpleMeterRegistry()),
+            new SessionExecutor(registry, locks, new SeleniumGuard()));
 
     assertThatThrownBy(
             () -> guarded.navigate(id, ALICE, new NavigateRequest("http://internal.example", null)))

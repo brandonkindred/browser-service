@@ -22,8 +22,8 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * screenshots, user JS). Callers apply a {@link WebDriverRetryPolicies} policy to the public
  * service method when appropriate.
  *
- * <p><strong>Not covered:</strong> {@code SessionService}, the WS watchers and the WebDriver proxy
- * do not run under this guard.
+ * <p><strong>Not covered:</strong> session create and close, the WS watchers and the WebDriver
+ * proxy do not run under this guard.
  *
  * <p>Timeouts, retries, bulkheads and their limitations are described in {@code
  * docs/fault-tolerance.md}.

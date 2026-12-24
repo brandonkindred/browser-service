@@ -12,10 +12,10 @@ import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.dto.Viewport;
 import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
-import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import java.time.Duration;
 import java.util.List;
@@ -33,7 +33,7 @@ public class SessionService {
   private static final Logger log = LoggerFactory.getLogger(SessionService.class);
 
   private final SessionRegistry registry;
-  private final SessionLocks locks;
+  private final SessionExecutor executor;
   private final DriverFactory drivers;
   private final BrowserSessionTracker tracker;
   private final Duration defaultIdleTtl;
@@ -41,12 +41,12 @@ public class SessionService {
 
   public SessionService(
       SessionRegistry registry,
-      SessionLocks locks,
+      SessionExecutor executor,
       DriverFactory drivers,
       BrowserSessionTracker tracker,
       EngineProperties props) {
     this.registry = registry;
-    this.locks = locks;
+    this.executor = executor;
     this.drivers = drivers;
     this.tracker = tracker;
     this.defaultIdleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
@@ -90,8 +90,7 @@ public class SessionService {
   }
 
   public SessionStateResponse describe(UUID id, CallerId caller) {
-    SessionHandle handle = requireOwner(id, caller);
-    return locks.doWithLock(handle, this::toStateLocked);
+    return executor.run(id, caller, Policy.INTERACTIVE, this::toStateLocked);
   }
 
   @Audited(value = AuditType.CLOSE, action = "session.close", failuresOnly = true)
