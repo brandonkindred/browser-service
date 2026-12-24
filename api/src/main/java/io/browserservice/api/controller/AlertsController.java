@@ -5,7 +5,13 @@ import io.browserservice.api.dto.AlertStateResponse;
 import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.AlertService;
 import io.browserservice.api.web.CallerContext;
+import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -14,17 +20,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
 
-@RestController
-@RequestMapping("/v1/sessions/{id}")
+@Path("/v1/sessions/{id}")
 @Tag(name = "Alerts", description = "Browser alert detection and response")
 public class AlertsController {
 
@@ -36,7 +33,9 @@ public class AlertsController {
     this.callers = callers;
   }
 
-  @GetMapping("/alert")
+  @GET
+  @Path("/alert")
+  @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Detect the current alert, if any", operationId = "getAlert")
   @APIResponses({
     @APIResponse(
@@ -53,12 +52,13 @@ public class AlertsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public AlertStateResponse getAlert(@PathVariable UUID id) {
+  public AlertStateResponse getAlert(@PathParam("id") UUID id) {
     return service.getAlert(id, callers.id());
   }
 
-  @PostMapping("/alert/respond")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @POST
+  @Path("/alert/respond")
+  @ContentTypeRequired
   @Operation(summary = "Respond to the current alert", operationId = "respondToAlert")
   @APIResponses({
     @APIResponse(responseCode = "204", description = "Alert handled (idempotent)"),
@@ -70,7 +70,7 @@ public class AlertsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void respond(@PathVariable UUID id, @Valid @RequestBody AlertRespondRequest req) {
+  public void respond(@PathParam("id") UUID id, @Valid AlertRespondRequest req) {
     service.respond(id, callers.id(), req);
   }
 }

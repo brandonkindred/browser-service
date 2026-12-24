@@ -6,7 +6,12 @@ import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.web.CallerContext;
+import io.browserservice.api.web.ContentTypeRequired;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -15,16 +20,10 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import org.springframework.web.bind.annotation.RestController;
 
-@RestController
-@RequestMapping("/v1/sessions/{id}/element")
+// Not "/v1/sessions/{id}/element": a class with that path would take every request under it, and
+// ScreenshotsController's /element/screenshot would answer 404.
+@Path("/v1/sessions/{id}")
 @Tag(name = "Elements", description = "Find elements and perform desktop actions")
 public class ElementsController {
 
@@ -36,7 +35,10 @@ public class ElementsController {
     this.callers = callers;
   }
 
-  @PostMapping("/find")
+  @POST
+  @Path("/element/find")
+  @ContentTypeRequired
+  @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Locate an element by XPath", operationId = "findElement")
   @APIResponses({
     @APIResponse(
@@ -53,13 +55,13 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public ElementStateResponse find(
-      @PathVariable UUID id, @Valid @RequestBody FindElementRequest req) {
+  public ElementStateResponse find(@PathParam("id") UUID id, @Valid FindElementRequest req) {
     return service.find(id, callers.id(), req);
   }
 
-  @PostMapping("/action")
-  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @POST
+  @Path("/element/action")
+  @ContentTypeRequired
   @Operation(
       summary = "Perform a desktop action on an element",
       operationId = "performElementAction")
@@ -80,7 +82,7 @@ public class ElementsController {
                 mediaType = MediaType.APPLICATION_JSON,
                 schema = @Schema(implementation = ErrorResponse.class)))
   })
-  public void action(@PathVariable UUID id, @Valid @RequestBody ElementActionRequest req) {
+  public void action(@PathParam("id") UUID id, @Valid ElementActionRequest req) {
     service.action(id, callers.id(), req);
   }
 }
