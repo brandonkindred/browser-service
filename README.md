@@ -288,6 +288,8 @@ Your code  ──RemoteWebDriver──▶  browser-service /wd/hub  ──▶  S
 
 The proxy authenticates your request, enforces the per-caller session cap, then forwards every W3C WebDriver command to the underlying Selenium Grid. Session ownership is tracked so one caller cannot interfere with another's sessions.
 
+Each session takes a slot on one replica in `SELENIUM_GRID_URLS` until the replica confirms that the browser is gone. A replica holds `browserservice.selenium.replica-capacity` sessions (default 1); when all are full, a new session fails with `503 grid_exhausted`.
+
 ### Authentication
 
 The `/wd/hub` endpoint uses **API keys** instead of OIDC JWTs (Selenium clients can't set arbitrary headers on a WebDriver session). Two mechanisms are supported:

@@ -33,7 +33,7 @@ class WebDriverAuditOrderingTest {
 
   @Test
   void overlappingCommandRecordsThePageTheNavigationLoaded() throws Exception {
-    final WebDriverSession session = new WebDriverSession("wd-1", ALICE, "http://grid");
+    final WebDriverSession session = new WebDriverSession("wd-1", ALICE, "http://grid", null);
     final CountDownLatch navigating = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     WebDriverProxyResource resource = new WebDriverProxyResource();

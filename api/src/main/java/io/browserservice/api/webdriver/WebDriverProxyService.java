@@ -2,6 +2,7 @@ package io.browserservice.api.webdriver;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.audit.AuditOutcome;
 import io.browserservice.api.audit.AuditType;
@@ -10,6 +11,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
@@ -21,6 +23,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
@@ -28,19 +31,23 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Proxies W3C WebDriver protocol requests to the underlying Selenium Grid. Tracks sessions by
  * mapping the grid's WebDriver session ID to the caller who created it, enforcing auth and quotas.
+ *
+ * <p>Each tracked session holds a {@link GridPool.Lease} on the replica that runs its browser. The
+ * lease is given back when the create fails or the grid shows that the browser is gone, and is kept
+ * while a delete is unconfirmed.
  */
 @Singleton
 public class WebDriverProxyService {
 
   private static final Logger log = LoggerFactory.getLogger(WebDriverProxyService.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
+  private static final SecureRandom RANDOM = new SecureRandom();
 
   private final String[] gridBaseUrls;
   private final HttpClient httpClient;
@@ -49,15 +56,17 @@ public class WebDriverProxyService {
   private final Runnable releasePermit;
   private final Duration readTimeout;
   private final Duration sessionIdleTtl;
-  private final AtomicInteger urlIndex = new AtomicInteger();
+  private final GridPool gridPool;
 
   // Field injection, so tests can build the service without one.
   @Inject SessionAudit audit;
 
   private final CapabilityGuard capabilityGuard = new CapabilityGuard();
 
-  /** Constructs the proxy service from configuration and the shared session registry. */
-  public WebDriverProxyService(EngineProperties props, SessionRegistry sessionRegistry) {
+  /** Constructs the proxy service from configuration, the session registry and the grid pool. */
+  public WebDriverProxyService(
+      EngineProperties props, SessionRegistry sessionRegistry, GridPool gridPool) {
+    this.gridPool = gridPool;
     String urls = props.selenium().urls();
     this.gridBaseUrls =
         java.util.Arrays.stream(urls.split(","))
@@ -89,17 +98,19 @@ public class WebDriverProxyService {
     byte[] checked = capabilityGuard.sanitize(body);
     acquirePermit.run();
 
-    boolean shouldRelease = true;
+    GridPool.Lease lease = null;
+    boolean tracked = false;
     try {
-      String selectedUrl = selectGridUrl();
-      ProxyResponse response = forwardToUrl(selectedUrl, "POST", "/session", checked);
+      lease = gridPool.acquire();
+      String gridUrl = normalizeGridUrl(lease.url());
+      ProxyResponse response = forwardToUrl(gridUrl, "POST", "/session", checked);
 
       if (response.statusCode() >= 200 && response.statusCode() < 300) {
         String wdSessionId = extractSessionId(response.body());
         if (wdSessionId != null) {
-          WebDriverSession wdSession = new WebDriverSession(wdSessionId, caller, selectedUrl);
+          WebDriverSession wdSession = new WebDriverSession(wdSessionId, caller, gridUrl, lease);
           wdSessions.put(wdSessionId, wdSession);
-          shouldRelease = false;
+          tracked = true;
           log.info(
               "WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
         } else {
@@ -111,7 +122,11 @@ public class WebDriverProxyService {
 
       return response;
     } finally {
-      if (shouldRelease) {
+      // Once tracked, the session owns the permit and the lease.
+      if (!tracked) {
+        if (lease != null) {
+          lease.release();
+        }
         releasePermit.run();
       }
     }
@@ -135,10 +150,10 @@ public class WebDriverProxyService {
     ProxyResponse response = forwardToUrl(session.gridUrl(), method, path, body);
 
     if ("DELETE".equalsIgnoreCase(method) && (subPath == null || subPath.isEmpty())) {
-      if (response.statusCode() < 500) {
-        if (wdSessions.remove(wdSessionId) != null) {
-          releasePermit.run();
-        }
+      if (confirmsDelete(response.statusCode())) {
+        // Released even if the reaper has taken the entry: the browser is gone either way.
+        session.lease().release();
+        removeSession(wdSessionId);
         log.info("WebDriver session deleted: wdSessionId={}", wdSessionId);
       } else {
         log.warn(
@@ -146,6 +161,9 @@ public class WebDriverProxyService {
             response.statusCode(),
             session.webdriverSessionId());
       }
+    } else if (endedBrowser(method, subPath, response)) {
+      // The session stays tracked, so that the client's quit still reaches the grid.
+      session.lease().release();
     }
 
     return response;
@@ -153,7 +171,9 @@ public class WebDriverProxyService {
 
   /** Forwards the grid status request (no auth required for this endpoint). */
   public ProxyResponse forwardStatus() {
-    return forwardToUrl(selectGridUrl(), "GET", "/status", null);
+    // Takes no lease, so that status still answers when the pool is full.
+    String gridUrl = gridBaseUrls[RANDOM.nextInt(gridBaseUrls.length)];
+    return forwardToUrl(gridUrl, "GET", "/status", null);
   }
 
   /** Looks up a tracked WebDriver session by its grid session ID. */
@@ -163,8 +183,9 @@ public class WebDriverProxyService {
 
   /** Removes a tracked session without forwarding a delete to the grid. */
   public void removeSession(String wdSessionId) {
-    if (wdSessions.remove(wdSessionId) != null) {
-      releasePermit.run();
+    WebDriverSession session = wdSessions.remove(wdSessionId);
+    if (session != null) {
+      free(session);
     }
   }
 
@@ -190,7 +211,7 @@ public class WebDriverProxyService {
         continue;
       }
       if (deleteGridSession(session)) {
-        releasePermit.run();
+        free(session);
         recordExpiry(session);
         log.info("reaped idle WebDriver session: wdSessionId={}", entry.getKey());
       } else {
@@ -199,6 +220,38 @@ public class WebDriverProxyService {
             "grid delete failed for idle session; re-inserted for retry: wdSessionId={}",
             entry.getKey());
       }
+    }
+  }
+
+  // Only for whoever took the session out of wdSessions, so the permit is released once.
+  private void free(WebDriverSession session) {
+    session.lease().release();
+    releasePermit.run();
+  }
+
+  // Anything else, such as a proxy refusing the request, leaves the browser possibly running.
+  private static boolean confirmsDelete(int status) {
+    return status >= 200 && status < 300 || status == 404;
+  }
+
+  // W3C: closing the last window ends the session, and "invalid session id" means there is none.
+  private static boolean endedBrowser(String method, String subPath, ProxyResponse response) {
+    int status = response.statusCode();
+    if (status == 404) {
+      return "invalid session id".equals(value(response.body()).path("error").textValue());
+    }
+    if (status == 200 && "DELETE".equalsIgnoreCase(method) && "window".equals(subPath)) {
+      JsonNode handles = value(response.body());
+      return handles.isArray() && handles.isEmpty();
+    }
+    return false;
+  }
+
+  private static JsonNode value(byte[] responseBody) {
+    try {
+      return MAPPER.readTree(responseBody).path("value");
+    } catch (IOException e) {
+      return MissingNode.getInstance();
     }
   }
 
@@ -215,12 +268,15 @@ public class WebDriverProxyService {
     }
   }
 
+  // The caller has untracked the session, so any failure must be reported, not thrown, or the
+  // permit and lease would never be released.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private boolean deleteGridSession(WebDriverSession session) {
     try {
       ProxyResponse resp =
           forwardToUrl(
               session.gridUrl(), "DELETE", "/session/" + session.webdriverSessionId(), null);
-      if (resp.statusCode() >= 500) {
+      if (!confirmsDelete(resp.statusCode())) {
         log.warn(
             "grid returned {} for DELETE during reap: wdSessionId={}",
             resp.statusCode(),
@@ -228,7 +284,7 @@ public class WebDriverProxyService {
         return false;
       }
       return true;
-    } catch (UpstreamUnavailableException e) {
+    } catch (RuntimeException e) {
       log.warn(
           "failed to delete grid session during reap: wdSessionId={} error={}",
           session.webdriverSessionId(),
@@ -248,10 +304,6 @@ public class WebDriverProxyService {
           UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
     }
     return session;
-  }
-
-  private String selectGridUrl() {
-    return gridBaseUrls[Math.floorMod(urlIndex.getAndIncrement(), gridBaseUrls.length)];
   }
 
   private ProxyResponse forwardToUrl(String baseUrl, String method, String path, byte[] body) {
