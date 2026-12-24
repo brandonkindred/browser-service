@@ -44,7 +44,7 @@ Only `UnreachableBrowserException`, `NoSuchSessionException` and `UpstreamUnavai
 
 ## Session executor
 
-`SessionExecutor` runs a command with the lock ahead of the guard. It replaces the layout above as operations move onto it; no service uses it yet.
+`SessionExecutor` runs a command with the lock ahead of the guard. It replaces the layout above as operations move onto it.
 
 ```mermaid
 flowchart LR
