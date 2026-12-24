@@ -5,12 +5,14 @@ import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
 import io.quarkus.runtime.StartupEvent;
+import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Named;
+import jakarta.inject.Singleton;
 import java.time.Duration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
-@Configuration
+@ApplicationScoped
 public class EngineConfig {
 
   private final EngineProperties props;
@@ -19,7 +21,9 @@ public class EngineConfig {
     this.props = props;
   }
 
-  @Bean
+  @Produces
+  @Singleton
+  @Named
   public SeleniumProperties seleniumProperties() {
     var sp = new SeleniumProperties();
     sp.setUrls(props.selenium().urls());
@@ -30,7 +34,9 @@ public class EngineConfig {
     return sp;
   }
 
-  @Bean
+  @Produces
+  @Singleton
+  @Named
   public AppiumProperties appiumProperties() {
     var ap = new AppiumProperties();
     ap.setUrls(props.appium().urls());
@@ -42,7 +48,9 @@ public class EngineConfig {
     return ap;
   }
 
-  @Bean
+  @Produces
+  @Singleton
+  @Named
   public BrowserStackProperties browserStackProperties() {
     var bs = new BrowserStackProperties();
     bs.setUsername(props.browserstack().username());
