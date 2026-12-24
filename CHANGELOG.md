@@ -11,6 +11,10 @@ Changes that clients or operators can notice.
   belongs) returns `400 validation_failed` in the standard error envelope.
 - REST names a nested field in `details.fields` by its full path, as the WebSocket API does. No
   current request has a nested field with a constraint.
+- A deploy no longer marks live sessions as failed. Instead of expiring every `ACTIVE`
+  `browser_sessions` row at startup, the service now expires only rows whose lease has lapsed, at
+  startup and every minute. Rows written without a lease are expired two minutes after their
+  `expires_at`.
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.
