@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- A WebSocket command frame with no `op` is answered with `unknown_op` (with an empty
+  `details.op`). It used to be answered with `internal_error`.
 - `GET /v1/capture/{captureId}/screenshot` with a `captureId` that is not a UUID returns
   `400 validation_failed` with `details.fields.capture_id`, as the WebSocket API does. It used to
   return `404 route_not_found`.

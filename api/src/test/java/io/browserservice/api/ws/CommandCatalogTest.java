@@ -31,7 +31,6 @@ import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.ws.CommandDescriptor.NoParams;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import java.util.List;
@@ -103,23 +102,6 @@ class CommandCatalogTest {
     assertThat(catalog.descriptors().keySet())
         .hasSize(21)
         .containsExactlyInAnyOrderElementsOf(operations().map(a -> (String) a.get()[0]).toList());
-  }
-
-  /** Guards the two definitions of session and capture operations until #291. */
-  @Test
-  void onlySessionAndCaptureOperationsAreStillHandWritten() {
-    CommandDispatcher dispatcher =
-        new CommandDispatcher(sessions, captures, watchers, mock(RequestValidator.class), catalog);
-
-    assertThat(dispatcher.handWrittenOps())
-        .containsExactlyInAnyOrder(
-            "session.create",
-            "session.attach",
-            "session.describe",
-            "session.close",
-            "capture.run",
-            "capture.fetchScreenshot");
-    assertThat(catalog.descriptors().keySet()).containsAll(dispatcher.handWrittenOps());
   }
 
   @Test

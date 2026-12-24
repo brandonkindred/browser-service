@@ -1,13 +1,20 @@
 package io.browserservice.api.ws;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
 
+import io.browserservice.api.error.SessionForbiddenException;
+import io.browserservice.api.service.SessionService;
 import io.browserservice.api.testsupport.TestTokens;
+import io.quarkus.test.InjectMock;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.quarkus.test.junit.mockito.MockitoConfig;
 import io.quarkus.test.oidc.server.OidcWiremockTestResource;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -15,6 +22,7 @@ import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -32,6 +40,10 @@ import org.junit.jupiter.api.Test;
 @QuarkusTestResource(OidcWiremockTestResource.class)
 @TestProfile(SessionSocketTest.WiringProfile.class)
 class SessionSocketTest {
+
+  @InjectMock
+  @MockitoConfig(convertScopes = true)
+  SessionService sessions;
 
   @TestHTTPResource("/v1/ws/sessions")
   URI httpUri;
@@ -142,6 +154,53 @@ class SessionSocketTest {
     } finally {
       socket.sendClose(WebSocket.NORMAL_CLOSURE, "test_done").get(2, TimeUnit.SECONDS);
     }
+  }
+
+  @Test
+  void frameWithoutOpIsAnUnknownOp() throws Exception {
+    HttpClient client = HttpClient.newHttpClient();
+    TextCollectingListener listener = new TextCollectingListener();
+    WebSocket socket =
+        client
+            .newWebSocketBuilder()
+            .subprotocols("bearer", TestTokens.mint("alice"))
+            .buildAsync(wsUri(), listener)
+            .get(5, TimeUnit.SECONDS);
+    try {
+      socket.sendText("{\"type\":\"command\",\"id\":\"c-2\"}", true).get(2, TimeUnit.SECONDS);
+      assertThat(listener.frames.poll(5, TimeUnit.SECONDS))
+          .contains("\"id\":\"c-2\"")
+          .contains("unknown_op");
+    } finally {
+      socket.sendClose(WebSocket.NORMAL_CLOSURE, "test_done").get(2, TimeUnit.SECONDS);
+    }
+  }
+
+  @Test
+  void attachingToAnotherCallersSessionClosesWith4403() throws Exception {
+    UUID sessionId = UUID.randomUUID();
+    when(sessions.describe(eq(sessionId), any()))
+        .thenThrow(new SessionForbiddenException(sessionId));
+    HttpClient client = HttpClient.newHttpClient();
+    CountingListener listener = new CountingListener();
+    WebSocket socket =
+        client
+            .newWebSocketBuilder()
+            .subprotocols("bearer", TestTokens.mint("alice"))
+            .buildAsync(wsUri(), listener)
+            .get(5, TimeUnit.SECONDS);
+
+    socket
+        .sendText(
+            "{\"type\":\"command\",\"id\":\"c-3\",\"op\":\"session.attach\","
+                + "\"params\":{\"session_id\":\""
+                + sessionId
+                + "\"}}",
+            true)
+        .get(2, TimeUnit.SECONDS);
+
+    assertThat(listener.closeLatch.await(5, TimeUnit.SECONDS)).isTrue();
+    assertThat(listener.closeStatus.get()).isEqualTo(SessionSocket.SESSION_FORBIDDEN_CODE);
   }
 
   static class SilentListener implements WebSocket.Listener {}
