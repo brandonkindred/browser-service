@@ -49,7 +49,6 @@ src/test/java/com/looksee/
 │   ├── ActionFactoryTest.java           — All 7 action types (click, double-click, etc.)
 │   ├── BrowserFactoryTest.java          — Unsupported type errors, Chrome/Firefox hub connection,
 │   │                                      BrowserStack driver creation with all properties
-│   ├── CoordinatesTest.java             — WebElement & Point constructors, pixel ratio scaling
 │   ├── MobileActionFactoryTest.java     — Constructor validation, SEND_KEYS, SwipeDirection enum
 │   ├── MobileFactoryTest.java           — Unsupported platform errors, Android/iOS drivers,
 │   │                                      BrowserStack mobile with device defaults
@@ -61,26 +60,20 @@ src/test/java/com/looksee/
 │   ├── BrowserTest.java                 — Constructor, navigation, screenshots, scrolling,
 │   │                                      element finding, attribute extraction, DOM manipulation,
 │   │                                      alerts, viewport state, getter/setter coverage
-│   ├── MobileDeviceTest.java            — Constructor, navigation, screenshots (viewport/element),
-│   │                                      scrolling, element finding, attribute extraction,
-│   │                                      DOM manipulation, viewport state, getter/setter
-│   └── PageAlertTest.java               — Constructor, equals/hashCode, clone, performChoice,
-│   │                                      static getMessage, key generation
+│   └── MobileDeviceTest.java            — Constructor, navigation, screenshots (viewport/element),
+│                                          scrolling, element finding, attribute extraction,
+│                                          DOM manipulation, viewport state, getter/setter
 └── utils/
     ├── CssUtilsTest.java                — loadCssProperties, loadTextCssProperties,
     │                                      loadPreRenderCssProperties (matching, @-rules, pseudo-selectors)
-    ├── HtmlUtilsTest.java               — cleanSrc (scripts/styles/links/meta/whitespace),
-    │                                      extractBody, is503Error, extractStylesheets,
-    │                                      extractRuleSetsFromStylesheets (valid/invalid/multi)
-    └── NetworkUtilsTest.java            — Invalid host IOException, HTTP ClassCast validation
+    └── HtmlUtilsTest.java               — is503Error
 ```
 
 ## Test Categories
 
-### Models (Browser, MobileDevice, PageAlert)
+### Models (Browser, MobileDevice)
 - **Browser.java** — Full lifecycle testing: construction (no-arg and parameterized), navigation with wait exceptions, viewport screenshots, element finding by XPath, attribute extraction (including duplicates, quotes, multi-value), DOM manipulation (removeElement, removeDriftChat, removeGDPR), scrolling (top/bottom/full/percent/element with nav/header shortcuts), viewport offset tracking, mouse actions, alert detection, page source, 503 error detection, and getter/setter coverage.
 - **MobileDevice.java** — Mirrors Browser tests for mobile: construction, navigation, viewport/element/full-page screenshots via native Appium, element finding, attribute extraction edge cases, DOM manipulation, all scrolling methods, viewport offset (string/non-string), page source, 503 detection, and getter/setter coverage.
-- **PageAlert.java** — Alert construction, key generation (SHA-256 consistency), equals/hashCode contract, clone semantics, performChoice (accept/dismiss/no-alert-present), static getMessage.
 
 ### Factories
 - **BrowserFactory** — Unsupported browser type exception, Chrome/Firefox connection attempts, BrowserStack driver creation with full/minimal properties, capitalize helper.
@@ -98,14 +91,11 @@ src/test/java/com/looksee/
 
 ### Utilities
 - **CssUtils** — Computed CSS via JavaScript, text CSS properties (partial/null/empty), pre-render CSS matching (element selectors, @-rule skipping, pseudo-selector stripping), no-match scenarios.
-- **HtmlUtils** — Source cleaning (script/style/link/meta removal, whitespace normalization, carriage returns), body extraction, 503 error detection, stylesheet extraction (no links, non-stylesheet links, protocol-relative URLs, malformed URLs), CSS rule set parsing (valid/invalid/multi-sheet/font-face/media skipping).
-- **NetworkUtils** — Invalid host IOException, HTTP-only URL ClassCastException.
+- **HtmlUtils** — 503 error detection.
 
 ### Enums
 All 5 enums have complete coverage: creation from strings (case-insensitive), null/invalid argument exceptions, short name getters, toString, values() count, and type-specific methods (e.g., `BrowserType.isMobile()`).
 
-### Other
-- **Coordinates** — Both constructors, device pixel ratio scaling, zero coordinates.
 
 ## Mocking Strategy
 

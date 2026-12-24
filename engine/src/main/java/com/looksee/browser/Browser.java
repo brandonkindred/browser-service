@@ -29,9 +29,7 @@ import ru.yandex.qatools.ashot.shooting.ShootingStrategies;
  * <p>For static utility operations, see:
  *
  * <ul>
- *   <li>{@link com.looksee.browser.utils.HtmlUtils} — HTML parsing and cleaning
  *   <li>{@link com.looksee.browser.utils.CssUtils} — CSS property extraction
- *   <li>{@link com.looksee.browser.utils.NetworkUtils} — URL reading with SSL/GZIP support
  *   <li>{@link BrowserFactory} — WebDriver and Browser creation
  * </ul>
  *
