@@ -13,6 +13,6 @@ public class ValidationFailedException extends ApiException {
   }
 
   public ValidationFailedException(String message, Throwable cause) {
-    super("validation_failed", HttpStatus.BAD_REQUEST, message, null, cause);
+    super("validation_failed", Response.Status.BAD_REQUEST, message, null, cause);
   }
 }
