@@ -6,36 +6,25 @@ import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import org.openqa.selenium.WebDriver;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /** A {@code /v1} session: a {@link ManagedSession} bound to a live driver on this pod. */
 public final class SessionHandle implements ManagedSession {
 
-  private static final Logger log = LoggerFactory.getLogger(SessionHandle.class);
+  // Replaced, never mutated. Updates go through the atomic methods, so that concurrent changes to
+  // different fields are not lost.
+  private final AtomicReference<SessionRecord> current;
+  private final DriverBinding binding;
 
-  private final UUID id;
-  private final CallerId owner;
-  private final Browser browser; // null iff mobile session
-  private final MobileDevice mobileDevice; // null iff desktop session
-  private final BrowserType browserType;
-  private final Instant createdAt;
-  private volatile Instant lastUsedAt;
-  private volatile String auditUrl;
-  private final Duration idleTtl;
-  private final Duration absoluteTtl;
-  private final ElementHandleRegistry elements;
-  private final Runnable release; // gives back the grid slot, after the browser is quit
-  private final ReentrantLock lock;
-  private final AtomicBoolean closed;
+  private SessionHandle(SessionRecord record, DriverBinding binding) {
+    this.current = new AtomicReference<>(record);
+    this.binding = binding;
+  }
 
-  private SessionHandle(
-      UUID id,
+  private static SessionHandle open(
       CallerId owner,
       Browser browser,
       MobileDevice mobileDevice,
@@ -43,19 +32,12 @@ public final class SessionHandle implements ManagedSession {
       Duration idleTtl,
       Duration absoluteTtl,
       Runnable release) {
-    this.id = id;
-    this.release = release;
-    this.owner = Objects.requireNonNull(owner, "owner");
-    this.browser = browser;
-    this.mobileDevice = mobileDevice;
-    this.browserType = type;
-    this.createdAt = Instant.now();
-    this.lastUsedAt = this.createdAt;
-    this.idleTtl = idleTtl;
-    this.absoluteTtl = absoluteTtl;
-    this.elements = new ElementHandleRegistry();
-    this.lock = new ReentrantLock();
-    this.closed = new AtomicBoolean(false);
+    UUID id = UUID.randomUUID();
+    Instant now = Instant.now();
+    return new SessionHandle(
+        new SessionRecord(
+            id, owner, type, mobileDevice != null, now, now, idleTtl, absoluteTtl, null, false),
+        new DriverBinding(id, browser, mobileDevice, release));
   }
 
   public static SessionHandle desktop(
@@ -70,15 +52,7 @@ public final class SessionHandle implements ManagedSession {
       BrowserType type,
       Duration idleTtl,
       Duration absoluteTtl) {
-    return new SessionHandle(
-        UUID.randomUUID(),
-        owner,
-        desktop.browser(),
-        null,
-        type,
-        idleTtl,
-        absoluteTtl,
-        desktop::release);
+    return open(owner, desktop.browser(), null, type, idleTtl, absoluteTtl, desktop::release);
   }
 
   public static SessionHandle mobile(
@@ -87,90 +61,103 @@ public final class SessionHandle implements ManagedSession {
       BrowserType type,
       Duration idleTtl,
       Duration absoluteTtl) {
-    return new SessionHandle(
-        UUID.randomUUID(), owner, null, device, type, idleTtl, absoluteTtl, () -> {});
+    return open(owner, null, device, type, idleTtl, absoluteTtl, () -> {});
+  }
+
+  /** The session's metadata as it is now. */
+  SessionRecord record() {
+    return current.get();
   }
 
   @Override
   public String auditUrl() {
-    return auditUrl;
+    return record().auditUrl();
   }
 
   public void auditUrl(String url) {
-    this.auditUrl = url;
+    current.updateAndGet(r -> r.withAuditUrl(url));
   }
 
   public UUID id() {
-    return id;
+    return record().id();
   }
 
   @Override
   public String key() {
-    return id.toString();
+    return id().toString();
   }
 
   @Override
   public CallerId owner() {
-    return owner;
+    return record().owner();
   }
 
   public BrowserType browserType() {
-    return browserType;
+    return record().browserType();
   }
 
   @Override
   public Instant createdAt() {
-    return createdAt;
+    return record().createdAt();
   }
 
   @Override
   public Instant lastUsedAt() {
-    return lastUsedAt;
+    return record().lastUsedAt();
   }
 
   @Override
   public Duration idleTtl() {
-    return idleTtl;
+    return record().idleTtl();
   }
 
   @Override
   public Duration absoluteTtl() {
-    return absoluteTtl;
+    return record().absoluteTtl();
+  }
+
+  @Override
+  public Instant expiresAt() {
+    return record().expiresAt();
+  }
+
+  @Override
+  public boolean isExpired(Instant now) {
+    return record().isExpired(now);
+  }
+
+  @Override
+  public ExpiryReason expiryReason(Instant now) {
+    return record().expiryReason(now);
   }
 
   public ElementHandleRegistry elements() {
-    return elements;
+    return binding.elements();
   }
 
   public ReentrantLock lock() {
-    return lock;
+    return binding.lock();
   }
 
   @Override
   public boolean isClosed() {
-    return closed.get();
+    return record().closed();
   }
 
   public boolean isMobile() {
-    return mobileDevice != null;
+    return record().mobile();
   }
 
   public Browser asBrowser() {
-    if (browser == null) {
-      throw new IllegalStateException("session " + id + " is not a desktop session");
-    }
-    return browser;
+    return binding.asBrowser();
   }
 
   public MobileDevice asMobileDevice() {
-    if (mobileDevice == null) {
-      throw new IllegalStateException("session " + id + " is not a mobile session");
-    }
-    return mobileDevice;
+    return binding.asMobileDevice();
   }
 
   public DriverOps ops() {
-    return mobileDevice != null ? mobileDevice : browser;
+    return binding.ops();
   }
 
   public WebDriver driver() {
@@ -183,23 +170,17 @@ public final class SessionHandle implements ManagedSession {
    * not extend a session's life.
    */
   void touch() {
-    this.lastUsedAt = Instant.now();
+    Instant now = Instant.now();
+    current.updateAndGet(r -> r.withLastUsedAt(now));
   }
 
   @Override
   public boolean closeOnce() {
-    if (!closed.compareAndSet(false, true)) {
+    // Only the call that finds the record still open goes on to close the driver.
+    if (current.getAndUpdate(SessionRecord::asClosed).closed()) {
       return false;
     }
-    try {
-      ops().close();
-    } catch (Exception e) {
-      log.warn("error while closing session {}: {}", id, e.toString());
-    } finally {
-      // After the quit, so the replica is not handed out while the browser is still on it.
-      release.run();
-    }
-    elements.clear();
+    binding.close();
     return true;
   }
 }
