@@ -65,14 +65,19 @@ public final class MobileFactory {
   @SuppressWarnings("rawtypes")
   public static WebDriver createDriver(String platformType, URL serverUrl)
       throws WebDriverException {
+    return createDriver(platformType, serverUrl, baseConfig);
+  }
+
+  private static WebDriver createDriver(
+      String platformType, URL serverUrl, AppiumClientConfig base) {
     Args.notEmpty(platformType, "platformType");
     Args.notNull(serverUrl, "serverUrl");
 
     switch (platformType.toLowerCase()) {
       case "android":
-        return openWithAndroid(serverUrl);
+        return openAndroid(serverUrl, base);
       case "ios":
-        return openWithIOS(serverUrl);
+        return openIos(serverUrl, base);
       default:
         throw new WebDriverException("Unsupported mobile platform type: " + platformType);
     }
@@ -87,10 +92,16 @@ public final class MobileFactory {
    *     <p>precondition: platformType != null precondition: serverUrl != null
    */
   public static MobileDevice createMobileDevice(String platformType, URL serverUrl) {
+    return createMobileDevice(platformType, serverUrl, baseConfig);
+  }
+
+  /** As {@link #createMobileDevice(String, URL)}, with the client configuration of the caller. */
+  static MobileDevice createMobileDevice(
+      String platformType, URL serverUrl, AppiumClientConfig base) {
     Args.notEmpty(platformType, "platformType");
     Args.notNull(serverUrl, "serverUrl");
 
-    WebDriver driver = createDriver(platformType, serverUrl);
+    WebDriver driver = createDriver(platformType, serverUrl, base);
     return SessionSetup.quitOnFailure(driver, () -> new MobileDevice(driver, platformType));
   }
 
@@ -106,6 +117,11 @@ public final class MobileFactory {
   public static WebDriver openWithAndroid(URL appiumUrl) throws WebDriverException {
     Args.notNull(appiumUrl, "appiumUrl");
 
+    return openAndroid(appiumUrl, baseConfig);
+  }
+
+  private static WebDriver openAndroid(URL appiumUrl, AppiumClientConfig base) {
+
     DesiredCapabilities caps = new DesiredCapabilities();
     caps.setCapability("platformName", "Android");
     caps.setCapability("automationName", "UiAutomator2");
@@ -113,7 +129,7 @@ public final class MobileFactory {
     caps.setCapability("deviceName", "Android Emulator");
 
     log.debug("Requesting Android driver from Appium server");
-    return new AndroidDriver(clientConfig(appiumUrl), caps);
+    return new AndroidDriver(base.baseUrl(appiumUrl), caps);
   }
 
   /**
@@ -128,6 +144,11 @@ public final class MobileFactory {
   public static WebDriver openWithIOS(URL appiumUrl) throws WebDriverException {
     Args.notNull(appiumUrl, "appiumUrl");
 
+    return openIos(appiumUrl, baseConfig);
+  }
+
+  private static WebDriver openIos(URL appiumUrl, AppiumClientConfig base) {
+
     DesiredCapabilities caps = new DesiredCapabilities();
     caps.setCapability("platformName", "iOS");
     caps.setCapability("automationName", "XCUITest");
@@ -135,7 +156,7 @@ public final class MobileFactory {
     caps.setCapability("deviceName", "iPhone Simulator");
 
     log.debug("Requesting iOS driver from Appium server");
-    return new IOSDriver(clientConfig(appiumUrl), caps);
+    return new IOSDriver(base.baseUrl(appiumUrl), caps);
   }
 
   /**

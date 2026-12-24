@@ -48,13 +48,18 @@ public final class BrowserFactory {
    */
   public static WebDriver createDriver(String browserType, URL hubUrl)
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
+    return createDriver(browserType, hubUrl, baseConfig);
+  }
+
+  private static WebDriver createDriver(String browserType, URL hubUrl, ClientConfig base)
+      throws WebDriverException {
     Args.notEmpty(browserType, "browserType");
     Args.notNull(hubUrl, "hubUrl");
 
     if ("chrome".equals(browserType)) {
-      return openWithChrome(hubUrl);
+      return openChrome(hubUrl, base);
     } else if ("firefox".equals(browserType)) {
-      return openWithFirefox(hubUrl);
+      return openFirefox(hubUrl, base);
     }
 
     throw new WebDriverException("Unsupported browser type: " + browserType);
@@ -70,10 +75,15 @@ public final class BrowserFactory {
    *     <p>precondition: browserType != null precondition: hubUrl != null
    */
   public static Browser createBrowser(String browserType, URL hubUrl) throws MalformedURLException {
+    return createBrowser(browserType, hubUrl, baseConfig);
+  }
+
+  /** As {@link #createBrowser(String, URL)}, with the client configuration of the caller. */
+  static Browser createBrowser(String browserType, URL hubUrl, ClientConfig base) {
     Args.notEmpty(browserType, "browserType");
     Args.notNull(hubUrl, "hubUrl");
 
-    WebDriver driver = createDriver(browserType, hubUrl);
+    WebDriver driver = createDriver(browserType, hubUrl, base);
     return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));
   }
 
@@ -91,6 +101,11 @@ public final class BrowserFactory {
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
     Args.notNull(hub_node_url, "hub_node_url");
 
+    return openChrome(hub_node_url, baseConfig);
+  }
+
+  private static WebDriver openChrome(URL hub_node_url, ClientConfig base) {
+
     ChromeOptions chrome_options = new ChromeOptions();
     chrome_options.addArguments("user-agent=LookseeBot");
     chrome_options.addArguments("window-size=1920,1080");
@@ -98,7 +113,7 @@ public final class BrowserFactory {
     chrome_options.addArguments("--headless=new");
 
     log.debug("Requesting chrome remote driver from hub");
-    RemoteWebDriver driver = newRemoteDriver(hub_node_url, chrome_options);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, chrome_options, base);
 
     return driver;
   }
@@ -153,7 +168,11 @@ public final class BrowserFactory {
    * The HTTP client configuration for a hub, sending its credential (if any) with every command.
    */
   static ClientConfig clientConfig(URL hub) {
-    ClientConfig config = baseConfig.baseUrl(hub);
+    return clientConfig(hub, baseConfig);
+  }
+
+  static ClientConfig clientConfig(URL hub, ClientConfig base) {
+    ClientConfig config = base.baseUrl(hub);
     Optional<String> authorization = SeleniumCredentials.authorizationFor(hub);
     if (authorization.isEmpty()) {
       return config;
@@ -166,8 +185,9 @@ public final class BrowserFactory {
             });
   }
 
-  private static RemoteWebDriver newRemoteDriver(URL hub, Capabilities capabilities) {
-    return new RemoteWebDriver(new HttpCommandExecutor(clientConfig(hub)), capabilities);
+  private static RemoteWebDriver newRemoteDriver(
+      URL hub, Capabilities capabilities, ClientConfig base) {
+    return new RemoteWebDriver(new HttpCommandExecutor(clientConfig(hub, base)), capabilities);
   }
 
   /**
@@ -182,9 +202,13 @@ public final class BrowserFactory {
       throws MalformedURLException, UnreachableBrowserException {
     Args.notNull(hub_node_url, "hub_node_url");
 
+    return openFirefox(hub_node_url, baseConfig);
+  }
+
+  private static WebDriver openFirefox(URL hub_node_url, ClientConfig base) {
     ImmutableCapabilities capabilities = new ImmutableCapabilities("browserName", "firefox");
 
-    RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities, base);
     return SessionSetup.quitOnFailure(
         driver,
         () -> {
