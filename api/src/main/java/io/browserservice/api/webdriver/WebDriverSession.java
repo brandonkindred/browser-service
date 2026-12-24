@@ -1,6 +1,7 @@
 package io.browserservice.api.webdriver;
 
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.GridPool;
 import java.time.Instant;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -14,16 +15,19 @@ public final class WebDriverSession {
   private final String wdSessionId;
   private final CallerId sessionOwner;
   private final String pinnedGridUrl;
+  private final GridPool.Lease replicaLease;
   private final Instant created;
   private volatile Instant lastUsed;
   private volatile String lastUrl;
   private final Lock commandOrder = new ReentrantLock();
 
   /** Creates a new tracked session with timestamps set to now. */
-  public WebDriverSession(String wdSessionId, CallerId sessionOwner, String gridUrl) {
+  public WebDriverSession(
+      String wdSessionId, CallerId sessionOwner, String gridUrl, GridPool.Lease lease) {
     this.wdSessionId = wdSessionId;
     this.sessionOwner = sessionOwner;
     this.pinnedGridUrl = gridUrl;
+    this.replicaLease = lease;
     this.created = Instant.now();
     this.lastUsed = this.created;
   }
@@ -41,6 +45,11 @@ public final class WebDriverSession {
   /** Returns the grid URL this session is pinned to. */
   public String gridUrl() {
     return pinnedGridUrl;
+  }
+
+  /** Returns the session's slot on the replica at {@link #gridUrl()}. */
+  GridPool.Lease lease() {
+    return replicaLease;
   }
 
   /** Returns the instant when this session was created. */
