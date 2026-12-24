@@ -54,7 +54,7 @@ class ElementOperationsServiceTest {
     SessionService sessionService =
         new SessionService(
             registry,
-            locks,
+            new SessionExecutor(registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(DriverFactory.class),
             org.mockito.Mockito.mock(BrowserSessionTracker.class),
             props);
