@@ -7,45 +7,21 @@ import java.util.List;
 import java.util.Map;
 import org.eclipse.microprofile.openapi.OASFactory;
 import org.eclipse.microprofile.openapi.OASFilter;
-import org.eclipse.microprofile.openapi.annotations.OpenAPIDefinition;
-import org.eclipse.microprofile.openapi.annotations.info.Info;
-import org.eclipse.microprofile.openapi.annotations.info.License;
-import org.eclipse.microprofile.openapi.annotations.servers.Server;
-import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.eclipse.microprofile.openapi.models.Components;
 import org.eclipse.microprofile.openapi.models.OpenAPI;
 import org.eclipse.microprofile.openapi.models.Operation;
 import org.eclipse.microprofile.openapi.models.PathItem;
+import org.eclipse.microprofile.openapi.models.info.Info;
 import org.eclipse.microprofile.openapi.models.security.SecurityRequirement;
 import org.eclipse.microprofile.openapi.models.security.SecurityScheme;
+import org.eclipse.microprofile.openapi.models.servers.Server;
 
-@OpenAPIDefinition(
-    info =
-        @Info(
-            title = "Browser Service",
-            version = "v1",
-            description =
-                "Standalone service that exposes Selenium/Appium browser sessions over HTTP. "
-                    + "Remote browser sessions for programmatic web interaction.",
-            license = @License(name = "MIT", url = "https://opensource.org/licenses/MIT")),
-    servers = {
-      @Server(url = "http://browser-service.internal/v1", description = "Internal VPC endpoint"),
-      @Server(url = "http://localhost:8080/v1", description = "Local development")
-    },
-    tags = {
-      @Tag(name = "Sessions", description = "Session lifecycle"),
-      @Tag(name = "Navigation", description = "Page navigation and source"),
-      @Tag(name = "Screenshots", description = "Viewport, full-page, and element screenshots"),
-      @Tag(name = "Elements", description = "Find elements and perform actions on them"),
-      @Tag(name = "Touch", description = "Mobile touch gestures"),
-      @Tag(name = "Scrolling", description = "Viewport scrolling operations"),
-      @Tag(name = "DOM", description = "Direct DOM manipulation helpers"),
-      @Tag(name = "Alerts", description = "Browser alert detection and response"),
-      @Tag(name = "Mouse", description = "Desktop mouse operations"),
-      @Tag(name = "Script", description = "Arbitrary JavaScript execution"),
-      @Tag(name = "Capture", description = "One-shot navigate + capture + close"),
-      @Tag(name = "Ops", description = "Health, readiness, metrics")
-    })
+/**
+ * Completes the generated spec. Info and servers are set here because {@code @OpenAPIDefinition} is
+ * only read from a JAX-RS {@code Application} class, which this service does not have. The
+ * automatic OIDC security scheme is off ({@code quarkus.smallrye-openapi.auto-add-security}): it
+ * embeds the issuer URL, so the spec would differ from run to run.
+ */
 @OpenApiFilter
 public class OpenApiConfig implements OASFilter {
 
@@ -59,6 +35,12 @@ public class OpenApiConfig implements OASFilter {
    */
   @Override
   public void filterOpenAPI(OpenAPI openApi) {
+    openApi.setInfo(info());
+    openApi.setServers(
+        List.of(
+            server("http://browser-service.internal/v1", "Internal VPC endpoint"),
+            server("http://localhost:8080/v1", "Local development")));
+
     Components components = openApi.getComponents();
     if (components == null) {
       components = OASFactory.createComponents();
@@ -90,6 +72,20 @@ public class OpenApiConfig implements OASFilter {
                 requireBearerAuth(op);
               }
             });
+  }
+
+  private static Info info() {
+    return OASFactory.createInfo()
+        .title("Browser Service")
+        .version("v1")
+        .description(
+            "Standalone service that exposes Selenium/Appium browser sessions over HTTP. "
+                + "Remote browser sessions for programmatic web interaction.")
+        .license(OASFactory.createLicense().name("MIT").url("https://opensource.org/licenses/MIT"));
+  }
+
+  private static Server server(String url, String description) {
+    return OASFactory.createServer().url(url).description(description);
   }
 
   private static SecurityScheme bearerJwtScheme() {

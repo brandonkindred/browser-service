@@ -7,6 +7,7 @@ import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.web.CallerContext;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.core.MediaType;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -40,11 +41,17 @@ public class ElementsController {
   @APIResponses({
     @APIResponse(
         responseCode = "200",
-        content = @Content(schema = @Schema(implementation = ElementStateResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ElementStateResponse.class))),
     @APIResponse(
         responseCode = "404",
         description = "Session not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public ElementStateResponse find(
       @PathVariable UUID id, @Valid @RequestBody FindElementRequest req) {
@@ -61,11 +68,17 @@ public class ElementsController {
     @APIResponse(
         responseCode = "404",
         description = "Session or element handle not found",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "409",
         description = "Mobile session (desktop required)",
-        content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+        content =
+            @Content(
+                mediaType = MediaType.APPLICATION_JSON,
+                schema = @Schema(implementation = ErrorResponse.class)))
   })
   public void action(@PathVariable UUID id, @Valid @RequestBody ElementActionRequest req) {
     service.action(id, callers.id(), req);
