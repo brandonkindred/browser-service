@@ -225,7 +225,7 @@ components:
         attributes:
           additionalProperties:
             type: string
-          description: Flattened attribute map
+          description: Attributes by name. Each value is the attribute split on spaces and written as a bracketed, comma-separated list, such as [btn, primary]. An empty attribute is [].
           type: object
         displayed:
           description: Whether the element is displayed to the user

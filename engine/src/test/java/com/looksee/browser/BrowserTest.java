@@ -138,9 +138,9 @@ public class BrowserTest {
 
   @Test
   public void testExtractAttributes() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("class::myclass");
-    attrs.add("id::myid");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("class", "myclass"));
+    attrs.add(List.of("id", "myid"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = browser.extractAttributes(mockElement);
@@ -151,7 +151,7 @@ public class BrowserTest {
 
   @Test
   public void testExtractAttributesEmpty() {
-    List<String> attrs = new ArrayList<>();
+    List<List<String>> attrs = new ArrayList<>();
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = browser.extractAttributes(mockElement);
@@ -159,13 +159,13 @@ public class BrowserTest {
   }
 
   @Test
-  public void testExtractAttributesSinglePart() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("data-only");
+  public void testExtractAttributesKeepsDoubleColonAndEmptyValues() {
+    List<List<String>> attrs = List.of(List.of("data-pair", "a::b"), List.of("disabled", ""));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = browser.extractAttributes(mockElement);
-    assertTrue(result.isEmpty());
+    assertEquals("[a::b]", result.get("data-pair"));
+    assertEquals("[]", result.get("disabled"));
   }
 
   @Test
@@ -340,22 +340,10 @@ public class BrowserTest {
   }
 
   @Test
-  public void testExtractAttributesDuplicateKey() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("class::first");
-    attrs.add("class::second");
-    when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
-
-    Map<String, String> result = browser.extractAttributes(mockElement);
-    // Should keep the first occurrence and ignore duplicate
-    assertEquals("[first]", result.get("class"));
-  }
-
-  @Test
   public void testExtractAttributesWithSpecialCharsInName() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("data-val::test");
-    attrs.add("aria-label::hello world");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("data-val", "test"));
+    attrs.add(List.of("aria-label", "hello world"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = browser.extractAttributes(mockElement);
@@ -366,8 +354,8 @@ public class BrowserTest {
 
   @Test
   public void testExtractAttributesMultipleValues() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("class::btn primary large");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("class", "btn primary large"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
 
     Map<String, String> result = browser.extractAttributes(mockElement);

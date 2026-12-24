@@ -62,7 +62,8 @@ class SeleniumGridIT {
 
   private static final String PAGE =
       "<html><head><title>grid-it</title></head>"
-          + "<body style=\"background:#ff0000\">served-by-selenium-grid-it</body></html>";
+          + "<body style=\"background:#ff0000\">served-by-selenium-grid-it"
+          + "<p data-pair=\"a::b\" data-empty=\"\"></p></body></html>";
 
   @Test
   void createNavigateScreenshotCloseAgainstRealBrowser() throws IOException {
@@ -91,6 +92,15 @@ class SeleniumGridIT {
         .then()
         .statusCode(200)
         .body("source", containsString("served-by-selenium-grid-it"));
+
+    authorized()
+        .contentType(ContentType.JSON)
+        .body(Map.of("xpath", "//p"))
+        .post(session + "/element/find")
+        .then()
+        .statusCode(200)
+        .body("attributes.data-pair", equalTo("[a::b]"))
+        .body("attributes.data-empty", equalTo("[]"));
 
     byte[] png =
         authorized()

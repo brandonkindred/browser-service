@@ -145,9 +145,9 @@ public class WebDriverSessionOpsTest {
 
   @Test
   void extractAttributesParsesJsList() {
-    List<String> attrs = new ArrayList<>();
-    attrs.add("id::main");
-    attrs.add("class::foo bar");
+    List<List<String>> attrs = new ArrayList<>();
+    attrs.add(List.of("id", "main"));
+    attrs.add(List.of("class", "foo bar"));
     when(driver.executeScript(contains("attributes"), eq(mockElement))).thenReturn(attrs);
     Map<String, String> map = session.extractAttributes(mockElement);
     assertTrue(map.containsKey("id"));
