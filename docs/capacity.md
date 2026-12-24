@@ -94,3 +94,7 @@ Phase 1 (P1, Effort L). Lifting requires either:
 When Phase 1 lands, the two `== 1` validations in `terraform/variables.tf`
 and the inline comments in the module / `SessionRegistry` Javadoc should be
 removed or rewritten.
+
+## Command concurrency
+
+Each replica limits how many WebDriver commands run at once: `browserservice.bulkhead.interactive-limit` (default 10) for browser, element, alert and describe commands, and `browserservice.bulkhead.capture-limit` (default 4) for captures. Size the interactive limit to at least the number of Selenium replicas; a session runs one command at a time, so a limit above `browserservice.session.max-concurrent` (default 20) adds nothing to it. See [fault-tolerance.md](fault-tolerance.md#sizing-the-bulkheads).

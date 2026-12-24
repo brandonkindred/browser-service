@@ -25,6 +25,9 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * <p><strong>Not covered:</strong> session create and close, the WS watchers and the WebDriver
  * proxy do not run under this guard.
  *
+ * <p>The {@code @Bulkhead} values are overridden by the {@code browserservice.bulkhead.*} settings
+ * (see {@code application.properties}).
+ *
  * <p>Timeouts, retries, bulkheads and their limitations are described in {@code
  * docs/fault-tolerance.md}.
  */
@@ -54,7 +57,7 @@ public class SeleniumGuard {
         UpstreamUnavailableException.class
       })
   @CircuitBreakerName("selenium")
-  @Bulkhead(4)
+  @Bulkhead(10)
   public <T> T execute(Supplier<T> op) {
     return op.get();
   }
