@@ -39,15 +39,6 @@
   </Match>
 
   <Match>
-    <Class name="com.looksee.browser.utils.CssUtils"/>
-    <Bug pattern="WMI_WRONG_MAP_ITERATOR"/>
-  </Match>
-  <Match>
-    <Class name="com.looksee.browser.utils.CssUtils"/>
-    <Bug pattern="XPATH_INJECTION"/>
-  </Match>
-
-  <Match>
     <Class name="io.browserservice.api.audit.SessionAudit"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>
