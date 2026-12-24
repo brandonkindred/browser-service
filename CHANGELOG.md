@@ -15,6 +15,10 @@ Changes that clients or operators can notice.
   `browser_sessions` row at startup, the service now expires only rows whose lease has lapsed, at
   startup and every minute. Rows written without a lease are expired two minutes after their
   `expires_at`.
+- A page that does not finish loading now takes one 30-second wait. `navigate` returns `TIMEOUT` for
+  it, and capture returns `408 upstream_timeout`. With default settings on Chrome and Firefox,
+  `navigate` used to fail with a driver read timeout after 60s. The 30-second limit is set on the
+  browser session, so it also applies to later page loads there, such as one started by a click.
 - WebSocket watcher polls run on their own pool, sized by
   `browserservice.web-socket.watcher-pool-size` (default 20), so hung browsers no longer delay
   idle-connection closes.

@@ -16,7 +16,11 @@ public interface DriverOps {
   /** Returns the underlying WebDriver for this session. */
   WebDriver getDriver();
 
-  /** Navigates to {@code url} and waits for document ready (best-effort). */
+  /**
+   * Navigates to {@code url}. The driver waits for the page to load, for at most 30 seconds.
+   *
+   * @throws org.openqa.selenium.TimeoutException if the page has not loaded in time
+   */
   void navigateTo(String url);
 
   /** Blocks until {@code document.readyState} is {@code complete}. */

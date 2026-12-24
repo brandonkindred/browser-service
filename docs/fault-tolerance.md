@@ -34,6 +34,8 @@ The trade-off is with an open breaker. A command on a busy session waits for the
 | Session describe | `execute` | no | none |
 | Capture | `executeCapture` | no | none |
 
+Loading a page has its own limit: `navigate` and capture set the driver's page-load timeout to 30s. A page that takes longer gives `TIMEOUT` from `navigate` and `408 upstream_timeout` from capture. The limit stays on the session, so it also covers page loads started by later commands.
+
 Operations without a timeout are still bounded by the driver's HTTP read timeout. That is a limit per Selenium command, not per operation, and it also applies to session creation. Connecting is limited by a separate connect timeout. Both are set per driver type, under `browserservice.`:
 
 | Drivers | Connect timeout (default) | Read timeout (default) |

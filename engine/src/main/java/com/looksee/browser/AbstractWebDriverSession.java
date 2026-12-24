@@ -32,6 +32,8 @@ public abstract class AbstractWebDriverSession implements DriverOps {
 
   private static final Logger log = LoggerFactory.getLogger(AbstractWebDriverSession.class);
 
+  private static final Duration PAGE_LOAD_TIMEOUT = Duration.ofSeconds(30);
+
   protected static final String JS_GET_VIEWPORT_WIDTH =
       "var width = undefined; if (window.innerWidth) {width = window.innerWidth;} "
           + "else if (document.documentElement && document.documentElement.clientWidth) {"
@@ -119,13 +121,13 @@ public abstract class AbstractWebDriverSession implements DriverOps {
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   public void navigateTo(String url) {
     Args.notEmpty(url, "url");
-    getDriver().get(url);
     try {
-      waitForPageToLoad();
-    } catch (Exception e) {
-      // Best-effort wait: decorators/listeners may throw non-WebDriverException.
-      log.debug("waitForPageToLoad during navigateTo failed: {}", e.toString());
+      getDriver().manage().timeouts().pageLoadTimeout(PAGE_LOAD_TIMEOUT);
+    } catch (RuntimeException e) {
+      // Not every driver supports the setting; it then keeps its own limit.
+      log.debug("could not set the page load timeout: {}", e.toString());
     }
+    getDriver().get(url);
   }
 
   @Override
@@ -233,7 +235,7 @@ public abstract class AbstractWebDriverSession implements DriverOps {
 
   @Override
   public void waitForPageToLoad() {
-    new WebDriverWait(driver, Duration.ofSeconds(30))
+    new WebDriverWait(driver, PAGE_LOAD_TIMEOUT)
         .until(
             webDriver ->
                 "complete"
