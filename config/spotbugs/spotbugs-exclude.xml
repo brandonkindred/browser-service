@@ -24,26 +24,12 @@
   </Match>
 
   <Match>
-    <Class name="com.looksee.browser.Coordinates"/>
-    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-  </Match>
-
-  <Match>
     <Class name="com.looksee.browser.MobileActionFactory"/>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
   </Match>
 
   <Match>
     <Class name="com.looksee.browser.MobileDevice"/>
-    <Bug pattern="CT_CONSTRUCTOR_THROW"/>
-  </Match>
-
-  <Match>
-    <Class name="com.looksee.browser.PageAlert"/>
-    <Bug pattern="CN_IMPLEMENTS_CLONE_BUT_NOT_CLONEABLE"/>
-  </Match>
-  <Match>
-    <Class name="com.looksee.browser.PageAlert"/>
     <Bug pattern="CT_CONSTRUCTOR_THROW"/>
   </Match>
 
@@ -59,15 +45,6 @@
   <Match>
     <Class name="com.looksee.browser.utils.CssUtils"/>
     <Bug pattern="XPATH_INJECTION"/>
-  </Match>
-
-  <Match>
-    <Class name="com.looksee.browser.utils.NetworkUtils"/>
-    <Bug pattern="DM_DEFAULT_ENCODING"/>
-  </Match>
-  <Match>
-    <Class name="com.looksee.browser.utils.NetworkUtils"/>
-    <Bug pattern="URLCONNECTION_SSRF_FD"/>
   </Match>
 
   <Match>
