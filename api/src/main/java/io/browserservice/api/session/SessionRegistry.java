@@ -14,10 +14,14 @@ import java.util.concurrent.Semaphore;
 /**
  * In-memory registry of live browser sessions for the current JVM.
  *
- * <p>State lives entirely on the heap: a {@link ConcurrentHashMap} of {@link SessionHandle}s (each
- * holding a live Selenium {@code WebDriver}, a {@link java.util.concurrent.locks.ReentrantLock},
- * and other non-serializable references) plus a {@link Semaphore} that enforces the per-pod
- * concurrent-session cap. None of this state is shared between pods.
+ * <p>State lives entirely on the heap: a {@link ConcurrentHashMap} of {@link ManagedSession}s plus
+ * a {@link Semaphore} that enforces the per-pod concurrent-session cap. A {@link SessionHandle}
+ * holds a live Selenium {@code WebDriver}, a {@link java.util.concurrent.locks.ReentrantLock}, and
+ * other non-serializable references. None of this state is shared between pods.
+ *
+ * <p>The {@code UUID} lookups, {@link #snapshot()} and {@link #size()} serve {@code /v1}: they see
+ * only {@link SessionHandle}s. {@link #register}, {@link #find(String, Class)}, {@link
+ * #snapshotAll()} and {@link #remove(String)} work on any kind of session.
  *
  * <p><b>Single-pod constraint.</b> Because session state is per-JVM, the service MUST run with
  * exactly one Cloud Run instance — neither horizontal scale-out ({@code max_instances > 1}) nor
@@ -44,7 +48,7 @@ import java.util.concurrent.Semaphore;
 @Singleton
 public class SessionRegistry {
 
-  private final ConcurrentHashMap<UUID, SessionHandle> sessions = new ConcurrentHashMap<>();
+  private final ConcurrentHashMap<String, ManagedSession> sessions = new ConcurrentHashMap<>();
   private final Semaphore capacity;
   private final int maxConcurrent;
 
@@ -64,45 +68,66 @@ public class SessionRegistry {
   }
 
   @AuditedRegistry
-  public void register(SessionHandle handle) {
-    sessions.put(handle.id(), handle);
+  public void register(ManagedSession session) {
+    sessions.put(session.key(), session);
   }
 
+  /** The open {@code /v1} session with this id. */
   public SessionHandle get(UUID id) {
-    SessionHandle h = sessions.get(id);
-    if (h == null || h.isClosed()) {
-      throw new SessionNotFoundException(id);
-    }
-    return h;
+    return find(id).orElseThrow(() -> new SessionNotFoundException(id));
   }
 
+  /** The open {@code /v1} session with this id, if there is one. */
   public Optional<SessionHandle> find(UUID id) {
-    SessionHandle h = sessions.get(id);
-    if (h == null || h.isClosed()) {
+    return find(id.toString(), SessionHandle.class);
+  }
+
+  /** The open session of this type filed under {@code key}, if there is one. */
+  public <S extends ManagedSession> Optional<S> find(String key, Class<S> type) {
+    ManagedSession session = sessions.get(key);
+    if (!type.isInstance(session) || session.isClosed()) {
       return Optional.empty();
     }
-    return Optional.of(h);
+    return Optional.of(type.cast(session));
   }
 
+  /** The {@code /v1} sessions. */
   public List<SessionHandle> snapshot() {
+    return sessions.values().stream()
+        .filter(SessionHandle.class::isInstance)
+        .map(SessionHandle.class::cast)
+        .toList();
+  }
+
+  /** Every session, of any kind. */
+  public List<ManagedSession> snapshotAll() {
     return List.copyOf(sessions.values());
   }
 
-  @AuditedRegistry
+  /** Removes and closes a {@code /v1} session. Leaves any other kind of session alone. */
   public boolean remove(UUID id) {
-    SessionHandle h = sessions.remove(id);
-    if (h == null) {
+    String key = id.toString();
+    // Audited by remove(String), which this self-invocation is also intercepted by.
+    return sessions.get(key) instanceof SessionHandle && remove(key);
+  }
+
+  /** Removes and closes a session of any kind, giving back its permit if this call closed it. */
+  @AuditedRegistry
+  public boolean remove(String key) {
+    ManagedSession session = sessions.remove(key);
+    if (session == null) {
       return false;
     }
-    boolean wasOpen = h.closeOnce();
+    boolean wasOpen = session.closeOnce();
     if (wasOpen) {
       capacity.release();
     }
     return wasOpen;
   }
 
+  /** The number of open {@code /v1} sessions. */
   public int size() {
-    return (int) sessions.values().stream().filter(s -> !s.isClosed()).count();
+    return (int) snapshot().stream().filter(s -> !s.isClosed()).count();
   }
 
   public int availablePermits() {

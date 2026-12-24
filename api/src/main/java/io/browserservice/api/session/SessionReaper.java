@@ -2,7 +2,7 @@ package io.browserservice.api.session;
 
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
-import io.browserservice.api.session.SessionHandle.ExpiryReason;
+import io.browserservice.api.session.ManagedSession.ExpiryReason;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.scheduler.Scheduled;

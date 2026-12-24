@@ -14,7 +14,8 @@ import org.openqa.selenium.WebDriver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public final class SessionHandle {
+/** A {@code /v1} session: a {@link ManagedSession} bound to a live driver on this pod. */
+public final class SessionHandle implements ManagedSession {
 
   private static final Logger log = LoggerFactory.getLogger(SessionHandle.class);
 
@@ -90,7 +91,7 @@ public final class SessionHandle {
         UUID.randomUUID(), owner, null, device, type, idleTtl, absoluteTtl, () -> {});
   }
 
-  /** Last URL requested through navigate, for the audit trail. */
+  @Override
   public String auditUrl() {
     return auditUrl;
   }
@@ -103,6 +104,12 @@ public final class SessionHandle {
     return id;
   }
 
+  @Override
+  public String key() {
+    return id.toString();
+  }
+
+  @Override
   public CallerId owner() {
     return owner;
   }
@@ -111,18 +118,22 @@ public final class SessionHandle {
     return browserType;
   }
 
+  @Override
   public Instant createdAt() {
     return createdAt;
   }
 
+  @Override
   public Instant lastUsedAt() {
     return lastUsedAt;
   }
 
+  @Override
   public Duration idleTtl() {
     return idleTtl;
   }
 
+  @Override
   public Duration absoluteTtl() {
     return absoluteTtl;
   }
@@ -135,6 +146,7 @@ public final class SessionHandle {
     return lock;
   }
 
+  @Override
   public boolean isClosed() {
     return closed.get();
   }
@@ -174,45 +186,7 @@ public final class SessionHandle {
     this.lastUsedAt = Instant.now();
   }
 
-  public Instant expiresAt() {
-    Instant idleExpiry = lastUsedAt.plus(idleTtl);
-    Instant absoluteExpiry = createdAt.plus(absoluteTtl);
-    return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
-  }
-
-  public boolean isExpired(Instant now) {
-    return now.isAfter(createdAt.plus(absoluteTtl)) || now.isAfter(lastUsedAt.plus(idleTtl));
-  }
-
-  /**
-   * Reports which deadline is responsible for this session's expiry at {@code now}. Mirrors what
-   * the reaper records in logs and metrics. If both deadlines have passed, the chronologically
-   * earlier one wins; if neither has passed, the soonest-to-trip one is returned so callers can
-   * still reason about the next reap.
-   */
-  public ExpiryReason expiryReason(Instant now) {
-    Instant idleDeadline = lastUsedAt.plus(idleTtl);
-    Instant absoluteDeadline = createdAt.plus(absoluteTtl);
-    boolean idleCrossed = !now.isBefore(idleDeadline);
-    boolean absoluteCrossed = !now.isBefore(absoluteDeadline);
-    if (absoluteCrossed && !idleCrossed) {
-      return ExpiryReason.ABSOLUTE;
-    }
-    if (idleCrossed && !absoluteCrossed) {
-      return ExpiryReason.IDLE;
-    }
-    return absoluteDeadline.isBefore(idleDeadline) ? ExpiryReason.ABSOLUTE : ExpiryReason.IDLE;
-  }
-
-  public enum ExpiryReason {
-    IDLE,
-    ABSOLUTE;
-
-    public String wireValue() {
-      return name().toLowerCase(java.util.Locale.ROOT);
-    }
-  }
-
+  @Override
   public boolean closeOnce() {
     if (!closed.compareAndSet(false, true)) {
       return false;

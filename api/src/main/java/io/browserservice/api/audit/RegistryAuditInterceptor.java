@@ -1,5 +1,6 @@
 package io.browserservice.api.audit;
 
+import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
 import jakarta.annotation.Priority;
@@ -7,11 +8,11 @@ import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.Interceptor;
 import jakarta.interceptor.InvocationContext;
 import java.time.Instant;
-import java.util.UUID;
 
 /**
- * Records CREATE and CLOSE where every session starts and ends: {@link SessionRegistry}. That
- * covers client closes, capture's short-lived sessions and the reaper alike.
+ * Records CREATE and CLOSE where every {@code /v1} session starts and ends: {@link
+ * SessionRegistry}. That covers client closes, capture's short-lived sessions and the reaper alike.
+ * Other kinds of session pass through unrecorded.
  */
 @AuditedRegistry
 @Interceptor
@@ -28,13 +29,15 @@ public class RegistryAuditInterceptor {
   @AroundInvoke
   Object around(InvocationContext context) throws Exception {
     Object argument = context.getParameters()[0];
-    if (argument instanceof SessionHandle handle) {
+    if (argument instanceof ManagedSession session) {
       Object result = context.proceed();
-      write(AuditType.CREATE, "session.create", handle);
+      if (session instanceof SessionHandle handle) {
+        write(AuditType.CREATE, "session.create", handle);
+      }
       return result;
     }
     SessionRegistry registry = (SessionRegistry) context.getTarget();
-    SessionHandle handle = registry.find((UUID) argument).orElse(null);
+    SessionHandle handle = registry.find((String) argument, SessionHandle.class).orElse(null);
     Object result = context.proceed();
     if (handle != null && Boolean.TRUE.equals(result)) {
       String action = handle.isExpired(Instant.now()) ? "session.expire" : "session.close";
