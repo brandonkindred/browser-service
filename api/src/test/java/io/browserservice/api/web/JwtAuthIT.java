@@ -103,7 +103,7 @@ public class JwtAuthIT {
 
   @Test
   void missingClaimReturns401EvenForMalformedBody() {
-    // Regression: claim resolution must happen before Spring binds @RequestBody — otherwise a
+    // Regression: claim resolution must happen before JAX-RS binds the request body — otherwise a
     // malformed body on a JWT missing tenant_id would surface as 400 validation_failed instead
     // of the documented 401 missing_tenant_claim. CallerClaimsFilter at AUTHENTICATION priority
     // enforces the ordering.

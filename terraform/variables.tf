@@ -86,11 +86,11 @@ variable "connector_cidr" {
 }
 
 #########################
-# Browser Service (Spring Boot API)
+# Browser Service (Quarkus API)
 #########################
 
 variable "browser_service_image" {
-  description = "Container image for the browser-service Spring Boot API."
+  description = "Container image for the browser-service Quarkus API."
   type        = string
   default     = "ghcr.io/brandonkindred/browser-service:latest"
 }

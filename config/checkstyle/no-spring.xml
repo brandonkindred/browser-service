@@ -1,0 +1,16 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+    "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+    "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <module name="TreeWalker">
+    <!-- A regexp rather than IllegalImport, so that fully qualified names are caught too. -->
+    <module name="RegexpSinglelineJava">
+      <property name="format" value="\borg\.springframework\b"/>
+      <property name="ignoreComments" value="true"/>
+      <property name="message"
+        value="This service is Quarkus only. Use the Jakarta, CDI or Quarkus API instead of org.springframework."/>
+    </module>
+  </module>
+</module>

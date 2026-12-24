@@ -12,6 +12,8 @@ COPY api/pom.xml api/pom.xml
 RUN mvn -q -pl engine,api -am -DskipTests dependency:go-offline
 
 FROM deps AS build
+# Checkstyle runs in the validate phase and reads its rules from here.
+COPY config config
 COPY engine engine
 COPY api api
 RUN mvn -q -pl api -am -DskipTests package

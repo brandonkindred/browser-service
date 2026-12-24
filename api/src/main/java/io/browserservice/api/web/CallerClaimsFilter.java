@@ -8,10 +8,10 @@ import jakarta.ws.rs.container.ContainerRequestFilter;
 import jakarta.ws.rs.ext.Provider;
 
 /**
- * Forces the {@link CallerContext} claim check to run before JAX-RS / Spring body binding on every
- * {@code /v1/*} request. Without this filter the resolution lazily fires inside the resource method
- * (via {@code callers.id()}), which means an invalid {@code @RequestBody} would surface as a {@code
- * 400 validation_failed} for a JWT that is missing {@code tenant_id} — contradicting the documented
+ * Forces the {@link CallerContext} claim check to run before JAX-RS body binding on every {@code
+ * /v1/*} request. Without this filter the resolution lazily fires inside the resource method (via
+ * {@code callers.id()}), which means an invalid request body would surface as a {@code 400
+ * validation_failed} for a JWT that is missing {@code tenant_id} — contradicting the documented
  * contract that bearer-token failures always return {@code 401}.
  *
  * <p>quarkus-oidc has already validated the token's signature / issuer / audience / expiry by the
