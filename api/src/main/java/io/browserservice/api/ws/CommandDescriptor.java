@@ -11,10 +11,15 @@ import java.util.UUID;
  * @param name the {@code op} a command frame carries
  * @param requestType the type of the command's {@code params}; {@link NoParams} if it takes none
  * @param needsSession whether the connection must be bound to a session
+ * @param paramsFirst whether invalid params are reported before a missing session
  * @param handler runs the command with an already validated request
  */
 public record CommandDescriptor<R>(
-    String name, Class<R> requestType, boolean needsSession, Handler<R> handler) {
+    String name,
+    Class<R> requestType,
+    boolean needsSession,
+    boolean paramsFirst,
+    Handler<R> handler) {
 
   /** Request type of operations that take no params. */
   public record NoParams() {}
@@ -36,15 +41,27 @@ public record CommandDescriptor<R>(
   }
 
   static <R> CommandDescriptor<R> bound(String name, Class<R> type, BoundHandler<R> handler) {
+    return onSession(name, type, false, handler);
+  }
+
+  /** A bound operation that reports invalid params even on an unbound connection. */
+  static <R> CommandDescriptor<R> boundReadingParamsFirst(
+      String name, Class<R> type, BoundHandler<R> handler) {
+    return onSession(name, type, true, handler);
+  }
+
+  private static <R> CommandDescriptor<R> onSession(
+      String name, Class<R> type, boolean paramsFirst, BoundHandler<R> handler) {
     return new CommandDescriptor<>(
         name,
         type,
         true,
+        paramsFirst,
         (conn, request) -> handler.handle(conn, requireBound(conn), conn.caller(), request));
   }
 
   static <R> CommandDescriptor<R> unbound(String name, Class<R> type, Handler<R> handler) {
-    return new CommandDescriptor<>(name, type, false, handler);
+    return new CommandDescriptor<>(name, type, false, false, handler);
   }
 
   static UUID requireBound(WsConnectionState conn) {

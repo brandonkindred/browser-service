@@ -98,23 +98,28 @@ class CommandCatalogTest {
     assertThat(descriptor.handler()).isNotNull();
   }
 
-  /** Guards the two definitions until the dispatcher reads the catalog (#289). */
   @Test
-  void coversExactlyTheDispatchersOperations() {
-    CommandDispatcher dispatcher =
-        new CommandDispatcher(
-            sessions,
-            browserOps,
-            elementOps,
-            alerts,
-            captures,
-            watchers,
-            mock(RequestValidator.class));
-
+  void definesExactlyTheListedOperations() {
     assertThat(catalog.descriptors().keySet())
         .hasSize(21)
-        .containsExactlyInAnyOrderElementsOf(dispatcher.ops())
         .containsExactlyInAnyOrderElementsOf(operations().map(a -> (String) a.get()[0]).toList());
+  }
+
+  /** Guards the two definitions of session and capture operations until #291. */
+  @Test
+  void onlySessionAndCaptureOperationsAreStillHandWritten() {
+    CommandDispatcher dispatcher =
+        new CommandDispatcher(sessions, captures, watchers, mock(RequestValidator.class), catalog);
+
+    assertThat(dispatcher.handWrittenOps())
+        .containsExactlyInAnyOrder(
+            "session.create",
+            "session.attach",
+            "session.describe",
+            "session.close",
+            "capture.run",
+            "capture.fetchScreenshot");
+    assertThat(catalog.descriptors().keySet()).containsAll(dispatcher.handWrittenOps());
   }
 
   @Test
