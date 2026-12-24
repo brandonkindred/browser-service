@@ -1,8 +1,8 @@
 package io.browserservice.api.security;
 
 import io.browserservice.api.error.ApiException;
+import jakarta.ws.rs.core.Response;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 
 /**
  * Thrown when {@link UrlSafetyValidator} rejects a user-supplied URL. The response carries a
@@ -24,7 +24,7 @@ public class SsrfBlockedException extends ApiException {
   public SsrfBlockedException(SsrfBlockReason reason, Throwable cause) {
     super(
         "ssrf_blocked",
-        HttpStatus.BAD_REQUEST,
+        Response.Status.BAD_REQUEST,
         "URL blocked by SSRF guard",
         Map.of("reason", reason.wireValue()),
         cause);

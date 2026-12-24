@@ -43,7 +43,12 @@ public final class ErrorMapper {
 
   public static Mapped map(Throwable t, String requestId) {
     if (t instanceof ApiException ex) {
-      return build(ex.getHttpStatus(), ex.getCode(), ex.getMessage(), ex.getDetails(), requestId);
+      return build(
+          HttpStatus.valueOf(ex.getHttpStatus().getStatusCode()),
+          ex.getCode(),
+          ex.getMessage(),
+          ex.getDetails(),
+          requestId);
     }
     // quarkus-oidc raises AuthenticationFailedException on invalid tokens (bad
     // signature, wrong issuer/audience, expired) and UnauthorizedException on

@@ -1,7 +1,7 @@
 package io.browserservice.api.error;
 
+import jakarta.ws.rs.core.Response;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 
 /**
  * Raised when a caller has used up its request budget. Maps to HTTP 429 with {@code Retry-After}.
@@ -16,7 +16,7 @@ public class RateLimitExceededException extends ApiException {
   public RateLimitExceededException(long retryAfterSeconds) {
     super(
         CODE,
-        HttpStatus.TOO_MANY_REQUESTS,
+        Response.Status.TOO_MANY_REQUESTS,
         "request rate limit exceeded",
         Map.of(ErrorMapper.RETRY_AFTER_KEY, retryAfterSeconds));
   }
