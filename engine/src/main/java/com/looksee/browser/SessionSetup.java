@@ -1,5 +1,6 @@
 package com.looksee.browser;
 
+import com.looksee.browser.utils.Args;
 import java.util.function.Supplier;
 import org.openqa.selenium.WebDriver;
 
@@ -24,8 +25,8 @@ final class SessionSetup {
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static <T> T quitOnFailure(WebDriver driver, Supplier<T> setup) {
-    assert driver != null;
-    assert setup != null;
+    Args.notNull(driver, "driver");
+    Args.notNull(setup, "setup");
 
     try {
       return setup.get();

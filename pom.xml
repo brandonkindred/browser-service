@@ -192,6 +192,18 @@
           </dependencies>
           <executions>
             <execution>
+              <!-- The JVM skips assert unless started with -ea, so it cannot check input. -->
+              <id>no-assert</id>
+              <goals>
+                <goal>check</goal>
+              </goals>
+              <phase>validate</phase>
+              <configuration>
+                <configLocation>${maven.multiModuleProjectDirectory}/config/checkstyle/no-assert.xml</configLocation>
+                <includeTestSourceDirectory>false</includeTestSourceDirectory>
+              </configuration>
+            </execution>
+            <execution>
               <id>checkstyle-check</id>
               <goals>
                 <goal>check</goal>

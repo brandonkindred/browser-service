@@ -6,6 +6,7 @@ import com.looksee.browser.MobileDevice;
 import com.looksee.browser.MobileFactory;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.enums.BrowserType;
+import com.looksee.browser.utils.Args;
 import java.net.MalformedURLException;
 import java.net.URL;
 import lombok.NoArgsConstructor;
@@ -54,7 +55,7 @@ public class BrowserConnectionHelper {
    *     <p>precondition: urls != null
    */
   public static void setConfiguredSeleniumUrls(String[] urls) {
-    assert urls != null;
+    Args.notNull(urls, "urls");
     HUB_URLS = urls;
   }
 
@@ -67,7 +68,7 @@ public class BrowserConnectionHelper {
    *     <p>precondition: urls != null
    */
   public static void setConfiguredAppiumUrls(String[] urls) {
-    assert urls != null;
+    Args.notNull(urls, "urls");
     APPIUM_URLS = urls;
   }
 
@@ -80,8 +81,8 @@ public class BrowserConnectionHelper {
    *     <p>precondition: hubUrl != null precondition: properties != null
    */
   public static void setBrowserStackConfig(String hubUrl, BrowserStackProperties properties) {
-    assert hubUrl != null;
-    assert properties != null;
+    Args.notEmpty(hubUrl, "hubUrl");
+    Args.notNull(properties, "properties");
 
     browserStackHubUrl = hubUrl;
     browserStackProperties = properties;
@@ -111,7 +112,7 @@ public class BrowserConnectionHelper {
    * @throws IllegalStateException if no Selenium hub URLs are configured for chrome/firefox
    */
   public static Browser getConnection(BrowserType browser) throws MalformedURLException {
-    assert browser != null;
+    Args.notNull(browser, "browser");
 
     if (browserStackEnabled) {
       URL server_url = new URL(browserStackHubUrl);
@@ -145,8 +146,10 @@ public class BrowserConnectionHelper {
    * @throws IllegalStateException if Appium URLs are not configured
    */
   public static MobileDevice getMobileConnection(BrowserType browser) throws MalformedURLException {
-    assert browser != null;
-    assert browser.isMobile();
+    Args.notNull(browser, "browser");
+    if (!browser.isMobile()) {
+      throw new IllegalArgumentException("browser must be a mobile type: " + browser);
+    }
 
     if (browserStackEnabled) {
       URL server_url = new URL(browserStackHubUrl);

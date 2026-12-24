@@ -1,6 +1,7 @@
 package com.looksee.browser;
 
 import com.looksee.browser.enums.Action;
+import com.looksee.browser.utils.Args;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.WebElement;
@@ -22,7 +23,7 @@ public class ActionFactory {
    *     <p>precondition: driver != null
    */
   public ActionFactory(WebDriver driver) {
-    assert driver != null;
+    Args.notNull(driver, "driver");
     builder = new Actions(driver);
   }
 
@@ -33,12 +34,15 @@ public class ActionFactory {
    * @param input the input to send to the web element
    * @param action the action to perform
    * @throws WebDriverException if the action cannot be performed
-   *     <p>precondition: elem != null precondition: input != null precondition: action != null
+   *     <p>precondition: elem != null precondition: input is not empty for SEND_KEYS precondition:
+   *     action != null
    */
   public void execAction(WebElement elem, String input, Action action) throws WebDriverException {
-    assert elem != null;
-    assert input != null;
-    assert action != null;
+    Args.notNull(elem, "elem");
+    Args.notNull(action, "action");
+    if (action == Action.SEND_KEYS && (input == null || input.isEmpty())) {
+      throw new MissingInputException(action);
+    }
     if (Action.CLICK.equals(action)) {
       builder.click(elem);
     } else if (Action.CLICK_AND_HOLD.equals(action)) {

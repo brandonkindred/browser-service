@@ -2,6 +2,7 @@ package com.looksee.browser;
 
 import com.assertthat.selenium_shutterbug.core.Capture;
 import com.assertthat.selenium_shutterbug.core.Shutterbug;
+import com.looksee.browser.utils.Args;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -58,8 +59,8 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: hub_node_url != null precondition: browser != null
    */
   public Browser(String browser, URL hub_node_url) throws MalformedURLException {
-    assert browser != null;
-    assert hub_node_url != null;
+    Args.notEmpty(browser, "browser");
+    Args.notNull(hub_node_url, "hub_node_url");
 
     this.setBrowserName(browser);
     WebDriver driver = BrowserFactory.createDriver(browser, hub_node_url);
@@ -80,8 +81,8 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: driver != null precondition: browserName != null
    */
   public Browser(WebDriver driver, String browserName) {
-    super(driver);
-    assert browserName != null;
+    super(Args.notNull(driver, "driver"));
+    Args.notEmpty(browserName, "browserName");
     initViewportState();
     this.setBrowserName(browserName);
   }
@@ -149,7 +150,7 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: element != null
    */
   public BufferedImage getElementScreenshot(WebElement element) throws Exception {
-    assert element != null;
+    Args.notNull(element, "element");
     return Shutterbug.shootElementVerticallyCentered(getDriver(), element).getImage();
   }
 
@@ -188,8 +189,8 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: xpath != null precondition: elem != null
    */
   public void scrollToElement(String xpath, WebElement elem) {
-    assert xpath != null;
-    assert elem != null;
+    Args.notEmpty(xpath, "xpath");
+    Args.notNull(elem, "elem");
 
     if (xpath.contains("nav") || xpath.startsWith("//body/header")) {
       scrollToTopOfPage();
@@ -206,7 +207,7 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: element != null
    */
   public void scrollToElementCentered(WebElement element) {
-    assert element != null;
+    Args.notNull(element, "element");
     ((JavascriptExecutor) getDriver())
         .executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
 
@@ -234,7 +235,7 @@ public class Browser extends AbstractWebDriverSession {
    *     <p>precondition: point != null
    */
   public void moveMouseToNonInteractive(Point point) {
-    assert point != null;
+    Args.notNull(point, "point");
     try {
       Actions mouseMoveAction = new Actions(getDriver()).moveByOffset(point.getX(), point.getY());
       mouseMoveAction.build().perform();

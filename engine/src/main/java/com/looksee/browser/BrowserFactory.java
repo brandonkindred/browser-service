@@ -2,6 +2,7 @@ package com.looksee.browser;
 
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumCredentials;
+import com.looksee.browser.utils.Args;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.time.Duration;
@@ -47,8 +48,8 @@ public final class BrowserFactory {
    */
   public static WebDriver createDriver(String browserType, URL hubUrl)
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
-    assert browserType != null;
-    assert hubUrl != null;
+    Args.notEmpty(browserType, "browserType");
+    Args.notNull(hubUrl, "hubUrl");
 
     if ("chrome".equals(browserType)) {
       return openWithChrome(hubUrl);
@@ -69,8 +70,8 @@ public final class BrowserFactory {
    *     <p>precondition: browserType != null precondition: hubUrl != null
    */
   public static Browser createBrowser(String browserType, URL hubUrl) throws MalformedURLException {
-    assert browserType != null;
-    assert hubUrl != null;
+    Args.notEmpty(browserType, "browserType");
+    Args.notNull(hubUrl, "hubUrl");
 
     WebDriver driver = createDriver(browserType, hubUrl);
     return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));
@@ -88,7 +89,7 @@ public final class BrowserFactory {
    */
   public static WebDriver openWithChrome(URL hub_node_url)
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
-    assert hub_node_url != null;
+    Args.notNull(hub_node_url, "hub_node_url");
 
     ChromeOptions chrome_options = new ChromeOptions();
     chrome_options.addArguments("user-agent=LookseeBot");
@@ -153,7 +154,7 @@ public final class BrowserFactory {
    */
   public static WebDriver openWithFirefox(URL hub_node_url)
       throws MalformedURLException, UnreachableBrowserException {
-    assert hub_node_url != null;
+    Args.notNull(hub_node_url, "hub_node_url");
 
     ImmutableCapabilities capabilities = new ImmutableCapabilities("browserName", "firefox");
 
@@ -180,9 +181,9 @@ public final class BrowserFactory {
   public static Browser createBrowserStackBrowser(
       String browserType, URL hubUrl, BrowserStackProperties properties)
       throws MalformedURLException {
-    assert browserType != null;
-    assert hubUrl != null;
-    assert properties != null;
+    Args.notEmpty(browserType, "browserType");
+    Args.notNull(hubUrl, "hubUrl");
+    Args.notNull(properties, "properties");
 
     WebDriver driver = createBrowserStackDriver(browserType, hubUrl, properties);
     return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));

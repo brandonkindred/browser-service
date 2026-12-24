@@ -1,6 +1,7 @@
 package io.browserservice.api.error;
 
 import com.fasterxml.jackson.core.JacksonException;
+import com.looksee.browser.MissingInputException;
 import io.browserservice.api.dto.ErrorDetail;
 import io.quarkus.security.AuthenticationFailedException;
 import io.quarkus.security.ForbiddenException;
@@ -85,6 +86,9 @@ public final class ErrorMapper {
         || t instanceof WebApplicationException && t.getCause() instanceof JacksonException) {
       return build(
           HttpStatus.BAD_REQUEST, "validation_failed", "malformed request body", null, requestId);
+    }
+    if (t instanceof MissingInputException) {
+      return build(HttpStatus.BAD_REQUEST, "validation_failed", safeMessage(t), null, requestId);
     }
     if (t instanceof NotFoundException) {
       return build(HttpStatus.NOT_FOUND, "route_not_found", safeMessage(t), null, requestId);

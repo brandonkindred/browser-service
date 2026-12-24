@@ -1,5 +1,6 @@
 package com.looksee.browser;
 
+import com.looksee.browser.utils.Args;
 import java.io.IOException;
 import java.net.URL;
 import lombok.Getter;
@@ -45,8 +46,8 @@ public class MobileDevice extends AbstractWebDriverSession {
    *     <p>precondition: platformType != null precondition: serverUrl != null
    */
   public MobileDevice(String platformType, URL serverUrl) {
-    assert platformType != null;
-    assert serverUrl != null;
+    Args.notEmpty(platformType, "platformType");
+    Args.notNull(serverUrl, "serverUrl");
 
     this.setPlatformName(platformType);
     WebDriver driver = MobileFactory.createDriver(platformType, serverUrl);
@@ -67,8 +68,8 @@ public class MobileDevice extends AbstractWebDriverSession {
    *     <p>precondition: driver != null precondition: platformName != null
    */
   public MobileDevice(WebDriver driver, String platformName) {
-    super(driver);
-    assert platformName != null;
+    super(Args.notNull(driver, "driver"));
+    Args.notEmpty(platformName, "platformName");
     initViewportState();
     this.setPlatformName(platformName);
   }
@@ -107,7 +108,7 @@ public class MobileDevice extends AbstractWebDriverSession {
    *     <p>precondition: element != null
    */
   public ScreenshotPng getElementScreenshot(WebElement element) throws IOException {
-    assert element != null;
+    Args.notNull(element, "element");
     return Browser.toScreenshotPng(element.getScreenshotAs(OutputType.BYTES));
   }
 }
