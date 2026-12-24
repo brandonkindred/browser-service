@@ -1,6 +1,6 @@
 package io.browserservice.api.error;
 
-import org.springframework.http.HttpStatus;
+import jakarta.ws.rs.core.Response;
 
 /**
  * Raised when a request reaches the API without a usable caller identity — either no bearer token,
@@ -14,18 +14,18 @@ import org.springframework.http.HttpStatus;
 public class CallerUnidentifiedException extends ApiException {
 
   public CallerUnidentifiedException() {
-    super("unauthenticated", HttpStatus.UNAUTHORIZED, "authentication required");
+    super("unauthenticated", Response.Status.UNAUTHORIZED, "authentication required");
   }
 
   public CallerUnidentifiedException(String reason) {
-    super("unauthenticated", HttpStatus.UNAUTHORIZED, reason);
+    super("unauthenticated", Response.Status.UNAUTHORIZED, reason);
   }
 
   public CallerUnidentifiedException(String code, String reason) {
-    super(code, HttpStatus.UNAUTHORIZED, reason);
+    super(code, Response.Status.UNAUTHORIZED, reason);
   }
 
   public CallerUnidentifiedException(String code, String reason, Throwable cause) {
-    super(code, HttpStatus.UNAUTHORIZED, reason, null, cause);
+    super(code, Response.Status.UNAUTHORIZED, reason, null, cause);
   }
 }

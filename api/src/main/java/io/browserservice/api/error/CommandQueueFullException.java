@@ -1,13 +1,13 @@
 package io.browserservice.api.error;
 
+import jakarta.ws.rs.core.Response;
 import java.util.Map;
-import org.springframework.http.HttpStatus;
 
 public class CommandQueueFullException extends ApiException {
   public CommandQueueFullException(int depth) {
     super(
         "command_queue_full",
-        HttpStatus.SERVICE_UNAVAILABLE,
+        Response.Status.SERVICE_UNAVAILABLE,
         "command queue is full; wait for in-flight responses before sending more",
         Map.of("queueDepth", depth));
   }
