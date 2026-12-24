@@ -1,10 +1,12 @@
 package io.browserservice.api.config;
 
+import com.looksee.browser.BrowserFactory;
 import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
 import com.looksee.browser.helpers.BrowserConnectionHelper;
 import jakarta.annotation.PostConstruct;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -60,6 +62,10 @@ public class EngineConfig {
 
   @PostConstruct
   public void seedConnectionHelper() {
+    BrowserFactory.setClientTimeouts(
+        Duration.ofMillis(props.selenium().connectTimeoutMs()),
+        Duration.ofMillis(props.selenium().readTimeoutMs()));
+
     String seleniumUrls = props.selenium().urls();
     if (seleniumUrls != null && !seleniumUrls.isBlank()) {
       BrowserConnectionHelper.setConfiguredSeleniumUrls(splitUrls(seleniumUrls));

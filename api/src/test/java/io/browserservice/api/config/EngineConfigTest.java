@@ -1,10 +1,14 @@
 package io.browserservice.api.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
 
+import com.looksee.browser.BrowserFactory;
 import com.looksee.browser.helpers.BrowserConnectionHelper;
+import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 class EngineConfigTest {
 
@@ -30,7 +34,11 @@ class EngineConfigTest {
             new EngineProperties.SecurityProps(java.util.List.of()));
 
     EngineConfig cfg = new EngineConfig(props);
-    cfg.seedConnectionHelper();
+    try (MockedStatic<BrowserFactory> factory = mockStatic(BrowserFactory.class)) {
+      cfg.seedConnectionHelper();
+      factory.verify(
+          () -> BrowserFactory.setClientTimeouts(Duration.ofSeconds(10), Duration.ofSeconds(30)));
+    }
 
     var sp = cfg.seleniumProperties();
     assertThat(sp.getUrls()).isEqualTo("http://a/wd/hub, http://b/wd/hub");
@@ -50,7 +58,7 @@ class EngineConfigTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("", 0, 0, 0, false, 0),
+            new EngineProperties.SeleniumProps("", 1000, 1000, 0, false, 0),
             new EngineProperties.AppiumProps("", "", "", 0, 0),
             new EngineProperties.BrowserStackProps(
                 false, "", "", "", "", "", "", "", "", "", "", "", false, false, false),
@@ -68,7 +76,7 @@ class EngineConfigTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("http://a/wd/hub", 0, 0, 0, false, 0),
+            new EngineProperties.SeleniumProps("http://a/wd/hub", 1000, 1000, 0, false, 0),
             new EngineProperties.AppiumProps("", "", "", 0, 0),
             new EngineProperties.BrowserStackProps(
                 true,
@@ -99,7 +107,7 @@ class EngineConfigTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(300, 1800, 20, 5000),
-            new EngineProperties.SeleniumProps("http://a/wd/hub", 0, 0, 0, false, 0),
+            new EngineProperties.SeleniumProps("http://a/wd/hub", 1000, 1000, 0, false, 0),
             new EngineProperties.AppiumProps("", "", "", 0, 0),
             new EngineProperties.BrowserStackProps(
                 true, "", "u", "k", "", "", "", "", "", "", "", "", true, false, true),

@@ -29,7 +29,9 @@ The policy wraps the whole service method, so every retry attempt repeats the ow
 | Alert state, alert response | `execute` | no | none |
 | Capture | `executeCapture` | no | none |
 
-Operations without a timeout are still bounded by the Selenium HTTP read timeout, `browserservice.selenium.read-timeout-ms` (60s by default). That is a limit per Selenium command, not per operation.
+Operations without a timeout are still bounded by the Selenium HTTP read timeout, `browserservice.selenium.read-timeout-ms` (60s by default). That is a limit per Selenium command, not per operation, and it also applies to session creation. Connecting to the hub is limited by `browserservice.selenium.connect-timeout-ms` (15s by default).
+
+Both settings apply to Chrome and Firefox drivers. Appium and BrowserStack drivers ignore them and keep the client library's own defaults.
 
 ## Circuit breakers and bulkheads
 
