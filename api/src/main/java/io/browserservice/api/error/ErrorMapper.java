@@ -12,6 +12,7 @@ import jakarta.ws.rs.NotAllowedException;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.NotSupportedException;
 import jakarta.ws.rs.WebApplicationException;
+import jakarta.ws.rs.core.Response;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -25,7 +26,6 @@ import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.remote.UnreachableBrowserException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 
 public final class ErrorMapper {
 
@@ -39,16 +39,11 @@ public final class ErrorMapper {
 
   private ErrorMapper() {}
 
-  public record Mapped(HttpStatus status, ErrorDetail body) {}
+  public record Mapped(Response.Status status, ErrorDetail body) {}
 
   public static Mapped map(Throwable t, String requestId) {
     if (t instanceof ApiException ex) {
-      return build(
-          HttpStatus.valueOf(ex.getHttpStatus().getStatusCode()),
-          ex.getCode(),
-          ex.getMessage(),
-          ex.getDetails(),
-          requestId);
+      return build(ex.getHttpStatus(), ex.getCode(), ex.getMessage(), ex.getDetails(), requestId);
     }
     // quarkus-oidc raises AuthenticationFailedException on invalid tokens (bad
     // signature, wrong issuer/audience, expired) and UnauthorizedException on
@@ -56,14 +51,18 @@ public final class ErrorMapper {
     // so clients get a consistent JSON body, not the framework's bare 401.
     if (t instanceof AuthenticationFailedException) {
       return build(
-          HttpStatus.UNAUTHORIZED, "unauthenticated", "invalid bearer token", null, requestId);
+          Response.Status.UNAUTHORIZED, "unauthenticated", "invalid bearer token", null, requestId);
     }
     if (t instanceof UnauthorizedException) {
       return build(
-          HttpStatus.UNAUTHORIZED, "unauthenticated", "authentication required", null, requestId);
+          Response.Status.UNAUTHORIZED,
+          "unauthenticated",
+          "authentication required",
+          null,
+          requestId);
     }
     if (t instanceof ForbiddenException) {
-      return build(HttpStatus.FORBIDDEN, "forbidden", "access denied", null, requestId);
+      return build(Response.Status.FORBIDDEN, "forbidden", "access denied", null, requestId);
     }
     if (t instanceof ConstraintViolationException ex) {
       Map<String, Object> details = new HashMap<>();
@@ -80,7 +79,7 @@ public final class ErrorMapper {
                       v -> v.getMessage() == null ? "invalid" : v.getMessage(),
                       (a, b) -> a)));
       return build(
-          HttpStatus.BAD_REQUEST,
+          Response.Status.BAD_REQUEST,
           "validation_failed",
           "request validation failed",
           details,
@@ -90,44 +89,55 @@ public final class ErrorMapper {
     if (t instanceof JacksonException
         || t instanceof WebApplicationException && t.getCause() instanceof JacksonException) {
       return build(
-          HttpStatus.BAD_REQUEST, "validation_failed", "malformed request body", null, requestId);
+          Response.Status.BAD_REQUEST,
+          "validation_failed",
+          "malformed request body",
+          null,
+          requestId);
     }
     if (t instanceof MissingInputException) {
-      return build(HttpStatus.BAD_REQUEST, "validation_failed", safeMessage(t), null, requestId);
+      return build(
+          Response.Status.BAD_REQUEST, "validation_failed", safeMessage(t), null, requestId);
     }
     if (t instanceof NotFoundException) {
-      return build(HttpStatus.NOT_FOUND, "route_not_found", safeMessage(t), null, requestId);
+      return build(Response.Status.NOT_FOUND, "route_not_found", safeMessage(t), null, requestId);
     }
     if (t instanceof NotAllowedException) {
       return build(
-          HttpStatus.METHOD_NOT_ALLOWED, "method_not_allowed", safeMessage(t), null, requestId);
+          Response.Status.METHOD_NOT_ALLOWED,
+          "method_not_allowed",
+          safeMessage(t),
+          null,
+          requestId);
     }
     if (t instanceof NotAcceptableException) {
-      return build(HttpStatus.NOT_ACCEPTABLE, "not_acceptable", safeMessage(t), null, requestId);
+      return build(
+          Response.Status.NOT_ACCEPTABLE, "not_acceptable", safeMessage(t), null, requestId);
     }
     if (t instanceof NotSupportedException) {
       return build(
-          HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+          Response.Status.UNSUPPORTED_MEDIA_TYPE,
           "unsupported_media_type",
           safeMessage(t),
           null,
           requestId);
     }
     if (t instanceof NoSuchElementException) {
-      return build(HttpStatus.NOT_FOUND, "element_not_found", safeMessage(t), null, requestId);
+      return build(Response.Status.NOT_FOUND, "element_not_found", safeMessage(t), null, requestId);
     }
     if (t instanceof TimeoutException) {
-      return build(HttpStatus.REQUEST_TIMEOUT, "upstream_timeout", safeMessage(t), null, requestId);
+      return build(
+          Response.Status.REQUEST_TIMEOUT, "upstream_timeout", safeMessage(t), null, requestId);
     }
     if (t instanceof UnhandledAlertException) {
-      return build(HttpStatus.CONFLICT, "unhandled_alert", safeMessage(t), null, requestId);
+      return build(Response.Status.CONFLICT, "unhandled_alert", safeMessage(t), null, requestId);
     }
     if (t instanceof StaleElementReferenceException) {
-      return build(HttpStatus.CONFLICT, "stale_element", safeMessage(t), null, requestId);
+      return build(Response.Status.CONFLICT, "stale_element", safeMessage(t), null, requestId);
     }
     if (t instanceof CircuitBreakerOpenException) {
       return build(
-          HttpStatus.SERVICE_UNAVAILABLE,
+          Response.Status.SERVICE_UNAVAILABLE,
           "selenium_circuit_open",
           "upstream selenium is degraded; circuit breaker is open",
           Map.of(RETRY_AFTER_KEY, CIRCUIT_OPEN_RETRY_AFTER_SECONDS),
@@ -137,7 +147,7 @@ public final class ErrorMapper {
       // No Retry-After: bulkhead holders are bounded only by their per-method @Timeout (some have
       // none), so any specific hint would be misleading. Clients should back off themselves.
       return build(
-          HttpStatus.SERVICE_UNAVAILABLE,
+          Response.Status.SERVICE_UNAVAILABLE,
           "concurrency_exceeded",
           "too many concurrent webdriver operations on this replica",
           null,
@@ -145,18 +155,23 @@ public final class ErrorMapper {
     }
     if (t instanceof org.eclipse.microprofile.faulttolerance.exceptions.TimeoutException) {
       return build(
-          HttpStatus.GATEWAY_TIMEOUT, "selenium_call_timeout", safeMessage(t), null, requestId);
+          Response.Status.GATEWAY_TIMEOUT,
+          "selenium_call_timeout",
+          safeMessage(t),
+          null,
+          requestId);
     }
     if (t instanceof UnreachableBrowserException) {
-      return build(HttpStatus.BAD_GATEWAY, "upstream_unavailable", safeMessage(t), null, requestId);
+      return build(
+          Response.Status.BAD_GATEWAY, "upstream_unavailable", safeMessage(t), null, requestId);
     }
     if (t instanceof WebDriverException) {
       log.warn("webdriver error", t);
-      return build(HttpStatus.BAD_GATEWAY, "webdriver_error", safeMessage(t), null, requestId);
+      return build(Response.Status.BAD_GATEWAY, "webdriver_error", safeMessage(t), null, requestId);
     }
     log.error("unexpected error", t);
     return build(
-        HttpStatus.INTERNAL_SERVER_ERROR,
+        Response.Status.INTERNAL_SERVER_ERROR,
         "internal_error",
         "an unexpected error occurred",
         null,
@@ -173,7 +188,7 @@ public final class ErrorMapper {
   }
 
   private static Mapped build(
-      HttpStatus status,
+      Response.Status status,
       String code,
       String message,
       Map<String, Object> details,
