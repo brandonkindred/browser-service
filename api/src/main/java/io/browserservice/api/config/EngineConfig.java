@@ -71,7 +71,9 @@ public class EngineConfig {
     return bs;
   }
 
-  @Bean
+  @Produces
+  @Singleton
+  @Named
   public GridConnector gridConnector() {
     return new GridConnector(
         new GridConnector.Settings(

@@ -2,6 +2,7 @@ package io.browserservice.api.wiring;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.looksee.browser.GridConnector;
 import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import com.looksee.browser.config.SeleniumProperties;
@@ -48,6 +49,7 @@ class WiringSmokeTest {
         Arguments.of(SeleniumProperties.class, Singleton.class),
         Arguments.of(AppiumProperties.class, Singleton.class),
         Arguments.of(BrowserStackProperties.class, Singleton.class),
+        Arguments.of(GridConnector.class, Singleton.class),
         Arguments.of(BrowserSessionTracker.class, Singleton.class),
         Arguments.of(UrlSafetyValidator.class, Singleton.class),
         Arguments.of(WebDriverProxyService.class, Singleton.class),
