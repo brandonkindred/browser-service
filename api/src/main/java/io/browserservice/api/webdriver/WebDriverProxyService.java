@@ -55,6 +55,7 @@ public class WebDriverProxyService {
   private final SessionRegistry registry;
   private final Duration readTimeout;
   private final Duration sessionIdleTtl;
+  private final Duration sessionAbsoluteTtl;
   private final GridPool gridPool;
 
   // Field injection, so tests can build the service without one.
@@ -79,6 +80,7 @@ public class WebDriverProxyService {
             .build();
     this.readTimeout = Duration.ofMillis(props.selenium().readTimeoutMs());
     this.sessionIdleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
+    this.sessionAbsoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
     this.registry = sessionRegistry;
   }
 
@@ -107,7 +109,8 @@ public class WebDriverProxyService {
         String wdSessionId = extractSessionId(response.body());
         if (wdSessionId != null) {
           registry.register(
-              new WebDriverSession(wdSessionId, caller, gridUrl, lease, sessionIdleTtl));
+              new WebDriverSession(
+                  wdSessionId, caller, gridUrl, lease, sessionIdleTtl, sessionAbsoluteTtl));
           tracked = true;
           log.info(
               "WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
@@ -134,6 +137,10 @@ public class WebDriverProxyService {
   public ProxyResponse forward(
       String method, String wdSessionId, String subPath, byte[] body, CallerId caller) {
     WebDriverSession session = requireSessionOwner(wdSessionId, caller);
+    // The sweep may not have run yet, but no command gets past the absolute limit.
+    if (session.isPastAbsoluteLimit(Instant.now())) {
+      throw notFound(wdSessionId);
+    }
     session.touch();
 
     String path = "/session/" + wdSessionId;
@@ -188,23 +195,23 @@ public class WebDriverProxyService {
   }
 
   /**
-   * Periodically closes sessions that have been idle longer than the configured idle TTL. The
-   * session is claimed first, to stop new commands racing against the grid DELETE. If the grid does
-   * not confirm the delete the claim is given up, and a later sweep tries again. Active sessions
-   * are kept alive by the {@link WebDriverSession#touch()} call in {@link #forward}.
+   * Periodically closes sessions that are past their idle or absolute TTL. The session is claimed
+   * first, to stop new commands racing against the grid DELETE. If the grid does not confirm the
+   * delete the claim is given up, and a later sweep tries again. {@link WebDriverSession#touch()},
+   * called in {@link #forward}, defers idle expiry only.
    */
   @Scheduled(every = "30s")
   void reapStaleSessions() {
     Instant now = Instant.now();
     for (ManagedSession entry : registry.snapshotAll()) {
       if (!(entry instanceof WebDriverSession session)
-          || !isIdle(session, now)
+          || !session.isExpired(now)
           || !registry.claim(session)) {
         continue;
       }
       try {
         // A command may have arrived before the claim.
-        if (isIdle(session, now)) {
+        if (session.isExpired(now)) {
           reap(session);
         }
       } finally {
@@ -214,17 +221,18 @@ public class WebDriverProxyService {
   }
 
   private void reap(WebDriverSession session) {
+    String reason = session.expiryReason().wireValue();
     if (!deleteGridSession(session)) {
       log.warn(
-          "grid delete failed for idle session; keeping it for retry: wdSessionId={}",
-          session.webdriverSessionId());
-    } else if (close(session, "wd.session.expire", null)) {
-      log.info("reaped idle WebDriver session: wdSessionId={}", session.webdriverSessionId());
+          "grid delete failed for expired session; keeping it for retry: wdSessionId={} reason={}",
+          session.webdriverSessionId(),
+          reason);
+    } else if (close(session, "wd.session.expire", reason)) {
+      log.info(
+          "reaped WebDriver session: wdSessionId={} reason={}",
+          session.webdriverSessionId(),
+          reason);
     }
-  }
-
-  private static boolean isIdle(WebDriverSession session, Instant now) {
-    return session.lastUsedAt().isBefore(now.minus(session.idleTtl()));
   }
 
   // Only once the grid has confirmed that the browser is gone. The registry lets one caller
@@ -299,14 +307,18 @@ public class WebDriverProxyService {
   private WebDriverSession requireSessionOwner(String wdSessionId, CallerId caller) {
     WebDriverSession session = findSession(wdSessionId).orElse(null);
     if (session == null) {
-      throw new SessionNotFoundException(
-          UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
+      throw notFound(wdSessionId);
     }
     if (!session.owner().equals(caller)) {
       throw new io.browserservice.api.error.SessionForbiddenException(
           UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
     }
     return session;
+  }
+
+  private static SessionNotFoundException notFound(String wdSessionId) {
+    return new SessionNotFoundException(
+        UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
   }
 
   private ProxyResponse forwardToUrl(String baseUrl, String method, String path, byte[] body) {

@@ -38,7 +38,7 @@ The table is partitioned by day on `timestamp` and clustered by `caller_id`.
 | `event_type` | STRING | | See above. |
 | `action` | STRING | | Operation, e.g. `element.action` or `wd.url`. |
 | `outcome` | STRING | | `SUCCESS`, `FAILURE`, `BLOCKED` (SSRF guard) or `DENIED` (not the session's owner). |
-| `reason` | STRING | | SSRF block reason, navigation status or exception class. |
+| `reason` | STRING | | SSRF block reason, navigation status, exception class, or for a `/wd/hub` expiry `idle` or `absolute`. |
 | `caller_id` | STRING | yes | `tenant_id:sub`. |
 | `tenant_id` | STRING | | Tenant. |
 | `session_id` | STRING | | Browser session. Empty on the `NAVIGATE` and `SCREENSHOT` rows of a capture: join on `request_id`. |
