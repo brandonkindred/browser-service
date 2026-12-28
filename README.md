@@ -184,7 +184,6 @@ Configure the issuer and audience via env vars `OIDC_ISSUER_URI` (e.g. `https://
 Listed here so nothing gets forgotten:
 
 - **Per-tenant quota overrides.** See [Rate limiting](#rate-limiting) for what exists today.
-- **Network egress policy.** SSRF guard against `localhost` / `169.254.169.254` / private CIDRs — defer to post-auth.
 - **Push events on the socket beyond operation results.** The real-time socket carries operation results in this phase. Page-load progress, console logs, network events, DOM mutations come later if a caller asks.
 - **MCP server.** The REST endpoints are named so each maps 1:1 to a future MCP tool (`browser.navigate`, `browser.screenshot`, etc.) but no MCP wrapper ships in MVP.
 - **Live-view UI.** Vendors like Browserbase ship a debug panel (VNC/CDP stream). Possible later.
@@ -204,6 +203,10 @@ Each caller (JWT `tenant_id` + `sub`) may make 100 requests per minute to `/v1/*
 - With `REDIS_HOSTS` set (Terraform does this), buckets live in Redis under `bucket:*` and the limit holds across pods. Changing the limits starts fresh buckets. Without it, or while Redis is unreachable, each pod limits independently, so a caller can reach up to N times the limit across N instances.
 - `/wd/hub` is not limited, because a single `RemoteWebDriver` script sends far more than 100 commands a minute.
 - WebSocket frames are not limited.
+
+## Navigation controls
+
+The API refuses navigation to internal addresses, but that check is not the security boundary: the egress proxy is. Docker Compose runs without one. See [which layer controls browser navigation](docs/navigation-policy.md).
 
 ## Supply chain
 
