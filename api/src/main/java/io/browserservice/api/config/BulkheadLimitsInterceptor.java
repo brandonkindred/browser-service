@@ -22,7 +22,9 @@ public class BulkheadLimitsInterceptor implements ConfigSourceInterceptor {
           GUARD + "execute/Bulkhead/value",
           "browserservice.bulkhead.interactive-limit",
           GUARD + "executeCapture/Bulkhead/value",
-          "browserservice.bulkhead.capture-limit");
+          "browserservice.bulkhead.capture-limit",
+          GUARD + "executeProxy/Bulkhead/value",
+          "browserservice.bulkhead.proxy-limit");
 
   @Override
   public ConfigValue getValue(ConfigSourceInterceptorContext context, String name) {

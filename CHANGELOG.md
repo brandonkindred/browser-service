@@ -4,6 +4,10 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- `/wd/hub` commands run under their own circuit breaker and bulkhead. While the grid is
+  unreachable they fail with `503 selenium_circuit_open`, and more than
+  `browserservice.bulkhead.proxy-limit` (default 10) at once get `503 concurrency_exceeded`. A
+  session quit is always sent. Raise the limit if your grid has more than 10 browser slots.
 - These settings had no effect and are removed. A deployment that still sets one starts as before;
   delete it when convenient.
   - `browserservice.selenium.max-retries`, `implicit-wait-enabled` and `implicit-wait-seconds`

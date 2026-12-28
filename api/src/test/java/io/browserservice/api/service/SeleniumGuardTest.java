@@ -22,7 +22,7 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  */
 @QuarkusTest
 @TestProfile(SeleniumGuardTest.NoDbProfile.class)
-class SeleniumGuardTest {
+public class SeleniumGuardTest {
 
   @Inject SeleniumGuard guard;
 
@@ -144,6 +144,7 @@ class SeleniumGuardTest {
     assertThat(maintenance.currentState("selenium")).isEqualTo(CircuitBreakerState.OPEN);
   }
 
+  /** Runs the application without a database server. */
   public static class NoDbProfile implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {

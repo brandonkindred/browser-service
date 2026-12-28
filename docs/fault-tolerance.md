@@ -1,6 +1,6 @@
 # Fault tolerance for WebDriver work
 
-All limits below are per replica. Browser, element, alert and capture operations are guarded; other paths are listed under [Not covered](#not-covered).
+All limits below are per replica. Browser, element, alert and capture operations and `/wd/hub` commands are guarded; other paths are listed under [Not covered](#not-covered).
 
 ## Layers
 
@@ -14,7 +14,7 @@ flowchart LR
     K --> W[WebDriver call]
 ```
 
-`SessionExecutor` defines the order from the owner check onwards. The policy wraps the whole service method, so every retry attempt repeats the owner check, the lock, the breaker and the bulkhead.
+`SessionExecutor` defines the order from the owner check onwards for `/v1`. A `/wd/hub` command has no retry, policy timeout or session lock: it goes from the owner check to its breaker and bulkhead. The policy wraps the whole service method, so every retry attempt repeats the owner check, the lock, the breaker and the bulkhead.
 
 A command waiting behind another command on the same session holds no bulkhead slot, so a caller who floods one session only slows that session down.
 
@@ -48,14 +48,19 @@ The Appium and BrowserStack read timeouts are longer because creating a session 
 
 ## Circuit breakers and bulkheads
 
-| | `execute` | `executeCapture` |
-| --- | --- | --- |
-| Breaker name | `selenium` | `selenium-capture` |
-| Bulkhead slots | 10 by default | 4 by default |
-| Opens when | at least half of the last 20 calls fail | same |
-| Stays open for | 30s, then 2 successes close it | same |
+| | `execute` | `executeCapture` | `executeProxy` |
+| --- | --- | --- | --- |
+| Used by | `/v1` browser, element, alert, describe | capture | `/wd/hub` commands |
+| Breaker name | `selenium` | `selenium-capture` | `selenium-proxy` |
+| Bulkhead slots | 10 by default | 4 by default | 10 by default |
+| Opens when | at least half of the last 20 calls fail | same | same |
+| Stays open for | 30s, then 2 successes close it | same | same |
 
-Only `UnreachableBrowserException`, `NoSuchSessionException` and `UpstreamUnavailableException` count as breaker failures. Page-state and user errors do not. A bulkhead rejection is not a breaker failure either.
+For `execute` and `executeCapture`, only `UnreachableBrowserException`, `NoSuchSessionException` and `UpstreamUnavailableException` count as breaker failures. Page-state and user errors do not. A bulkhead rejection is not a breaker failure either.
+
+For `/wd/hub`, only a failure to reach the grid counts, including a read timeout. An error response from WebDriver is passed to the client and does not count. The one breaker covers every replica, so a single bad replica can open it if enough of the traffic goes there.
+
+`DELETE /wd/hub/session/{id}` and idle or absolute expiry bypass the breaker and bulkhead, so a browser can still be given back.
 
 Creating the browser session for a capture happens outside the guard. A rejected capture still creates a session, then closes it.
 
@@ -65,8 +70,9 @@ Creating the browser session for a capture happens outside the guard. A rejected
 | --- | --- | --- |
 | `browserservice.bulkhead.interactive-limit` | `BROWSERSERVICE_BULKHEAD_INTERACTIVE_LIMIT` | 10 |
 | `browserservice.bulkhead.capture-limit` | `BROWSERSERVICE_BULKHEAD_CAPTURE_LIMIT` | 4 |
+| `browserservice.bulkhead.proxy-limit` | `BROWSERSERVICE_BULKHEAD_PROXY_LIMIT` | 10 |
 
-Both are read at startup. A value that is not a positive integer stops the service from starting. The interactive default matches the default number of Selenium replicas (`selenium_instance_count`); raise it with the grid. Captures stay lower because full-page screenshots are slow and memory-hungry.
+All are read at startup. A value that is not a positive integer stops the service from starting. The interactive default matches the default number of Selenium replicas (`selenium_instance_count`); raise it with the grid. Captures stay lower because full-page screenshots are slow and memory-hungry.
 
 ## Retry
 
@@ -90,6 +96,6 @@ The timeout is synchronous: it interrupts the request's own thread and reports t
 
 These paths have no breaker, bulkhead, retry or policy timeout:
 
-- **Session create and close** call WebDriver without the session lock.
+- **Session create and close**, on both surfaces, call the grid without a breaker or bulkhead.
 - **WS watchers** (alerts, console, navigation) use `tryDoWithLock`: they skip a poll rather than wait, and do not refresh the idle timeout. A slow poll still holds the lock while it runs. Polls run on their own pool, `browserservice.web-socket.watcher-pool-size` (`BROWSERSERVICE_WEB_SOCKET_WATCHER_POOL_SIZE`, default 20), apart from the threads that time them and the idle-connection watchdog. A hung browser holds one worker until its call returns. When every worker is busy, other sessions' events are delayed, not queued up: each session waits in line at most once. A value that is not a positive integer stops the service from starting.
-- **WebDriver proxy** forwards HTTP straight to Selenium, bounded by the Selenium read timeout.
+- **`/wd/hub/status`** is forwarded as is.

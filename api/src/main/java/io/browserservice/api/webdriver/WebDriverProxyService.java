@@ -14,6 +14,7 @@ import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.NavigationPolicy;
+import io.browserservice.api.service.SeleniumGuard;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ManagedSession;
@@ -34,6 +35,7 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,6 +69,9 @@ public class WebDriverProxyService {
   @Inject SessionAudit audit;
 
   @Inject BrowserSessionTracker tracker;
+
+  // Unguarded until injected, which only the container does.
+  @Inject SeleniumGuard guard = new SeleniumGuard();
 
   private final CapabilityGuard capabilityGuard = new CapabilityGuard();
 
@@ -182,9 +187,13 @@ public class WebDriverProxyService {
       checkNavigation(caller, body);
     }
 
-    ProxyResponse response = forwardToUrl(session.gridUrl(), method, path, body);
+    boolean quit = "DELETE".equalsIgnoreCase(method) && (subPath == null || subPath.isEmpty());
+    String target = path;
+    Supplier<ProxyResponse> call = () -> forwardToUrl(session.gridUrl(), method, target, body);
+    // A quit always goes to the grid: it is how a browser is given back.
+    ProxyResponse response = quit ? call.get() : guard.executeProxy(call);
 
-    if ("DELETE".equalsIgnoreCase(method) && (subPath == null || subPath.isEmpty())) {
+    if (quit) {
       if (confirmsDelete(response.statusCode())) {
         // Even while the reaper has it claimed: the browser is gone either way.
         String reason = response.statusCode() == 404 ? "http_404" : null;

@@ -171,6 +171,7 @@ browserservice:
   bulkhead:
     interactive-limit: 10
     capture-limit: 4
+    proxy-limit: 10
   selenium:
     urls: "${SELENIUM_GRID_URLS:http://localhost:4444/wd/hub}"
     replica-capacity: 1
