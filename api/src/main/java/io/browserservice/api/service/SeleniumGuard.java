@@ -16,14 +16,14 @@ import org.openqa.selenium.remote.UnreachableBrowserException;
  * CaptureService}.
  *
  * <p>Browser, element and alert operations share one circuit breaker and bulkhead ({@link
- * #execute}); capture has its own pair ({@link #executeCapture}). Retry and timeout are
- * intentionally NOT here — they're per-operation policies: idempotency varies, and a
- * one-size-fits-all timeout would kill legitimate slow operations (navigation, full-page
- * screenshots, user JS). Callers apply a {@link WebDriverRetryPolicies} policy to the public
- * service method when appropriate.
+ * #execute}); capture has its own pair ({@link #executeCapture}), and so do {@code /wd/hub}
+ * commands ({@link #executeProxy}). Retry and timeout are intentionally NOT here — they're
+ * per-operation policies: idempotency varies, and a one-size-fits-all timeout would kill legitimate
+ * slow operations (navigation, full-page screenshots, user JS). Callers apply a {@link
+ * WebDriverRetryPolicies} policy to the public service method when appropriate.
  *
- * <p><strong>Not covered:</strong> session create and close, the WS watchers and the WebDriver
- * proxy do not run under this guard.
+ * <p><strong>Not covered:</strong> session create and close, on either surface, and the WS watchers
+ * do not run under this guard.
  *
  * <p>The {@code @Bulkhead} values are overridden by the {@code browserservice.bulkhead.*} settings
  * (see {@code application.properties}).
@@ -84,6 +84,25 @@ public class SeleniumGuard {
   @CircuitBreakerName("selenium-capture")
   @Bulkhead(4)
   public <T> T executeCapture(Supplier<T> op) {
+    return op.get();
+  }
+
+  /**
+   * Runs a proxied {@code /wd/hub} command under its own circuit breaker and bulkhead, so that
+   * proxy traffic cannot take the slots that {@code /v1} needs. The proxy reports a WebDriver error
+   * as a response, not an exception, so only a failure to reach the grid counts against the
+   * breaker.
+   */
+  @CircuitBreaker(
+      requestVolumeThreshold = 20,
+      failureRatio = 0.5,
+      delay = 30,
+      delayUnit = ChronoUnit.SECONDS,
+      successThreshold = 2,
+      failOn = UpstreamUnavailableException.class)
+  @CircuitBreakerName("selenium-proxy")
+  @Bulkhead(10)
+  public <T> T executeProxy(Supplier<T> op) {
     return op.get();
   }
 }

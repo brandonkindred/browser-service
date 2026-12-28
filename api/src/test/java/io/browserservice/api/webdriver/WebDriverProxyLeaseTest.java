@@ -393,7 +393,7 @@ class WebDriverProxyLeaseTest {
     private volatile int createStatus = 200;
     private volatile String createBody;
     volatile int deleteStatus = 200;
-    private volatile int commandStatus = 200;
+    volatile int commandStatus = 200;
     private volatile String commandBody = "{\"value\":null}";
     volatile Runnable onDelete = () -> {};
 

@@ -34,6 +34,11 @@ class SeleniumGuardLimitTest {
     assertLimit(1, guard::executeCapture);
   }
 
+  @Test
+  void proxyLimitIsTheConfiguredOne() throws Exception {
+    assertLimit(3, guard::executeProxy);
+  }
+
   private static void assertLimit(int limit, Function<Supplier<String>, String> call)
       throws Exception {
     CountDownLatch running = new CountDownLatch(limit);
@@ -70,6 +75,7 @@ class SeleniumGuardLimitTest {
       Map<String, String> overrides = new HashMap<>(super.getConfigOverrides());
       overrides.put("browserservice.bulkhead.interactive-limit", "2");
       overrides.put("browserservice.bulkhead.capture-limit", "1");
+      overrides.put("browserservice.bulkhead.proxy-limit", "3");
       return overrides;
     }
   }
