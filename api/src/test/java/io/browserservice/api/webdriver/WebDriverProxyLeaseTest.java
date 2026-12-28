@@ -3,6 +3,7 @@ package io.browserservice.api.webdriver;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.looksee.browser.config.SeleniumCredentials;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.browserservice.api.config.EngineProperties;
@@ -83,7 +84,11 @@ class WebDriverProxyLeaseTest {
     registry = TestSessions.registry(props);
     service =
         new WebDriverProxyService(
-            props, registry, pool, org.mockito.Mockito.mock(NavigationPolicy.class));
+            props,
+            registry,
+            pool,
+            org.mockito.Mockito.mock(NavigationPolicy.class),
+            SeleniumCredentials.none());
   }
 
   private String create() {

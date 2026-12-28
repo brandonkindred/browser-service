@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mockConstruction;
 
 import com.looksee.browser.GridConnector;
+import com.looksee.browser.config.SeleniumCredentials;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,7 +49,7 @@ class EngineConfigTest {
     try (MockedConstruction<GridConnector> connectors =
         mockConstruction(
             GridConnector.class, (mock, context) -> args.addAll(context.arguments()))) {
-      new EngineConfig(props).gridConnector();
+      new EngineConfig(props).gridConnector(SeleniumCredentials.none());
     }
     return (GridConnector.Settings) args.get(0);
   }
@@ -82,7 +83,8 @@ class EngineConfigTest {
   void nonPositiveTimeoutIsRejected() {
     EngineConfig cfg = new EngineConfig(props(0, false, ""));
 
-    assertThatThrownBy(cfg::gridConnector).isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> cfg.gridConnector(SeleniumCredentials.none()))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test

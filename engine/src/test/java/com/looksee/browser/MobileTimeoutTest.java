@@ -8,7 +8,6 @@ import static org.mockito.Mockito.mockConstruction;
 
 import com.looksee.browser.config.BrowserStackProperties;
 import io.appium.java_client.AppiumClientConfig;
-import io.appium.java_client.AppiumDriver;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.ios.IOSDriver;
 import java.io.IOException;
@@ -19,9 +18,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeoutException;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -42,12 +39,6 @@ class MobileTimeoutTest {
     void send(URL url) throws IOException;
   }
 
-  @AfterEach
-  void restoreDefaults() {
-    AppiumClientConfig defaults = AppiumClientConfig.defaultConfig();
-    MobileFactory.setClientTimeouts(defaults.connectionTimeout(), defaults.readTimeout());
-  }
-
   private static BrowserStackProperties browserStackProperties() {
     BrowserStackProperties properties = new BrowserStackProperties();
     properties.setUsername("user");
@@ -55,16 +46,6 @@ class MobileTimeoutTest {
     properties.setConnectionTimeout((int) CONNECT.toMillis());
     properties.setReadTimeout((int) READ.toMillis());
     return properties;
-  }
-
-  @Test
-  void configuredTimeoutsReachTheAppiumClient() throws IOException {
-    MobileFactory.setClientTimeouts(CONNECT, READ);
-
-    AppiumClientConfig config = MobileFactory.clientConfig(new URL("http://127.0.0.1:4723"));
-
-    assertEquals(CONNECT, config.connectionTimeout());
-    assertEquals(READ, config.readTimeout());
   }
 
   @Test
@@ -78,23 +59,6 @@ class MobileTimeoutTest {
   @Test
   void defaultReadTimeoutAllowsForDeviceStartUp() {
     assertEquals(180_000, new BrowserStackProperties().getReadTimeout());
-  }
-
-  @ParameterizedTest
-  @ValueSource(strings = {"android", "ios"})
-  void appiumDriversAreBuiltWithTheConfiguredTimeouts(String platform) throws IOException {
-    MobileFactory.setClientTimeouts(CONNECT, READ);
-    URL url = new URL("http://127.0.0.1:4723/wd/hub");
-    Class<? extends AppiumDriver> type =
-        "ios".equals(platform) ? IOSDriver.class : AndroidDriver.class;
-    List<Object> arguments = new ArrayList<>();
-
-    try (MockedConstruction<?> drivers =
-        mockConstruction(type, (mock, context) -> arguments.addAll(context.arguments()))) {
-      MobileFactory.createDriver(platform, url);
-    }
-
-    assertTimeouts((ClientConfig) arguments.get(0));
   }
 
   @ParameterizedTest
@@ -126,16 +90,17 @@ class MobileTimeoutTest {
   @ParameterizedTest
   @ValueSource(strings = {"android", "ios"})
   void silentAppiumServerFailsAtTheReadTimeout(String platform) throws IOException {
-    MobileFactory.setClientTimeouts(CONNECT, READ);
+    AppiumClientConfig timeouts =
+        AppiumClientConfig.defaultConfig().connectionTimeout(CONNECT).readTimeout(READ);
     DesiredCapabilities caps = new DesiredCapabilities();
     caps.setCapability("platformName", platform);
 
     assertFailsAtTheReadTimeout(
         url -> {
           if ("ios".equals(platform)) {
-            new IOSDriver(MobileFactory.clientConfig(url), caps);
+            new IOSDriver(timeouts.baseUrl(url), caps);
           } else {
-            new AndroidDriver(MobileFactory.clientConfig(url), caps);
+            new AndroidDriver(timeouts.baseUrl(url), caps);
           }
         });
   }
@@ -156,12 +121,6 @@ class MobileTimeoutTest {
     properties.setConnectionTimeout(connectMs);
     properties.setReadTimeout(readMs);
 
-    Executable appium =
-        () ->
-            MobileFactory.setClientTimeouts(
-                Duration.ofMillis(connectMs), Duration.ofMillis(readMs));
-
-    assertThrows(IllegalArgumentException.class, appium);
     assertThrows(
         IllegalArgumentException.class, () -> BrowserFactory.browserStackClientConfig(properties));
   }

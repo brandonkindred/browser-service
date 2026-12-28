@@ -2,13 +2,16 @@ package com.looksee.browser;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mockConstruction;
 
 import com.looksee.browser.config.SeleniumCredentials;
+import com.looksee.browser.enums.BrowserType;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
@@ -16,7 +19,9 @@ import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedConstruction;
 import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.remote.http.ClientConfig;
 
 class SeleniumAuthTest {
 
@@ -47,15 +52,39 @@ class SeleniumAuthTest {
   @AfterEach
   void stop() {
     hub.stop(0);
-    SeleniumCredentials.configure(new String[0], new String[0]);
   }
 
   @Test
   void everyCommandCarriesTheHubToken() throws IOException {
-    SeleniumCredentials.configure(new String[] {url}, new String[] {"s3cret"});
+    create(new SeleniumCredentials(new String[] {url}, new String[] {"s3cret"}));
 
-    WebDriver driver = BrowserFactory.createDriver("chrome", new URL(url));
-    driver.quit();
+    String expected =
+        "Basic "
+            + Base64.getEncoder()
+                .encodeToString("selenium:s3cret".getBytes(StandardCharsets.UTF_8));
+    assertEquals(List.of(expected, expected), seen);
+  }
+
+  @Test
+  void connectorAuthenticatesWithTheCredentialsFromItsSettings() throws IOException {
+    Duration timeout = Duration.ofSeconds(10);
+    GridConnector connector =
+        new GridConnector(
+            new GridConnector.Settings(
+                timeout,
+                timeout,
+                timeout,
+                timeout,
+                null,
+                new SeleniumCredentials(new String[] {url}, new String[] {"s3cret"})));
+    List<Object> drivers = new ArrayList<>();
+
+    try (MockedConstruction<Browser> browsers =
+        mockConstruction(
+            Browser.class, (mock, context) -> drivers.add(context.arguments().get(0)))) {
+      connector.createBrowser(BrowserType.CHROME, new URL(url));
+    }
+    ((WebDriver) drivers.get(0)).quit();
 
     String expected =
         "Basic "
@@ -66,7 +95,7 @@ class SeleniumAuthTest {
 
   @Test
   void hubWithoutTokenGetsNoHeader() throws IOException {
-    BrowserFactory.createDriver("chrome", new URL(url)).quit();
+    create(SeleniumCredentials.none());
 
     assertEquals(List.of("null", "null"), seen);
   }
@@ -75,6 +104,12 @@ class SeleniumAuthTest {
   void tokenCountMustMatchHubCount() {
     assertThrows(
         IllegalArgumentException.class,
-        () -> SeleniumCredentials.configure(new String[] {url}, new String[] {"a", "b"}));
+        () -> new SeleniumCredentials(new String[] {url}, new String[] {"a", "b"}));
+  }
+
+  /** Opens a Chrome session with these credentials, then quits it. */
+  private void create(SeleniumCredentials credentials) throws IOException {
+    BrowserFactory.createDriver("chrome", new URL(url), ClientConfig.defaultConfig(), credentials)
+        .quit();
   }
 }

@@ -1,6 +1,7 @@
 package com.looksee.browser;
 
 import com.looksee.browser.config.BrowserStackProperties;
+import com.looksee.browser.config.SeleniumCredentials;
 import com.looksee.browser.enums.BrowserType;
 import com.looksee.browser.utils.Args;
 import io.appium.java_client.AppiumClientConfig;
@@ -14,15 +15,14 @@ import org.openqa.selenium.remote.http.ClientConfig;
  * and Appium) or through BrowserStack. Instances are immutable, so one can be shared between
  * threads.
  *
- * <p>The HTTP timeouts come from the {@link Settings}; {@link BrowserFactory#setClientTimeouts} and
- * {@link MobileFactory#setClientTimeouts} have no effect here. Selenium hub credentials are still
- * looked up in {@link com.looksee.browser.config.SeleniumCredentials}.
+ * <p>The HTTP timeouts and Selenium hub credentials come from the {@link Settings}.
  */
 public final class GridConnector {
 
   private final ClientConfig seleniumConfig;
   private final AppiumClientConfig appiumConfig;
   private final BrowserStackProperties browserStack;
+  private final SeleniumCredentials seleniumCredentials;
 
   /**
    * What a connector is built from.
@@ -33,18 +33,22 @@ public final class GridConnector {
    * @param appiumReadTimeout how long to wait for an Appium server to answer a command
    * @param browserStack the BrowserStack configuration, which also holds its timeouts; null to
    *     connect to Selenium and Appium directly. Copied, so later changes have no effect.
+   * @param seleniumCredentials what to authenticate to Selenium hubs with; {@link
+   *     SeleniumCredentials#none()} if they need nothing
    */
   public record Settings(
       Duration seleniumConnectTimeout,
       Duration seleniumReadTimeout,
       Duration appiumConnectTimeout,
       Duration appiumReadTimeout,
-      BrowserStackProperties browserStack) {
+      BrowserStackProperties browserStack,
+      SeleniumCredentials seleniumCredentials) {
 
     /**
-     * Validates the timeouts and copies the BrowserStack configuration.
+     * Validates the arguments and copies the BrowserStack configuration.
      *
-     * @throws IllegalArgumentException if a timeout is missing or not positive
+     * @throws IllegalArgumentException if a timeout is missing or not positive, or if the
+     *     credentials are missing
      */
     public Settings {
       BrowserFactory.requirePositive(
@@ -55,6 +59,7 @@ public final class GridConnector {
           "Appium",
           Args.notNull(appiumConnectTimeout, "appiumConnectTimeout"),
           Args.notNull(appiumReadTimeout, "appiumReadTimeout"));
+      Args.notNull(seleniumCredentials, "seleniumCredentials");
       if (browserStack != null) {
         browserStack = new BrowserStackProperties(browserStack);
         BrowserFactory.browserStackClientConfig(browserStack);
@@ -86,6 +91,7 @@ public final class GridConnector {
             .connectionTimeout(settings.appiumConnectTimeout())
             .readTimeout(settings.appiumReadTimeout());
     browserStack = settings.browserStack();
+    seleniumCredentials = settings.seleniumCredentials();
   }
 
   /**
@@ -104,7 +110,8 @@ public final class GridConnector {
     Args.notNull(serverUrl, "serverUrl");
 
     if (browserStack == null) {
-      return BrowserFactory.createBrowser(type.toString(), serverUrl, seleniumConfig);
+      return BrowserFactory.createBrowser(
+          type.toString(), serverUrl, seleniumConfig, seleniumCredentials);
     }
     return BrowserFactory.createBrowserStackBrowser(type.toString(), serverUrl, browserStack);
   }

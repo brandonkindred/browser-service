@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.looksee.browser.Browser;
 import com.looksee.browser.GridConnector;
 import com.looksee.browser.MobileDevice;
+import com.looksee.browser.config.SeleniumCredentials;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.GridExhaustedException;
@@ -243,7 +244,9 @@ class GridConnectorDriverFactoryTest {
     Duration timeout = Duration.ofSeconds(1);
     var factory =
         factory(
-            new GridConnector(new GridConnector.Settings(timeout, timeout, timeout, timeout, null)),
+            new GridConnector(
+                new GridConnector.Settings(
+                    timeout, timeout, timeout, timeout, null, SeleniumCredentials.none())),
             props("http://localhost:1/wd/hub", "", false, ""),
             1);
 

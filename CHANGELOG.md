@@ -4,6 +4,13 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- The engine has no static grid settings left, which changes its API:
+  - `BrowserFactory.setClientTimeouts` and `MobileFactory.setClientTimeouts` are removed. Set
+    timeouts in `GridConnector.Settings`. The static factory methods use the Selenium and Appium
+    client defaults.
+  - `SeleniumCredentials` is an object, `new SeleniumCredentials(urls, tokens)`, instead of the
+    static `configure` method. `GridConnector.Settings` takes it as a new last component. The static
+    factory methods send no hub credentials.
 - `/wd/hub` commands run under their own circuit breaker and bulkhead. While the grid is
   unreachable they fail with `503 selenium_circuit_open`, and more than
   `browserservice.bulkhead.proxy-limit` (default 10) at once get `503 concurrency_exceeded`. A

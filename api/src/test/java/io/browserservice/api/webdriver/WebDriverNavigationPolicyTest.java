@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.audit.AuditOutcome;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
@@ -67,7 +68,8 @@ class WebDriverNavigationPolicyTest {
             props,
             TestSessions.registry(props),
             new GridPool(props, 2, new SimpleMeterRegistry()),
-            new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)));
+            new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
+            SeleniumCredentials.none());
     id =
         WebDriverProxyService.extractSessionId(
             service.createSession(bytes("{\"capabilities\":{}}"), ALICE).body());

@@ -12,6 +12,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
@@ -95,7 +96,8 @@ class WebDriverProxyRegistryTest {
             props,
             registry,
             new GridPool(props, PERMITS, new SimpleMeterRegistry()),
-            mock(NavigationPolicy.class));
+            mock(NavigationPolicy.class),
+            SeleniumCredentials.none());
 
     SessionAudit audit = mock(SessionAudit.class);
     doAnswer(

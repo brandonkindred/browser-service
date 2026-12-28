@@ -26,10 +26,7 @@ import org.slf4j.LoggerFactory;
  */
 public final class BrowserFactory {
 
-  private static Logger log = LoggerFactory.getLogger(BrowserFactory.class);
-
-  /** Selenium's own defaults until {@link #setClientTimeouts} is called. */
-  private static volatile ClientConfig baseConfig = ClientConfig.defaultConfig();
+  private static final Logger log = LoggerFactory.getLogger(BrowserFactory.class);
 
   private BrowserFactory() {
     // Utility class — prevent instantiation
@@ -48,18 +45,20 @@ public final class BrowserFactory {
    */
   public static WebDriver createDriver(String browserType, URL hubUrl)
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
-    return createDriver(browserType, hubUrl, baseConfig);
+    return createDriver(
+        browserType, hubUrl, ClientConfig.defaultConfig(), SeleniumCredentials.none());
   }
 
-  private static WebDriver createDriver(String browserType, URL hubUrl, ClientConfig base)
+  static WebDriver createDriver(
+      String browserType, URL hubUrl, ClientConfig base, SeleniumCredentials credentials)
       throws WebDriverException {
     Args.notEmpty(browserType, "browserType");
     Args.notNull(hubUrl, "hubUrl");
 
     if ("chrome".equals(browserType)) {
-      return openChrome(hubUrl, base);
+      return openChrome(hubUrl, base, credentials);
     } else if ("firefox".equals(browserType)) {
-      return openFirefox(hubUrl, base);
+      return openFirefox(hubUrl, base, credentials);
     }
 
     throw new WebDriverException("Unsupported browser type: " + browserType);
@@ -75,15 +74,20 @@ public final class BrowserFactory {
    *     <p>precondition: browserType != null precondition: hubUrl != null
    */
   public static Browser createBrowser(String browserType, URL hubUrl) throws MalformedURLException {
-    return createBrowser(browserType, hubUrl, baseConfig);
+    return createBrowser(
+        browserType, hubUrl, ClientConfig.defaultConfig(), SeleniumCredentials.none());
   }
 
-  /** As {@link #createBrowser(String, URL)}, with the client configuration of the caller. */
-  static Browser createBrowser(String browserType, URL hubUrl, ClientConfig base) {
+  /**
+   * As {@link #createBrowser(String, URL)}, with the client configuration and hub credentials of
+   * the caller.
+   */
+  static Browser createBrowser(
+      String browserType, URL hubUrl, ClientConfig base, SeleniumCredentials credentials) {
     Args.notEmpty(browserType, "browserType");
     Args.notNull(hubUrl, "hubUrl");
 
-    WebDriver driver = createDriver(browserType, hubUrl, base);
+    WebDriver driver = createDriver(browserType, hubUrl, base, credentials);
     return SessionSetup.quitOnFailure(driver, () -> new Browser(driver, browserType));
   }
 
@@ -101,10 +105,11 @@ public final class BrowserFactory {
       throws MalformedURLException, UnreachableBrowserException, WebDriverException {
     Args.notNull(hub_node_url, "hub_node_url");
 
-    return openChrome(hub_node_url, baseConfig);
+    return openChrome(hub_node_url, ClientConfig.defaultConfig(), SeleniumCredentials.none());
   }
 
-  private static WebDriver openChrome(URL hub_node_url, ClientConfig base) {
+  private static WebDriver openChrome(
+      URL hub_node_url, ClientConfig base, SeleniumCredentials credentials) {
 
     ChromeOptions chrome_options = new ChromeOptions();
     chrome_options.addArguments("user-agent=LookseeBot");
@@ -113,23 +118,9 @@ public final class BrowserFactory {
     chrome_options.addArguments("--headless=new");
 
     log.debug("Requesting chrome remote driver from hub");
-    RemoteWebDriver driver = newRemoteDriver(hub_node_url, chrome_options, base);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, chrome_options, base, credentials);
 
     return driver;
-  }
-
-  /**
-   * Sets the HTTP timeouts of Chrome and Firefox drivers created from now on. The read timeout
-   * limits each WebDriver command, including the one that creates the session.
-   *
-   * @param connectTimeout how long to wait for a connection to the hub
-   * @param readTimeout how long to wait for the hub to answer a command
-   * @throws IllegalArgumentException if either timeout is not positive
-   */
-  public static void setClientTimeouts(Duration connectTimeout, Duration readTimeout) {
-    requirePositive("Selenium", connectTimeout, readTimeout);
-    baseConfig =
-        ClientConfig.defaultConfig().connectionTimeout(connectTimeout).readTimeout(readTimeout);
   }
 
   static void requirePositive(String client, Duration connectTimeout, Duration readTimeout) {
@@ -167,13 +158,9 @@ public final class BrowserFactory {
   /**
    * The HTTP client configuration for a hub, sending its credential (if any) with every command.
    */
-  static ClientConfig clientConfig(URL hub) {
-    return clientConfig(hub, baseConfig);
-  }
-
-  static ClientConfig clientConfig(URL hub, ClientConfig base) {
+  static ClientConfig clientConfig(URL hub, ClientConfig base, SeleniumCredentials credentials) {
     ClientConfig config = base.baseUrl(hub);
-    Optional<String> authorization = SeleniumCredentials.authorizationFor(hub);
+    Optional<String> authorization = credentials.authorizationFor(hub);
     if (authorization.isEmpty()) {
       return config;
     }
@@ -186,8 +173,9 @@ public final class BrowserFactory {
   }
 
   private static RemoteWebDriver newRemoteDriver(
-      URL hub, Capabilities capabilities, ClientConfig base) {
-    return new RemoteWebDriver(new HttpCommandExecutor(clientConfig(hub, base)), capabilities);
+      URL hub, Capabilities capabilities, ClientConfig base, SeleniumCredentials credentials) {
+    return new RemoteWebDriver(
+        new HttpCommandExecutor(clientConfig(hub, base, credentials)), capabilities);
   }
 
   /**
@@ -202,13 +190,14 @@ public final class BrowserFactory {
       throws MalformedURLException, UnreachableBrowserException {
     Args.notNull(hub_node_url, "hub_node_url");
 
-    return openFirefox(hub_node_url, baseConfig);
+    return openFirefox(hub_node_url, ClientConfig.defaultConfig(), SeleniumCredentials.none());
   }
 
-  private static WebDriver openFirefox(URL hub_node_url, ClientConfig base) {
+  private static WebDriver openFirefox(
+      URL hub_node_url, ClientConfig base, SeleniumCredentials credentials) {
     ImmutableCapabilities capabilities = new ImmutableCapabilities("browserName", "firefox");
 
-    RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities, base);
+    RemoteWebDriver driver = newRemoteDriver(hub_node_url, capabilities, base, credentials);
     return SessionSetup.quitOnFailure(
         driver,
         () -> {
