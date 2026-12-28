@@ -173,11 +173,11 @@
   </Match>
 
   <Match>
-    <Class name="io.browserservice.api.session.CaptureScreenshotCache$CaptureEntry"/>
+    <Class name="io.browserservice.api.session.CaptureStore$CaptureEntry"/>
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
   <Match>
-    <Class name="io.browserservice.api.session.CaptureScreenshotCache$CaptureEntry"/>
+    <Class name="io.browserservice.api.session.CaptureStore$CaptureEntry"/>
     <Bug pattern="EI_EXPOSE_REP2"/>
   </Match>
 

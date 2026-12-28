@@ -19,18 +19,15 @@ import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Holds deferred capture screenshots on the heap, up to a fixed number of PNG bytes. When a new
- * capture does not fit, the oldest ones are evicted. All access is synchronized, so the byte count
- * cannot drift from the entries under concurrent writes.
+ * The in-memory {@link CaptureStore}. Holds deferred capture screenshots on the heap, up to a fixed
+ * number of PNG bytes. When a new capture does not fit, the oldest ones are evicted. All access is
+ * synchronized, so the byte count cannot drift from the entries under concurrent writes.
  */
 @Singleton
-public class CaptureScreenshotCache {
+public class CaptureScreenshotCache implements CaptureStore {
 
   /** How many evicted ids are remembered, so their fetch can say why they are gone. */
   static final int MAX_TOMBSTONES = 10_000;
-
-  public record CaptureEntry(
-      CallerId owner, byte[] pngBytes, int width, int height, Instant expiresAt) {}
 
   private record Tombstone(CallerId owner, Instant expiresAt) {}
 
@@ -61,6 +58,7 @@ public class CaptureScreenshotCache {
         .register(meters);
   }
 
+  @Override
   public UUID put(CallerId owner, byte[] pngBytes, int width, int height) {
     return put(owner, pngBytes, width, height, defaultTtl);
   }
@@ -69,6 +67,7 @@ public class CaptureScreenshotCache {
    * Stores a capture and returns its id. A capture larger than the whole limit is not stored; its
    * id reports it as evicted.
    */
+  @Override
   public synchronized UUID put(
       CallerId owner, byte[] pngBytes, int width, int height, Duration ttl) {
     Objects.requireNonNull(owner, "owner");
@@ -94,10 +93,7 @@ public class CaptureScreenshotCache {
     return id;
   }
 
-  /**
-   * Returns the capture if {@code caller} owns it. Another caller's capture is reported as unknown,
-   * even once expired or evicted, so a fetch never reveals that the id exists.
-   */
+  @Override
   public synchronized CaptureEntry get(UUID id, CallerId caller) {
     CaptureEntry entry = entries.get(id);
     if (entry == null) {

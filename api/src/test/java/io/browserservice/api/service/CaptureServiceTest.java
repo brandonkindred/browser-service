@@ -21,6 +21,7 @@ import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
+import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionLifecycle;
@@ -281,7 +282,7 @@ class CaptureServiceTest {
                     "/v1/capture/".length(),
                     resp.screenshot().href().length() - "/screenshot".length()));
 
-    CaptureScreenshotCache.CaptureEntry entry = service.fetchScreenshot(id, ALICE);
+    CaptureStore.CaptureEntry entry = service.fetchScreenshot(id, ALICE);
     assertThat(entry.pngBytes()).isNotEmpty();
   }
 

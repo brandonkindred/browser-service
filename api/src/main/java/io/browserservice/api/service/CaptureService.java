@@ -16,7 +16,7 @@ import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.CaptureScreenshotCache;
+import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
@@ -44,7 +44,7 @@ public class CaptureService {
   private final SessionStore store;
   private final SessionRegistry registry;
   private final DriverFactory drivers;
-  private final CaptureScreenshotCache cache;
+  private final CaptureStore captures;
   private final NavigationPolicy navigationPolicy;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
@@ -56,7 +56,7 @@ public class CaptureService {
       SessionStore store,
       SessionRegistry registry,
       DriverFactory drivers,
-      CaptureScreenshotCache cache,
+      CaptureStore captures,
       NavigationPolicy navigationPolicy,
       EngineProperties props,
       ScreenshotRenderer renderer,
@@ -65,7 +65,7 @@ public class CaptureService {
     this.store = store;
     this.registry = registry;
     this.drivers = drivers;
-    this.cache = cache;
+    this.captures = captures;
     this.navigationPolicy = navigationPolicy;
     this.renderer = renderer;
     this.executor = executor;
@@ -129,7 +129,7 @@ public class CaptureService {
               UUID captureId =
                   encoding == PngEncoding.BASE64
                       ? UUID.randomUUID()
-                      : cache.put(caller, pngBytes, shot.width(), shot.height());
+                      : captures.put(caller, pngBytes, shot.width(), shot.height());
               CaptureScreenshotRef ref =
                   buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
 
@@ -206,7 +206,7 @@ public class CaptureService {
    * Fetches a deferred capture screenshot. Only the caller who made the capture can fetch it;
    * anyone else gets the same error as for an unknown id.
    */
-  public CaptureScreenshotCache.CaptureEntry fetchScreenshot(UUID captureId, CallerId caller) {
-    return cache.get(captureId, caller);
+  public CaptureStore.CaptureEntry fetchScreenshot(UUID captureId, CallerId caller) {
+    return captures.get(captureId, caller);
   }
 }

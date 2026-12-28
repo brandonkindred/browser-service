@@ -18,9 +18,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 
-class CaptureScreenshotCacheTest {
+class CaptureScreenshotCacheTest extends CaptureStoreContractTest {
 
-  private static final CallerId ALICE = CallerId.of("acme", "alice");
+  @Override
+  CaptureStore store() {
+    return new CaptureScreenshotCache(props(60), 1 << 20, new SimpleMeterRegistry());
+  }
 
   @Test
   void putAndGetRoundTripsWithDefaultTtl() {
@@ -29,20 +32,12 @@ class CaptureScreenshotCacheTest {
     byte[] payload = new byte[] {1, 2, 3};
 
     UUID id = cache.put(ALICE, payload, 100, 50);
-    CaptureScreenshotCache.CaptureEntry entry = cache.get(id, ALICE);
+    CaptureStore.CaptureEntry entry = cache.get(id, ALICE);
 
     assertThat(entry.pngBytes()).isEqualTo(payload);
     assertThat(entry.width()).isEqualTo(100);
     assertThat(entry.height()).isEqualTo(50);
     assertThat(cache.defaultTtl()).isEqualTo(Duration.ofSeconds(60));
-  }
-
-  @Test
-  void getUnknownIdThrowsCaptureNotFound() {
-    CaptureScreenshotCache cache =
-        new CaptureScreenshotCache(props(60), 1 << 20, new SimpleMeterRegistry());
-    assertThatThrownBy(() -> cache.get(UUID.randomUUID(), ALICE))
-        .isInstanceOf(CaptureNotFoundException.class);
   }
 
   @Test
@@ -55,22 +50,6 @@ class CaptureScreenshotCacheTest {
     assertThatThrownBy(() -> cache.get(id, ALICE)).isInstanceOf(CaptureExpiredException.class);
     // Second fetch should now be "not found" — the expired entry was evicted.
     assertThatThrownBy(() -> cache.get(id, ALICE)).isInstanceOf(CaptureNotFoundException.class);
-  }
-
-  @Test
-  void anotherCallersCaptureIsNotFound() {
-    CaptureScreenshotCache cache =
-        new CaptureScreenshotCache(props(60), 1 << 20, new SimpleMeterRegistry());
-    UUID id = cache.put(ALICE, new byte[] {1}, 1, 1);
-    UUID expired = cache.put(ALICE, new byte[] {2}, 1, 1, Duration.ofSeconds(-1));
-
-    for (CallerId other :
-        new CallerId[] {CallerId.of("acme", "bob"), CallerId.of("other", "alice")}) {
-      assertThatThrownBy(() -> cache.get(id, other)).isInstanceOf(CaptureNotFoundException.class);
-      assertThatThrownBy(() -> cache.get(expired, other))
-          .isInstanceOf(CaptureNotFoundException.class);
-    }
-    assertThatThrownBy(() -> cache.get(expired, ALICE)).isInstanceOf(CaptureExpiredException.class);
   }
 
   @Test
