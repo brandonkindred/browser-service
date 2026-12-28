@@ -13,6 +13,7 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -79,7 +80,7 @@ class WebDriverProxyLeaseTest {
             null,
             null);
     pool = new GridPool(props, 1, meters);
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     service =
         new WebDriverProxyService(
             props, registry, pool, org.mockito.Mockito.mock(NavigationPolicy.class));

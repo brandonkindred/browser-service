@@ -22,7 +22,7 @@ import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
-import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
@@ -65,7 +65,7 @@ class WebDriverNavigationPolicyTest {
     service =
         new WebDriverProxyService(
             props,
-            new SessionRegistry(props),
+            TestSessions.registry(props),
             new GridPool(props, 2, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)));
     id =

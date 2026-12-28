@@ -31,7 +31,7 @@ class SessionReaperTest {
 
   @Test
   void reapClosesExpiredHandlesAndLeavesActiveOnes() throws Exception {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
 
@@ -73,7 +73,7 @@ class SessionReaperTest {
 
   @Test
   void reapDistinguishesAbsoluteTtlExpiry() throws Exception {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
 
@@ -100,7 +100,7 @@ class SessionReaperTest {
 
   @Test
   void reapLogLineNamesOwnerAndReason() throws Exception {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     SessionHandle expired =
@@ -139,7 +139,7 @@ class SessionReaperTest {
 
   @Test
   void reapSkipsAlreadyClosedHandles() {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     SessionHandle handle =
@@ -165,7 +165,7 @@ class SessionReaperTest {
 
   @Test
   void activeGaugeReflectsRegistrySize() {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters);
@@ -194,7 +194,7 @@ class SessionReaperTest {
   void keepsSessionUsedAfterItWasListed() {
     InMemorySessionStore backing = new InMemorySessionStore();
     SessionStore touchedLate = spy(backing);
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     SessionHandle handle =
         TestSessions.desktop(
@@ -227,7 +227,7 @@ class SessionReaperTest {
 
   @Test
   void closesDriverWhoseRecordIsGone() {
-    SessionRegistry registry = new SessionRegistry(props());
+    SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     Browser browser = mock(Browser.class);
     SessionHandle handle =

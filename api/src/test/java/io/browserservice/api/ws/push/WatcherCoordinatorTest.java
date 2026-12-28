@@ -62,7 +62,7 @@ class WatcherCoordinatorTest {
   @BeforeEach
   void setUp() {
     EngineProperties props = props();
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     locks = new SessionLocks(props, store);
     connections = new WsSessionConnections();
     broadcaster = mock(EventBroadcaster.class);

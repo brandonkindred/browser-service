@@ -32,6 +32,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
@@ -105,7 +106,7 @@ class SessionLeaseLifecycleTest {
                 32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
             new EngineProperties.SecurityProps(List.of()));
     meters = new SimpleMeterRegistry();
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     pool = new GridPool(props, 2, meters);
     var drivers = new GridConnectorDriverFactory(connector, props, pool);
     var executor =

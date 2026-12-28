@@ -6,7 +6,7 @@
 > arithmetic, cost projections at 100 / 500 / 1000 concurrent sessions, and
 > autoscaling thresholds).
 >
-> Until then, only the single section below is authoritative.
+> Until then, only the sections below are authoritative.
 
 ## Single-pod constraint for `SessionRegistry`
 
@@ -98,6 +98,29 @@ When Phase 1 lands, the two `== 1` validations in `terraform/variables.tf`
 and the inline comments in the module / `SessionRegistry` Javadoc should be
 removed or rewritten.
 
+## Session limits
+
+Each API instance has two limits. A request over either one gets `429 session_cap_exceeded`, with
+the limit that applied in `details.max_concurrent`.
+
+| Limit | Counts | Size |
+|---|---|---|
+| Grid | `/wd/hub` sessions, and `/v1` desktop sessions and captures when BrowserStack is not in use | The pool's capacity, or `browserservice.session.max-concurrent` if that is lower |
+| Remote | Mobile sessions, and `/v1` desktop sessions and captures on BrowserStack | `browserservice.session.max-concurrent-remote` (default 20) |
+
+The pool's capacity is:
+
+```
+distinct URLs in SELENIUM_GRID_URLS x browserservice.selenium.replica-capacity
+```
+
+For example, Terraform's 10 replicas with the default replica capacity of 1 give a grid limit of 10,
+and the single Selenium container of `docker-compose.yml` gives 1.
+
+Leave `max-concurrent` unset to follow the grid. Set it (`BROWSERSERVICE_SESSION_MAX_CONCURRENT`)
+only to allow fewer sessions than the replicas can hold. A higher value is ignored, and startup logs
+a warning. To run more sessions, add replicas.
+
 ## Command concurrency
 
-Each replica limits how many WebDriver commands run at once: `browserservice.bulkhead.interactive-limit` (default 10) for browser, element, alert and describe commands, and `browserservice.bulkhead.capture-limit` (default 4) for captures. Size the interactive limit to at least the number of Selenium replicas; a session runs one command at a time, so a limit above `browserservice.session.max-concurrent` (default 20) adds nothing to it. See [fault-tolerance.md](fault-tolerance.md#sizing-the-bulkheads).
+Each replica limits how many WebDriver commands run at once: `browserservice.bulkhead.interactive-limit` (default 10) for browser, element, alert and describe commands, and `browserservice.bulkhead.capture-limit` (default 4) for captures. Size the interactive limit to at least the number of Selenium replicas; a session runs one command at a time, so a limit above the number of [open sessions allowed](#session-limits) (both limits together) adds nothing to it. See [fault-tolerance.md](fault-tolerance.md#sizing-the-bulkheads).

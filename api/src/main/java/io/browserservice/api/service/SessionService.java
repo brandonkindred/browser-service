@@ -65,7 +65,7 @@ public class SessionService {
 
   @Audited(value = AuditType.CREATE, action = "session.create", failuresOnly = true)
   public SessionResponse create(CreateSessionRequest req, CallerId caller) {
-    registry.acquirePermit();
+    registry.acquirePermit(req.browserType());
     SessionHandle handle = null;
     SessionRecord session = null;
     boolean opened = false;
@@ -99,7 +99,7 @@ public class SessionService {
           if (handle != null) {
             handle.closeOnce();
           }
-          registry.releasePermit();
+          registry.releasePermit(req.browserType());
         }
       }
     }

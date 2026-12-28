@@ -52,7 +52,7 @@ class SessionServiceTest {
   @BeforeEach
   void setUp() {
     EngineProperties props = props(2);
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     locks = new SessionLocks(props, store);
     drivers = mock(DriverFactory.class);
     tracker = mock(BrowserSessionTracker.class);

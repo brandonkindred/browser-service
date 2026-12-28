@@ -98,6 +98,8 @@ abstract class AbstractHttpTest {
     public Map<String, String> getConfigOverrides() {
       Map<String, String> overrides = new HashMap<>(super.getConfigOverrides());
       overrides.put("browserservice.session.max-concurrent", "3");
+      // One replica with room for all three, or the pool would hold the limit to 1.
+      overrides.put("browserservice.selenium.replica-capacity", "3");
       overrides.put("browserservice.session.lock-acquire-timeout-ms", "500");
       return overrides;
     }

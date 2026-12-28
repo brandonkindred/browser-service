@@ -3,6 +3,7 @@ package io.browserservice.api.session;
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
+import io.browserservice.api.config.EngineProperties;
 import java.time.Duration;
 
 /**
@@ -12,6 +13,13 @@ import java.time.Duration;
 public final class TestSessions {
 
   private TestSessions() {}
+
+  /** A registry whose limits are the configured one, with no pool to hold it to. */
+  public static SessionRegistry registry(EngineProperties props) {
+    int max = props.session().maxConcurrent();
+    return new SessionRegistry(
+        max, max, props.browserstack() != null && props.browserstack().inUse());
+  }
 
   /** A desktop session for {@code browser}. */
   public static SessionHandle desktop(

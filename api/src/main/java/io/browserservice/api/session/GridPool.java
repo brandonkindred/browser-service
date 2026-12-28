@@ -69,6 +69,11 @@ public final class GridPool {
                 .register(meters));
   }
 
+  /** The most leases that can be out at once. */
+  public int totalCapacity() {
+    return Math.multiplyExact(replicas.size(), capacity);
+  }
+
   /**
    * Takes a slot on the least loaded replica. The caller must {@linkplain Lease#release() release}
    * it once the browser is gone, including when creating the browser fails.

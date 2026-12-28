@@ -156,7 +156,9 @@ class SeleniumGuardTest {
           Map.entry("quarkus.datasource.username", "sa"),
           Map.entry("quarkus.datasource.password", ""),
           Map.entry("quarkus.flyway.migrate-at-start", "false"),
-          Map.entry("quarkus.hibernate-orm.database.generation", "drop-and-create"));
+          Map.entry("quarkus.hibernate-orm.database.generation", "drop-and-create"),
+          // Room for the tests that hold several sessions at once.
+          Map.entry("browserservice.selenium.replica-capacity", "20"));
     }
   }
 }

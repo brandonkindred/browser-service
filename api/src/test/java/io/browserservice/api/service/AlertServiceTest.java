@@ -48,7 +48,7 @@ class AlertServiceTest {
   @BeforeEach
   void setUp() {
     EngineProperties props = props();
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     locks = new SessionLocks(props, store);
     guard = Mockito.spy(new SeleniumGuard());
     service = new AlertService(new SessionExecutor(store, registry, locks, guard));

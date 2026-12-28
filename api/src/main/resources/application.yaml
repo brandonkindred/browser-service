@@ -164,7 +164,7 @@ browserservice:
   session:
     idle-ttl-seconds: 300
     absolute-ttl-seconds: 1800
-    max-concurrent: 20
+    max-concurrent-remote: 20
     lock-acquire-timeout-ms: 5000
   capture:
     cache-max-bytes: 134217728

@@ -491,7 +491,10 @@ class BrowserSessionRepositoryIT {
     @Override
     public Map<String, String> getConfigOverrides() {
       // The tests run the reaper themselves.
-      return Map.of("quarkus.scheduler.enabled", "false");
+      // Room for the tests that hold several sessions at once.
+      return Map.of(
+          "quarkus.scheduler.enabled", "false",
+          "browserservice.selenium.replica-capacity", "20");
     }
   }
 }

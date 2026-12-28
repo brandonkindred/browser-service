@@ -84,7 +84,7 @@ public class CaptureService {
     boolean includeSource = Boolean.TRUE.equals(req.includeSource());
     String xpath = req.xpath();
 
-    registry.acquirePermit();
+    registry.acquirePermit(req.browserType());
     SessionHandle handle = null;
     boolean opened = false;
     try {
@@ -159,7 +159,7 @@ public class CaptureService {
         if (handle != null) {
           handle.closeOnce();
         }
-        registry.releasePermit();
+        registry.releasePermit(req.browserType());
       }
     }
   }

@@ -23,6 +23,7 @@ import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
@@ -79,7 +80,7 @@ class WebDriverProxyRegistryTest {
             null,
             null,
             null);
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     service =
         new WebDriverProxyService(
             props,

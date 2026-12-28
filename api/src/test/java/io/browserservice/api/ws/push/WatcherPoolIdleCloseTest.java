@@ -146,6 +146,7 @@ class WatcherPoolIdleCloseTest {
           Map.entry("quarkus.flyway.migrate-at-start", "false"),
           Map.entry("quarkus.hibernate-orm.database.generation", "drop-and-create"),
           Map.entry("browserservice.selenium.urls", "http://localhost:4444/wd/hub"),
+          Map.entry("browserservice.selenium.replica-capacity", "20"),
           Map.entry("smallrye.jwt.sign.key.location", "/privateKey.jwk"),
           Map.entry("browserservice.web-socket.idle-close-seconds", "2"),
           Map.entry("browserservice.web-socket.watcher-pool-size", "3"),
