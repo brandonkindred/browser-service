@@ -28,6 +28,7 @@ import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
 import java.util.Map;
@@ -53,7 +54,7 @@ class CaptureServiceTest {
   @BeforeEach
   void setUp() {
     EngineProperties props = props();
-    registry = new SessionRegistry(props);
+    registry = TestSessions.registry(props);
     locks = new SessionLocks(props, store);
     drivers = mock(DriverFactory.class);
     cache = new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry());

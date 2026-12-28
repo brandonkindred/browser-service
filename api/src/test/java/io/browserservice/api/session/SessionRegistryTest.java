@@ -18,7 +18,7 @@ class SessionRegistryTest {
 
   @BeforeEach
   void setUp() {
-    registry = new SessionRegistry(props(2));
+    registry = TestSessions.registry(props(2));
   }
 
   @Test

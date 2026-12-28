@@ -16,8 +16,29 @@ public record EngineProperties(
     WebSocketProps webSocket,
     SecurityProps security) {
 
+  /**
+   * Session limits and timings.
+   *
+   * @param maxConcurrent limit on sessions on the Selenium replicas; {@code null} for the pool's
+   *     capacity
+   * @param maxConcurrentRemote limit on mobile and BrowserStack sessions
+   */
   public record SessionProps(
-      int idleTtlSeconds, int absoluteTtlSeconds, int maxConcurrent, long lockAcquireTimeoutMs) {}
+      int idleTtlSeconds,
+      int absoluteTtlSeconds,
+      Integer maxConcurrent,
+      long lockAcquireTimeoutMs,
+      int maxConcurrentRemote) {
+
+    /** With the default limit on mobile and BrowserStack sessions. */
+    public SessionProps(
+        int idleTtlSeconds,
+        int absoluteTtlSeconds,
+        Integer maxConcurrent,
+        long lockAcquireTimeoutMs) {
+      this(idleTtlSeconds, absoluteTtlSeconds, maxConcurrent, lockAcquireTimeoutMs, 20);
+    }
+  }
 
   public record SecurityProps(java.util.List<String> ssrfDenylistCidrs) {
     /** Defensive copy of the denylist; {@code null} is treated as an empty list. */

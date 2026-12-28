@@ -8,7 +8,7 @@ import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
-import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,7 @@ class WebDriverProxyServiceTest {
     service =
         new WebDriverProxyService(
             props,
-            new SessionRegistry(props),
+            TestSessions.registry(props),
             new GridPool(props, 1, new SimpleMeterRegistry()),
             org.mockito.Mockito.mock(NavigationPolicy.class));
   }

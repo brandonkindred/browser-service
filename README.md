@@ -291,7 +291,7 @@ Your code  ──RemoteWebDriver──▶  browser-service /wd/hub  ──▶  S
 
 The proxy authenticates your request, enforces the per-caller session cap, then forwards every W3C WebDriver command to the underlying Selenium Grid. Session ownership is tracked so one caller cannot interfere with another's sessions.
 
-Each session takes a slot on one replica in `SELENIUM_GRID_URLS` until the replica confirms that the browser is gone. A replica holds `browserservice.selenium.replica-capacity` sessions (default 1); when all are full, a new session fails with `503 grid_exhausted`.
+Each session takes a slot on one replica in `SELENIUM_GRID_URLS` until the replica confirms that the browser is gone. A replica holds `browserservice.selenium.replica-capacity` sessions (default 1); so desktop sessions are limited to the replicas' total capacity, and a session over the limit fails with `429 session_cap_exceeded`. See [docs/capacity.md](docs/capacity.md#session-limits).
 
 A session is closed after `browserservice.session.idle-ttl-seconds` without a command (default 5 minutes), and in any case `browserservice.session.absolute-ttl-seconds` after it was created (default 30 minutes).
 

@@ -26,8 +26,8 @@ public class EnginePropertiesProducer {
           int idleTtlSeconds,
       @ConfigProperty(name = "browserservice.session.absolute-ttl-seconds", defaultValue = "1800")
           int absoluteTtlSeconds,
-      @ConfigProperty(name = "browserservice.session.max-concurrent", defaultValue = "20")
-          int maxConcurrent,
+      @ConfigProperty(name = "browserservice.session.max-concurrent-remote", defaultValue = "20")
+          int maxConcurrentRemote,
       @ConfigProperty(
               name = "browserservice.session.lock-acquire-timeout-ms",
               defaultValue = "5000")
@@ -61,11 +61,20 @@ public class EnginePropertiesProducer {
       Config config) {
     // appium.urls and appium.device-name route through Config.getOptionalValue
     // because SmallRye Config rejects an empty defaultValue on @ConfigProperty.
+    // Unset means the capacity of the Selenium pool.
+    Integer maxConcurrent =
+        config
+            .getOptionalValue("browserservice.session.max-concurrent", Integer.class)
+            .orElse(null);
     String appiumUrls = str(config, "browserservice.appium.urls", "");
     String appiumDeviceName = str(config, "browserservice.appium.device-name", "");
     return new EngineProperties(
         new EngineProperties.SessionProps(
-            idleTtlSeconds, absoluteTtlSeconds, maxConcurrent, lockAcquireTimeoutMs),
+            idleTtlSeconds,
+            absoluteTtlSeconds,
+            maxConcurrent,
+            lockAcquireTimeoutMs,
+            maxConcurrentRemote),
         new EngineProperties.SeleniumProps(
             seleniumUrls,
             seleniumConnectTimeoutMs,

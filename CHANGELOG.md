@@ -9,6 +9,13 @@ Changes that clients or operators can notice.
   `browserservice.capture.cache.bytes` and `browserservice.capture.cache.evictions`.
 - A capture with `encoding: BASE64` is no longer stored, so fetching its id returns
   `404 capture_not_found`.
+- Desktop sessions are now limited to what the Selenium replicas can run: their number times
+  `browserservice.selenium.replica-capacity`. `browserservice.session.max-concurrent` no longer
+  defaults to 20; unset, it is that capacity, and a higher value is ignored with a startup warning.
+  A request over the limit gets `429 session_cap_exceeded` where a full pool used to answer
+  `503 grid_exhausted`. Mobile and BrowserStack sessions have their own limit,
+  `browserservice.session.max-concurrent-remote` (default 20), and no longer count against
+  `max-concurrent`. If you lowered `max-concurrent` to cap those, set the new setting.
 - `/wd/hub` navigate commands (`POST /session/{id}/url`) follow the same URL rules as `/v1`. A
   blocked URL returns `400 ssrf_blocked` and is not sent to the grid. A navigate body without a
   single string `url` returns `400 validation_failed`, as does any `/wd/hub` command path that
@@ -44,8 +51,7 @@ Changes that clients or operators can notice.
   browser session, so it also applies to later page loads there, such as one started by a click.
 - `/metrics` has `bs_grid_leases_in_use{replica}`, and
   `browserservice.selenium.replica-capacity` (default 1) sets how many sessions a replica may hold.
-  `/v1` desktop sessions and captures and `/wd/hub` sessions lease from the same pool; when every
-  replica is full they return `503 grid_exhausted`. Mobile and BrowserStack sessions take no lease.
+  `/v1` desktop sessions and captures and `/wd/hub` sessions lease from the same pool. Mobile and BrowserStack sessions take no lease.
 - A new session goes to the replica with the fewest leases, and `/wd/hub` no longer waits in a
   replica's queue. A `/wd/hub` replica is freed once it confirms the delete (a 2xx or 404).
 - WebSocket watcher polls run on their own pool, sized by

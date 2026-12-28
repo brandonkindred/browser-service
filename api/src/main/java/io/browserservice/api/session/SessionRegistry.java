@@ -1,8 +1,11 @@
 package io.browserservice.api.session;
 
+import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
 import io.browserservice.api.error.SessionNotFoundException;
+import io.quarkus.runtime.Startup;
+import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.List;
 import java.util.Optional;
@@ -11,19 +14,27 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * In-memory registry of the live browser drivers of the current JVM. The metadata of {@code /v1}
  * sessions is in {@link SessionStore}; {@link SessionLifecycle} keeps the two in step.
  *
  * <p>State lives entirely on the heap: a {@link ConcurrentHashMap} of {@link ManagedSession}s plus
- * a {@link Semaphore} that enforces the per-pod concurrent-session cap. A {@link SessionHandle}
- * holds a live Selenium {@code WebDriver}, a {@link java.util.concurrent.locks.ReentrantLock}, and
- * other non-serializable references. None of this state is shared between pods.
+ * two {@link Semaphore}s that enforce the per-pod concurrent-session limits. A {@link
+ * SessionHandle} holds a live Selenium {@code WebDriver}, a {@link
+ * java.util.concurrent.locks.ReentrantLock}, and other non-serializable references. None of this
+ * state is shared between pods.
  *
  * <p>The {@code UUID} lookups, {@link #snapshot()} and {@link #size()} serve {@code /v1}: they see
  * only {@link SessionHandle}s. {@link #register}, {@link #find(String, Class)}, {@link
  * #snapshotAll()}, {@link #claim} and {@link #remove(String)} work on any kind of session.
+ *
+ * <p><b>Limits.</b> Sessions that run on the Selenium replicas ({@code /wd/hub}, and {@code /v1}
+ * desktop sessions unless BrowserStack is in use) are limited to what the {@link GridPool} holds,
+ * or to {@code browserservice.session.max-concurrent} if that is lower. Mobile and BrowserStack
+ * sessions run elsewhere, and are limited by {@code max-concurrent-remote}.
  *
  * <p><b>Single-pod constraint.</b> Because session state is per-JVM, the service MUST run with
  * exactly one Cloud Run instance — neither horizontal scale-out ({@code max_instances > 1}) nor
@@ -48,27 +59,71 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * {@code docs/capacity.md} for the operator-facing summary.
  */
 @Singleton
+@Startup
 public class SessionRegistry {
+
+  private static final Logger log = LoggerFactory.getLogger(SessionRegistry.class);
 
   private final ConcurrentHashMap<String, ManagedSession> sessions = new ConcurrentHashMap<>();
   // Sessions that find() hides while their owner tries to release what they hold.
   private final Set<ManagedSession> claimed = ConcurrentHashMap.newKeySet();
-  private final Semaphore capacity;
-  private final int maxConcurrent;
+  private final Limit grid;
+  private final Limit remote;
+  private final boolean desktopIsRemote;
 
-  public SessionRegistry(EngineProperties props) {
-    this.maxConcurrent = props.session().maxConcurrent();
-    this.capacity = new Semaphore(this.maxConcurrent);
+  /** Takes the limits from configuration, holding the grid limit to the pool's capacity. */
+  @Inject
+  public SessionRegistry(EngineProperties props, GridPool pool) {
+    this(
+        gridLimit(props.session().maxConcurrent(), pool.totalCapacity()),
+        props.session().maxConcurrentRemote(),
+        props.browserstack() != null && props.browserstack().inUse());
   }
 
-  public void acquirePermit() {
-    if (!capacity.tryAcquire()) {
-      throw new SessionCapExceededException(maxConcurrent);
+  SessionRegistry(int gridLimit, int remoteLimit, boolean desktopIsRemote) {
+    this.grid = new Limit(gridLimit);
+    this.remote = new Limit(remoteLimit);
+    this.desktopIsRemote = desktopIsRemote;
+  }
+
+  private static int gridLimit(Integer configured, int poolCapacity) {
+    if (configured == null) {
+      return poolCapacity;
     }
+    if (configured > poolCapacity) {
+      log.warn(
+          "browserservice.session.max-concurrent is {} but the Selenium pool holds only {};"
+              + " using {}",
+          configured,
+          poolCapacity,
+          poolCapacity);
+      return poolCapacity;
+    }
+    return configured;
   }
 
+  /** Takes a permit for a session on the Selenium replicas. */
+  public void acquirePermit() {
+    grid.acquire();
+  }
+
+  /** Takes a permit for a {@code /v1} session with this browser. */
+  public void acquirePermit(BrowserType type) {
+    limitFor(type.isMobile()).acquire();
+  }
+
+  /** Gives back a permit taken by {@link #acquirePermit()}. */
   public void releasePermit() {
-    capacity.release();
+    grid.permits.release();
+  }
+
+  /** Gives back a permit taken by {@link #acquirePermit(BrowserType)}. */
+  public void releasePermit(BrowserType type) {
+    limitFor(type.isMobile()).permits.release();
+  }
+
+  private Limit limitFor(boolean mobile) {
+    return mobile || desktopIsRemote ? remote : grid;
   }
 
   public void register(ManagedSession session) {
@@ -149,7 +204,9 @@ public class SessionRegistry {
     claimed.remove(session);
     boolean wasOpen = session.closeOnce();
     if (wasOpen) {
-      capacity.release();
+      Limit limit =
+          session instanceof SessionHandle handle ? limitFor(handle.binding().isMobile()) : grid;
+      limit.permits.release();
     }
     return wasOpen;
   }
@@ -159,11 +216,30 @@ public class SessionRegistry {
     return (int) snapshot().stream().filter(s -> !s.isClosed()).count();
   }
 
+  /** Free permits for sessions on the Selenium replicas. */
   public int availablePermits() {
-    return capacity.availablePermits();
+    return grid.permits.availablePermits();
   }
 
+  /** The limit on sessions on the Selenium replicas. */
   public int maxConcurrent() {
-    return maxConcurrent;
+    return grid.max;
+  }
+
+  private static final class Limit {
+
+    private final int max;
+    private final Semaphore permits;
+
+    Limit(int max) {
+      this.max = max;
+      this.permits = new Semaphore(max);
+    }
+
+    void acquire() {
+      if (!permits.tryAcquire()) {
+        throw new SessionCapExceededException(max);
+      }
+    }
   }
 }
