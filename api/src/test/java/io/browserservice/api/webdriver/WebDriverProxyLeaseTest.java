@@ -9,6 +9,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.GridExhaustedException;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionRegistry;
@@ -22,6 +23,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BrokenBarrierException;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -78,7 +80,9 @@ class WebDriverProxyLeaseTest {
             null);
     pool = new GridPool(props, 1, meters);
     registry = new SessionRegistry(props);
-    service = new WebDriverProxyService(props, registry, pool);
+    service =
+        new WebDriverProxyService(
+            props, registry, pool, org.mockito.Mockito.mock(NavigationPolicy.class));
   }
 
   private String create() {
@@ -382,6 +386,8 @@ class WebDriverProxyLeaseTest {
     private final ExecutorService threads = Executors.newCachedThreadPool();
     private final AtomicInteger creates = new AtomicInteger();
     final AtomicInteger deletes = new AtomicInteger();
+    // "METHOD path body" of every command other than create, delete and status.
+    final List<String> commands = new CopyOnWriteArrayList<>();
     private volatile String sessionId;
     private volatile int createStatus = 200;
     private volatile String createBody;
@@ -421,6 +427,8 @@ class WebDriverProxyLeaseTest {
       } else if ("/status".equals(path)) {
         reply(exchange, 200, "{\"value\":{\"ready\":true}}");
       } else {
+        String sent = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+        commands.add(method + " " + path + " " + sent);
         reply(exchange, commandStatus, commandBody);
       }
     }

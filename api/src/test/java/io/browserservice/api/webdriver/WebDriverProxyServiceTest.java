@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionRegistry;
@@ -36,7 +37,10 @@ class WebDriverProxyServiceTest {
             new EngineProperties.SecurityProps(java.util.List.of()));
     service =
         new WebDriverProxyService(
-            props, new SessionRegistry(props), new GridPool(props, 1, new SimpleMeterRegistry()));
+            props,
+            new SessionRegistry(props),
+            new GridPool(props, 1, new SimpleMeterRegistry()),
+            org.mockito.Mockito.mock(NavigationPolicy.class));
   }
 
   @Test
