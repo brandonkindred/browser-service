@@ -5,6 +5,7 @@ import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.inject.Singleton;
 import java.time.Instant;
@@ -23,6 +24,7 @@ public class SessionReaper {
   static final String REAPED_COUNTER_NAME = "browserservice.sessions.reaped";
   static final String ACTIVE_GAUGE_NAME = "browserservice.sessions.active";
   static final String REASON_TAG = "reason";
+  static final String KIND_TAG = "kind";
 
   private final SessionLifecycle lifecycle;
   private final SessionStore store;
@@ -50,7 +52,16 @@ public class SessionReaper {
         Counter.builder(REAPED_COUNTER_NAME)
             .tag(REASON_TAG, ExpiryReason.ABSOLUTE.wireValue())
             .register(meters);
-    meters.gauge(ACTIVE_GAUGE_NAME, registry, SessionRegistry::size);
+    meters.gauge(
+        ACTIVE_GAUGE_NAME,
+        Tags.of(KIND_TAG, SessionKind.V1.wireValue()),
+        registry,
+        SessionRegistry::size);
+    meters.gauge(
+        ACTIVE_GAUGE_NAME,
+        Tags.of(KIND_TAG, SessionKind.WD_HUB.wireValue()),
+        registry,
+        r -> r.proxySessions().size());
   }
 
   @Scheduled(every = "10s")

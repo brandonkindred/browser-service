@@ -3,6 +3,7 @@ package io.browserservice.api.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
@@ -10,7 +11,9 @@ import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRecord;
@@ -79,7 +82,7 @@ class BrowserSessionRepositoryIT {
   @Test
   void migrationsApplyToCleanDatabase() {
     assertThat(Arrays.stream(flyway.info().applied()).map(m -> m.getVersion().getVersion()))
-        .containsExactly("1", "2", "3");
+        .containsExactly("1", "2", "3", "4");
     assertThat(flyway.info().pending()).isEmpty();
   }
 
@@ -172,12 +175,55 @@ class BrowserSessionRepositoryIT {
                   "SELECT id::text FROM upgrade.browser_sessions"
                       + " WHERE owner_id IS NULL AND lease_expires_at IS NULL"))
           .containsExactlyInAnyOrder(before.toString(), after.toString());
+      assertThat(strings(db, "SELECT DISTINCT session_kind FROM upgrade.browser_sessions"))
+          .containsExactly("V1");
     }
 
     // The previous release restarting. Quarkus rejects migrations it does not know unless told
     // otherwise, so it needs QUARKUS_FLYWAY_IGNORE_FUTURE_MIGRATIONS=true.
     assertThat(previous.ignoreMigrationPatterns("*:future").load().migrate().migrationsExecuted)
         .isZero();
+  }
+
+  @Test
+  void proxySessionRowIsRenewedWhileLiveAndKeptFromRecovery() {
+    ProxySession proxy = proxySession();
+    registry.acquirePermit();
+    registry.register(proxy);
+    try {
+      tracker.recordProxyCreate(proxy);
+      BrowserSessionEntity row = load(proxy.rowId());
+      assertThat(row.getKind()).isEqualTo(SessionKind.WD_HUB);
+      assertThat(row.getBrowserType()).isEqualTo("FIREFOX");
+      Instant lapsed = Instant.now().minusSeconds(1);
+      setColumns(proxy.rowId(), "leaseExpiresAt = ?1", lapsed);
+
+      tracker.expireAbandonedSessions();
+      assertThat(load(proxy.rowId()).getStatus()).isEqualTo(Status.ACTIVE);
+      tracker.flushLastUsed();
+      assertThat(load(proxy.rowId()).getLeaseExpiresAt()).isAfter(Instant.now());
+    } finally {
+      registry.remove(proxy.key());
+    }
+
+    tracker.recordClientClose(proxy.rowId());
+    assertClosed(load(proxy.rowId()), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  private static ProxySession proxySession() {
+    ProxySession proxy = mock(ProxySession.class);
+    UUID id = UUID.randomUUID();
+    Instant now = Instant.now();
+    when(proxy.rowId()).thenReturn(id);
+    when(proxy.key()).thenReturn("wd:" + id);
+    when(proxy.closeOnce()).thenReturn(true);
+    when(proxy.browserType()).thenReturn("FIREFOX");
+    when(proxy.createdAt()).thenReturn(now);
+    when(proxy.lastUsedAt()).thenReturn(now);
+    when(proxy.expiresAt()).thenReturn(now.plus(LONG_TTL));
+    when(proxy.idleTtl()).thenReturn(LONG_TTL);
+    when(proxy.absoluteTtl()).thenReturn(LONG_TTL);
+    return proxy;
   }
 
   @Test
@@ -259,7 +305,7 @@ class BrowserSessionRepositoryIT {
   void overlappingInstanceExpiresSessionOnlyAfterItsLeaseLapses() {
     SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     // A second pod on the same database, with its own instance id and no sessions.
-    BrowserSessionTracker other = new BrowserSessionTracker(new InMemorySessionStore());
+    BrowserSessionTracker other = new BrowserSessionTracker(new InMemorySessionStore(), registry);
     Runnable otherStarts =
         () ->
             QuarkusTransaction.requiringNew()
@@ -412,8 +458,12 @@ class BrowserSessionRepositoryIT {
   }
 
   private static void setColumns(SessionRecord handle, String assignments, Instant value) {
+    setColumns(handle.id(), assignments, value);
+  }
+
+  private static void setColumns(UUID id, String assignments, Instant value) {
     QuarkusTransaction.requiringNew()
-        .run(() -> BrowserSessionEntity.update(assignments + " where id = ?2", value, handle.id()));
+        .run(() -> BrowserSessionEntity.update(assignments + " where id = ?2", value, id));
   }
 
   private FluentConfiguration upgradeSchema() {
@@ -458,7 +508,11 @@ class BrowserSessionRepositoryIT {
 
   // A new transaction each time, so the row comes from the database and not a cached entity.
   private static BrowserSessionEntity load(SessionRecord handle) {
-    return QuarkusTransaction.requiringNew().call(() -> BrowserSessionEntity.findById(handle.id()));
+    return load(handle.id());
+  }
+
+  private static BrowserSessionEntity load(UUID id) {
+    return QuarkusTransaction.requiringNew().call(() -> BrowserSessionEntity.findById(id));
   }
 
   private static void assertClosed(BrowserSessionEntity row, Status status, ClosedReason reason) {

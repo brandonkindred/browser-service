@@ -157,6 +157,15 @@ public class SessionRegistry {
         .toList();
   }
 
+  /** The {@code /wd/hub} sessions, including those claimed for a close. */
+  public List<ProxySession> proxySessions() {
+    return sessions.values().stream()
+        .filter(ProxySession.class::isInstance)
+        .map(ProxySession.class::cast)
+        .filter(s -> !s.isClosed())
+        .toList();
+  }
+
   /** Every session, of any kind. */
   public List<ManagedSession> snapshotAll() {
     return List.copyOf(sessions.values());

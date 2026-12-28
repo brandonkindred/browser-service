@@ -11,10 +11,13 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.error.ValidationFailedException;
+import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
+import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ManagedSession;
+import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionRegistry;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
@@ -25,13 +28,12 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -61,8 +63,10 @@ public class WebDriverProxyService {
   private final GridPool gridPool;
   private final NavigationPolicy navigationPolicy;
 
-  // Field injection, so tests can build the service without one.
+  // Field injection, so tests can build the service without them.
   @Inject SessionAudit audit;
+
+  @Inject BrowserSessionTracker tracker;
 
   private final CapabilityGuard capabilityGuard = new CapabilityGuard();
 
@@ -115,9 +119,18 @@ public class WebDriverProxyService {
       if (response.statusCode() >= 200 && response.statusCode() < 300) {
         String wdSessionId = extractSessionId(response.body());
         if (wdSessionId != null) {
-          registry.register(
+          WebDriverSession session =
               new WebDriverSession(
-                  wdSessionId, caller, gridUrl, lease, sessionIdleTtl, sessionAbsoluteTtl));
+                  wdSessionId,
+                  caller,
+                  gridUrl,
+                  lease,
+                  browserType(response.body()),
+                  sessionIdleTtl,
+                  sessionAbsoluteTtl);
+          // Before it can be found, so that no close gets ahead of the row.
+          record(session, "create", t -> t.recordProxyCreate(session));
+          registry.register(session);
           tracked = true;
           log.info(
               "WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
@@ -175,7 +188,7 @@ public class WebDriverProxyService {
       if (confirmsDelete(response.statusCode())) {
         // Even while the reaper has it claimed: the browser is gone either way.
         String reason = response.statusCode() == 404 ? "http_404" : null;
-        if (close(session, "wd.session.close", reason)) {
+        if (close(session, "wd.session.close", reason, null)) {
           log.info("WebDriver session deleted: wdSessionId={}", wdSessionId);
         }
       } else {
@@ -246,13 +259,14 @@ public class WebDriverProxyService {
   }
 
   private void reap(WebDriverSession session) {
-    String reason = session.expiryReason().wireValue();
+    ExpiryReason expiry = session.expiryReason();
+    String reason = expiry.wireValue();
     if (!deleteGridSession(session)) {
       log.warn(
           "grid delete failed for expired session; keeping it for retry: wdSessionId={} reason={}",
           session.webdriverSessionId(),
           reason);
-    } else if (close(session, "wd.session.expire", reason)) {
+    } else if (close(session, "wd.session.expire", reason, expiry)) {
       log.info(
           "reaped WebDriver session: wdSessionId={} reason={}",
           session.webdriverSessionId(),
@@ -261,10 +275,18 @@ public class WebDriverProxyService {
   }
 
   // Only once the grid has confirmed that the browser is gone. The registry lets one caller
-  // through.
-  private boolean close(WebDriverSession session, String action, String reason) {
+  // through. A null expiry means that the client closed the session.
+  private boolean close(
+      WebDriverSession session, String action, String reason, ExpiryReason expiry) {
     if (!registry.remove(session.key())) {
       return false;
+    }
+    if (expiry == null) {
+      record(session, "close", t -> t.recordClientClose(session.rowId()));
+    } else {
+      ClosedReason closed =
+          expiry == ExpiryReason.ABSOLUTE ? ClosedReason.REAPED_ABSOLUTE : ClosedReason.REAPED_IDLE;
+      record(session, "expiry", t -> t.recordReap(session.rowId(), closed));
     }
     if (audit != null) {
       audit.record(
@@ -277,6 +299,34 @@ public class WebDriverProxyService {
           reason);
     }
     return true;
+  }
+
+  // The record is secondary: the browser has been opened or closed whether or not it is written.
+  // Caught here, outside the transaction, so that a failed commit is caught too.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  private void record(
+      WebDriverSession session, String event, Consumer<BrowserSessionTracker> write) {
+    if (tracker == null) {
+      return;
+    }
+    try {
+      write.accept(tracker);
+    } catch (RuntimeException e) {
+      log.warn(
+          "failed to record {} of WebDriver session: wdSessionId={} error={}",
+          event,
+          session.webdriverSessionId(),
+          e.toString());
+    }
+  }
+
+  // Cut to the width of the column.
+  private static String browserType(byte[] responseBody) {
+    String name = value(responseBody).path("capabilities").path("browserName").asText("");
+    if (name.isBlank()) {
+      return "UNKNOWN";
+    }
+    return name.substring(0, Math.min(name.length(), 32)).toUpperCase(Locale.ROOT);
   }
 
   // Anything else, such as a proxy refusing the request, leaves the browser possibly running.
@@ -336,14 +386,13 @@ public class WebDriverProxyService {
     }
     if (!session.owner().equals(caller)) {
       throw new io.browserservice.api.error.SessionForbiddenException(
-          UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
+          WebDriverSession.rowId(wdSessionId));
     }
     return session;
   }
 
   private static SessionNotFoundException notFound(String wdSessionId) {
-    return new SessionNotFoundException(
-        UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8)));
+    return new SessionNotFoundException(WebDriverSession.rowId(wdSessionId));
   }
 
   private ProxyResponse forwardToUrl(String baseUrl, String method, String path, byte[] body) {

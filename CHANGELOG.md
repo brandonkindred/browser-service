@@ -21,6 +21,9 @@ Changes that clients or operators can notice.
   single string `url` returns `400 validation_failed`, as does any `/wd/hub` command path that
   contains `?`, `#`, `%`, `;` or a backslash.
   A blocked navigation is audited with outcome `BLOCKED` and the block reason, as on `/v1`.
+- `/wd/hub` sessions now have a `browser_sessions` row, marked by the new `session_kind` column
+  (`V1` or `WD_HUB`), and are counted by `browserservice.sessions.active`. That gauge now has a
+  `kind` tag (`v1` or `wd_hub`): queries that expect one series must sum over it.
 - A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
   Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
 - A `/wd/hub` session is now closed once it is `absolute-ttl-seconds` old (default 30 minutes),

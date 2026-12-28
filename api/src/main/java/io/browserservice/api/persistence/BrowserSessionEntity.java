@@ -1,5 +1,6 @@
 package io.browserservice.api.persistence;
 
+import io.browserservice.api.session.SessionKind;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -57,10 +58,15 @@ public class BrowserSessionEntity extends PanacheEntityBase {
   @Column(name = "lease_expires_at")
   private Instant leaseExpiresAt;
 
+  @Enumerated(EnumType.STRING)
+  @Column(name = "session_kind", nullable = false, length = 16)
+  private SessionKind kind;
+
   protected BrowserSessionEntity() {}
 
   public BrowserSessionEntity(
       UUID id,
+      SessionKind kind,
       String browserType,
       Status status,
       boolean mobile,
@@ -72,6 +78,7 @@ public class BrowserSessionEntity extends PanacheEntityBase {
       String ownerId,
       Instant leaseExpiresAt) {
     this.id = id;
+    this.kind = kind;
     this.browserType = browserType;
     this.status = status;
     this.mobile = mobile;
@@ -86,6 +93,10 @@ public class BrowserSessionEntity extends PanacheEntityBase {
 
   public UUID getId() {
     return id;
+  }
+
+  public SessionKind getKind() {
+    return kind;
   }
 
   public String getBrowserType() {
