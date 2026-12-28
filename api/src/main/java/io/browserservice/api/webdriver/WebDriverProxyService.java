@@ -64,6 +64,7 @@ public class WebDriverProxyService {
   private final Duration sessionAbsoluteTtl;
   private final GridPool gridPool;
   private final NavigationPolicy navigationPolicy;
+  private final SeleniumCredentials credentials;
 
   // Field injection, so tests can build the service without them.
   @Inject SessionAudit audit;
@@ -80,7 +81,9 @@ public class WebDriverProxyService {
       EngineProperties props,
       SessionRegistry sessionRegistry,
       GridPool gridPool,
-      NavigationPolicy navigationPolicy) {
+      NavigationPolicy navigationPolicy,
+      SeleniumCredentials credentials) {
+    this.credentials = credentials;
     this.gridPool = gridPool;
     this.navigationPolicy = navigationPolicy;
     String urls = props.selenium().urls();
@@ -417,7 +420,8 @@ public class WebDriverProxyService {
             ? HttpRequest.BodyPublishers.ofByteArray(body)
             : HttpRequest.BodyPublishers.noBody();
 
-    SeleniumCredentials.authorizationFor(URI.create(url))
+    credentials
+        .authorizationFor(URI.create(url))
         .ifPresent(value -> reqBuilder.header("Authorization", value));
 
     reqBuilder.method(method.toUpperCase(Locale.ROOT), bodyPublisher);

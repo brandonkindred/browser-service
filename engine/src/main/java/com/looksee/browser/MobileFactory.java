@@ -6,7 +6,6 @@ import io.appium.java_client.AppiumClientConfig;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.ios.IOSDriver;
 import java.net.URL;
-import java.time.Duration;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.remote.DesiredCapabilities;
@@ -22,35 +21,10 @@ import org.slf4j.LoggerFactory;
  */
 public final class MobileFactory {
 
-  private static Logger log = LoggerFactory.getLogger(MobileFactory.class);
-
-  /** The Appium client's own defaults until {@link #setClientTimeouts} is called. */
-  private static volatile AppiumClientConfig baseConfig = AppiumClientConfig.defaultConfig();
+  private static final Logger log = LoggerFactory.getLogger(MobileFactory.class);
 
   private MobileFactory() {
     // Utility class — prevent instantiation
-  }
-
-  /**
-   * Sets the HTTP timeouts of Appium drivers created from now on. The read timeout limits each
-   * command, including the one that creates the session, so it must allow for device start-up.
-   * BrowserStack drivers take their timeouts from {@link BrowserStackProperties} instead.
-   *
-   * @param connectTimeout how long to wait for a connection to the Appium server
-   * @param readTimeout how long to wait for the server to answer a command
-   * @throws IllegalArgumentException if either timeout is not positive
-   */
-  public static void setClientTimeouts(Duration connectTimeout, Duration readTimeout) {
-    BrowserFactory.requirePositive("Appium", connectTimeout, readTimeout);
-    baseConfig =
-        AppiumClientConfig.defaultConfig()
-            .connectionTimeout(connectTimeout)
-            .readTimeout(readTimeout);
-  }
-
-  /** The HTTP client configuration for an Appium server. */
-  static AppiumClientConfig clientConfig(URL server) {
-    return baseConfig.baseUrl(server);
   }
 
   /**
@@ -65,7 +39,7 @@ public final class MobileFactory {
   @SuppressWarnings("rawtypes")
   public static WebDriver createDriver(String platformType, URL serverUrl)
       throws WebDriverException {
-    return createDriver(platformType, serverUrl, baseConfig);
+    return createDriver(platformType, serverUrl, AppiumClientConfig.defaultConfig());
   }
 
   private static WebDriver createDriver(
@@ -92,7 +66,7 @@ public final class MobileFactory {
    *     <p>precondition: platformType != null precondition: serverUrl != null
    */
   public static MobileDevice createMobileDevice(String platformType, URL serverUrl) {
-    return createMobileDevice(platformType, serverUrl, baseConfig);
+    return createMobileDevice(platformType, serverUrl, AppiumClientConfig.defaultConfig());
   }
 
   /** As {@link #createMobileDevice(String, URL)}, with the client configuration of the caller. */
@@ -117,7 +91,7 @@ public final class MobileFactory {
   public static WebDriver openWithAndroid(URL appiumUrl) throws WebDriverException {
     Args.notNull(appiumUrl, "appiumUrl");
 
-    return openAndroid(appiumUrl, baseConfig);
+    return openAndroid(appiumUrl, AppiumClientConfig.defaultConfig());
   }
 
   private static WebDriver openAndroid(URL appiumUrl, AppiumClientConfig base) {
@@ -144,7 +118,7 @@ public final class MobileFactory {
   public static WebDriver openWithIOS(URL appiumUrl) throws WebDriverException {
     Args.notNull(appiumUrl, "appiumUrl");
 
-    return openIos(appiumUrl, baseConfig);
+    return openIos(appiumUrl, AppiumClientConfig.defaultConfig());
   }
 
   private static WebDriver openIos(URL appiumUrl, AppiumClientConfig base) {

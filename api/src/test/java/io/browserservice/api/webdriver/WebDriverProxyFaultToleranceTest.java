@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.ErrorMapper;
 import io.browserservice.api.error.UpstreamUnavailableException;
@@ -60,7 +61,8 @@ class WebDriverProxyFaultToleranceTest {
             props,
             TestSessions.registry(props),
             new GridPool(props, 2, new SimpleMeterRegistry()),
-            mock(NavigationPolicy.class));
+            mock(NavigationPolicy.class),
+            SeleniumCredentials.none());
     service.guard = guard;
   }
 

@@ -2,6 +2,7 @@ package io.browserservice.api.config;
 
 import com.looksee.browser.GridConnector;
 import com.looksee.browser.config.BrowserStackProperties;
+import com.looksee.browser.config.SeleniumCredentials;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -45,14 +46,15 @@ public class EngineConfig {
   @Produces
   @Singleton
   @Named
-  public GridConnector gridConnector() {
+  public GridConnector gridConnector(SeleniumCredentials credentials) {
     return new GridConnector(
         new GridConnector.Settings(
             Duration.ofMillis(props.selenium().connectTimeoutMs()),
             Duration.ofMillis(props.selenium().readTimeoutMs()),
             Duration.ofMillis(props.appium().connectTimeoutMs()),
             Duration.ofMillis(props.appium().readTimeoutMs()),
-            props.browserstack().inUse() ? browserStackProperties() : null));
+            props.browserstack().inUse() ? browserStackProperties() : null,
+            credentials));
   }
 
   /**

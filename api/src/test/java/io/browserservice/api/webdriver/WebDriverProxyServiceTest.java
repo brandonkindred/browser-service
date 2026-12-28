@@ -3,6 +3,8 @@ package io.browserservice.api.webdriver;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.looksee.browser.config.SeleniumCredentials;
+import com.sun.net.httpserver.HttpServer;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.security.NavigationPolicy;
@@ -10,7 +12,11 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -23,10 +29,14 @@ class WebDriverProxyServiceTest {
 
   @BeforeEach
   void setUp() {
+    service = serviceFor("http://localhost:4444/wd/hub", SeleniumCredentials.none());
+  }
+
+  private static WebDriverProxyService serviceFor(String url, SeleniumCredentials credentials) {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(10, 60, 2, 1000),
-            new EngineProperties.SeleniumProps("http://localhost:4444/wd/hub", 5000, 60000),
+            new EngineProperties.SeleniumProps(url, 5000, 60000),
             new EngineProperties.AppiumProps("", 0, 0),
             new EngineProperties.BrowserStackProps(
                 false, "", "", "", "", "", "", "", "", "", "", "", false, false, false, 30000,
@@ -34,12 +44,39 @@ class WebDriverProxyServiceTest {
             new EngineProperties.WebSocketProps(
                 32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
             new EngineProperties.SecurityProps(java.util.List.of()));
-    service =
-        new WebDriverProxyService(
-            props,
-            TestSessions.registry(props),
-            new GridPool(props, 1, new SimpleMeterRegistry()),
-            org.mockito.Mockito.mock(NavigationPolicy.class));
+    return new WebDriverProxyService(
+        props,
+        TestSessions.registry(props),
+        new GridPool(props, 1, new SimpleMeterRegistry()),
+        org.mockito.Mockito.mock(NavigationPolicy.class),
+        credentials);
+  }
+
+  @Test
+  void requestsToTheGridCarryItsCredential() throws IOException {
+    AtomicReference<String> seen = new AtomicReference<>();
+    HttpServer grid = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    grid.createContext(
+        "/",
+        exchange -> {
+          seen.set(exchange.getRequestHeaders().getFirst("Authorization"));
+          exchange.sendResponseHeaders(200, -1);
+          exchange.close();
+        });
+    grid.start();
+    try {
+      String url = "http://127.0.0.1:" + grid.getAddress().getPort() + "/wd/hub";
+      serviceFor(url, new SeleniumCredentials(new String[] {url}, new String[] {"s3cret"}))
+          .forwardStatus();
+    } finally {
+      grid.stop(0);
+    }
+
+    assertThat(seen.get())
+        .isEqualTo(
+            "Basic "
+                + Base64.getEncoder()
+                    .encodeToString("selenium:s3cret".getBytes(StandardCharsets.UTF_8)));
   }
 
   @Test

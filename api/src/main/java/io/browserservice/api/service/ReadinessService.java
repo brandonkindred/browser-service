@@ -25,9 +25,11 @@ public class ReadinessService {
 
   private final EngineProperties props;
   private final HttpClient http;
+  private final SeleniumCredentials credentials;
 
-  public ReadinessService(EngineProperties props) {
+  public ReadinessService(EngineProperties props, SeleniumCredentials credentials) {
     this.props = props;
+    this.credentials = credentials;
     this.http = HttpClient.newBuilder().connectTimeout(PROBE_TIMEOUT).build();
   }
 
@@ -68,7 +70,7 @@ public class ReadinessService {
                   ? baseUrl.substring(0, baseUrl.length() - 1) + statusPath
                   : baseUrl + statusPath);
       HttpRequest.Builder req = HttpRequest.newBuilder(uri).GET().timeout(PROBE_TIMEOUT);
-      Optional<String> authorization = SeleniumCredentials.authorizationFor(uri);
+      Optional<String> authorization = credentials.authorizationFor(uri);
       authorization.ifPresent(value -> req.header("Authorization", value));
       HttpResponse<Void> resp = http.send(req.build(), HttpResponse.BodyHandlers.discarding());
       // A rejected credential means the hub is unusable, even though it answered.

@@ -12,8 +12,8 @@ import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.when;
 
 import com.looksee.browser.config.BrowserStackProperties;
+import com.looksee.browser.config.SeleniumCredentials;
 import com.looksee.browser.enums.BrowserType;
-import io.appium.java_client.AppiumClientConfig;
 import io.appium.java_client.android.AndroidDriver;
 import io.appium.java_client.ios.IOSDriver;
 import java.io.IOException;
@@ -28,7 +28,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -53,14 +52,6 @@ class GridConnectorTest {
   /** What a factory handed to the driver it constructed. */
   private record Request(ClientConfig config, Capabilities capabilities) {}
 
-  @AfterEach
-  void restoreStaticTimeouts() {
-    ClientConfig selenium = ClientConfig.defaultConfig();
-    BrowserFactory.setClientTimeouts(selenium.connectionTimeout(), selenium.readTimeout());
-    AppiumClientConfig appium = AppiumClientConfig.defaultConfig();
-    MobileFactory.setClientTimeouts(appium.connectionTimeout(), appium.readTimeout());
-  }
-
   private static BrowserStackProperties browserStackProperties() {
     BrowserStackProperties properties = new BrowserStackProperties();
     properties.setUsername("testuser");
@@ -72,7 +63,12 @@ class GridConnectorTest {
 
   private static GridConnector.Settings settings(BrowserStackProperties browserStack) {
     return new GridConnector.Settings(
-        SELENIUM_CONNECT, SELENIUM_READ, APPIUM_CONNECT, APPIUM_READ, browserStack);
+        SELENIUM_CONNECT,
+        SELENIUM_READ,
+        APPIUM_CONNECT,
+        APPIUM_READ,
+        browserStack,
+        SeleniumCredentials.none());
   }
 
   private static GridConnector local() {
@@ -141,7 +137,6 @@ class GridConnectorTest {
   void localDesktopDriverUsesTheCallersUrlAndSeleniumTimeouts(BrowserType type, String browserName)
       throws MalformedURLException {
     GridConnector connector = local();
-    BrowserFactory.setClientTimeouts(Duration.ofMinutes(9), Duration.ofMinutes(9));
 
     for (String hub : List.of("http://hub1:4444/wd/hub", "http://hub2:4444/wd/hub")) {
       assertRequest(
@@ -158,7 +153,6 @@ class GridConnectorTest {
   void localMobileDriverUsesTheCallersUrlAndAppiumTimeouts(BrowserType type, String browserName)
       throws MalformedURLException {
     GridConnector connector = local();
-    MobileFactory.setClientTimeouts(Duration.ofMinutes(9), Duration.ofMinutes(9));
     URL server = url("http://appium1:4723/wd/hub");
 
     assertRequest(
@@ -285,8 +279,23 @@ class GridConnectorTest {
       assertThrows(
           IllegalArgumentException.class,
           () ->
-              new GridConnector.Settings(timeouts[0], timeouts[1], timeouts[2], timeouts[3], null));
+              new GridConnector.Settings(
+                  timeouts[0],
+                  timeouts[1],
+                  timeouts[2],
+                  timeouts[3],
+                  null,
+                  SeleniumCredentials.none()));
     }
+  }
+
+  @Test
+  void missingCredentialsAreRejected() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () ->
+            new GridConnector.Settings(
+                SELENIUM_CONNECT, SELENIUM_READ, APPIUM_CONNECT, APPIUM_READ, null, null));
   }
 
   @Test
