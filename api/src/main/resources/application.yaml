@@ -166,6 +166,8 @@ browserservice:
     absolute-ttl-seconds: 1800
     max-concurrent: 20
     lock-acquire-timeout-ms: 5000
+  capture:
+    cache-max-bytes: 134217728
   bulkhead:
     interactive-limit: 10
     capture-limit: 4

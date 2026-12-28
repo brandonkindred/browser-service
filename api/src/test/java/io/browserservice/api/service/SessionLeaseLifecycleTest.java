@@ -126,7 +126,7 @@ class SessionLeaseLifecycleTest {
             store,
             registry,
             drivers,
-            new CaptureScreenshotCache(props),
+            new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, meters, publicHost)),
             props,
             new ScreenshotRenderer(meters),

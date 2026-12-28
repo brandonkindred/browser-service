@@ -2,6 +2,7 @@ package io.browserservice.api.controller;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
@@ -119,6 +120,29 @@ class CaptureHttpTest extends AbstractHttpTest {
         .statusCode(404)
         .body("error.code", equalTo("capture_not_found"));
     authed().get(href).then().statusCode(200);
+  }
+
+  @Test
+  void base64CaptureIsNotStored() throws Exception {
+    when(browser.getViewportScreenshot())
+        .thenReturn(ScreenshotPng.from(ScreenshotsHttpTest.samplePng()));
+    when(driver.getCurrentUrl()).thenReturn(PUBLIC_URL);
+    long before = cache.sizeBytes();
+
+    String captureId =
+        json("{\"url\":\"" + PUBLIC_URL + "\",\"browser_type\":\"CHROME\",\"encoding\":\"BASE64\"}")
+            .post("/v1/capture")
+            .then()
+            .statusCode(200)
+            .extract()
+            .path("capture_id");
+
+    assertEquals(before, cache.sizeBytes());
+    authed()
+        .get(screenshotPath(captureId))
+        .then()
+        .statusCode(404)
+        .body("error.code", equalTo("capture_not_found"));
   }
 
   @Test

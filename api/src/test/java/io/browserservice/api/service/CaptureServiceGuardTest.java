@@ -85,7 +85,7 @@ class CaptureServiceGuardTest {
             store,
             registry,
             drivers,
-            new CaptureScreenshotCache(props),
+            new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
             props,
             new ScreenshotRenderer(new SimpleMeterRegistry()),
