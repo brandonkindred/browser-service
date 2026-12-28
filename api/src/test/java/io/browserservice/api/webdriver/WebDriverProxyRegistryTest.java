@@ -9,7 +9,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
@@ -104,7 +103,7 @@ class WebDriverProxyRegistryTest {
     resource = new WebDriverProxyResource();
     resource.proxyService = service;
     resource.audit = audit;
-    resource.commands = new WebDriverAudit(new ObjectMapper());
+    resource.commands = new WebDriverAudit();
     resource.requestContext = request;
     actAs(ALICE);
   }

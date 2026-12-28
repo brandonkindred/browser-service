@@ -5,6 +5,7 @@ import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.error.SessionForbiddenException;
+import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
@@ -162,7 +163,9 @@ public class WebDriverProxyResource {
   private ProxyResponse forwardAudited(
       String method, String sessionId, String subPath, byte[] body) {
     CallerId caller = caller();
-    Optional<WebDriverAudit.Command> command = commands.classify(method, subPath);
+    // Spellings such as url/ navigate too, so they are audited as the same command.
+    Optional<WebDriverAudit.Command> command =
+        commands.classify(method, NavigateCommand.matches(method, subPath) ? "url" : subPath);
     if (command.isEmpty()) {
       return proxyService.forward(method, sessionId, subPath, body, caller);
     }
@@ -191,14 +194,18 @@ public class WebDriverProxyResource {
       String subPath,
       byte[] body) {
     CallerId caller = caller();
-    boolean navigation = "url".equals(subPath);
+    boolean navigation = NavigateCommand.matches(method, subPath);
     String url =
-        navigation ? commands.navigationUrl(body) : session == null ? null : session.auditUrl();
+        navigation ? NavigateCommand.url(body) : session == null ? null : session.auditUrl();
     ProxyResponse response;
     try {
       response = proxyService.forward(method, sessionId, subPath, body, caller);
     } catch (SessionForbiddenException e) {
       record(command, AuditOutcome.DENIED, caller, sessionId, url, "SessionForbidden");
+      throw e;
+    } catch (SsrfBlockedException e) {
+      // The same reason as /v1 records.
+      record(command, AuditOutcome.BLOCKED, caller, sessionId, url, e.reason().name());
       throw e;
     } catch (RuntimeException e) {
       String reason = e.getClass().getSimpleName();
