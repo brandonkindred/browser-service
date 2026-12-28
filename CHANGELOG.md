@@ -9,6 +9,10 @@ Changes that clients or operators can notice.
   `browserservice.capture.cache.bytes` and `browserservice.capture.cache.evictions`.
 - A capture with `encoding: BASE64` is no longer stored, so fetching its id returns
   `404 capture_not_found`.
+- `/wd/hub` navigate commands (`POST /session/{id}/url`) follow the same URL rules as `/v1`. A
+  blocked URL returns `400 ssrf_blocked` and is not sent to the grid. A navigate body without a
+  single string `url` returns `400 validation_failed`, as does any `/wd/hub` command path that
+  contains `?`, `#`, `%`, `;` or a backslash.
 - A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
   Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
 - A `/wd/hub` session is now closed once it is `absolute-ttl-seconds` old (default 30 minutes),

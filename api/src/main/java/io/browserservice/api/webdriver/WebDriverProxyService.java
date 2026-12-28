@@ -10,6 +10,8 @@ import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import io.browserservice.api.error.ValidationFailedException;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ManagedSession;
@@ -57,6 +59,7 @@ public class WebDriverProxyService {
   private final Duration sessionIdleTtl;
   private final Duration sessionAbsoluteTtl;
   private final GridPool gridPool;
+  private final NavigationPolicy navigationPolicy;
 
   // Field injection, so tests can build the service without one.
   @Inject SessionAudit audit;
@@ -65,8 +68,12 @@ public class WebDriverProxyService {
 
   /** Constructs the proxy service from configuration, the session registry and the grid pool. */
   WebDriverProxyService(
-      EngineProperties props, SessionRegistry sessionRegistry, GridPool gridPool) {
+      EngineProperties props,
+      SessionRegistry sessionRegistry,
+      GridPool gridPool,
+      NavigationPolicy navigationPolicy) {
     this.gridPool = gridPool;
+    this.navigationPolicy = navigationPolicy;
     String urls = props.selenium().urls();
     this.gridBaseUrls =
         java.util.Arrays.stream(urls.split(","))
@@ -133,7 +140,10 @@ public class WebDriverProxyService {
     }
   }
 
-  /** Forwards a WebDriver command to the grid after verifying session ownership. */
+  /**
+   * Forwards a WebDriver command to the grid after verifying session ownership. A navigate command
+   * is forwarded only if the {@link NavigationPolicy} allows its URL.
+   */
   public ProxyResponse forward(
       String method, String wdSessionId, String subPath, byte[] body, CallerId caller) {
     WebDriverSession session = requireSessionOwner(wdSessionId, caller);
@@ -146,10 +156,17 @@ public class WebDriverProxyService {
     String path = "/session/" + wdSessionId;
     if (subPath != null && !subPath.isEmpty()) {
       if (subPath.contains("..")) {
-        throw new io.browserservice.api.error.ValidationFailedException(
-            "subPath must not contain path traversal segments");
+        throw new ValidationFailedException("subPath must not contain path traversal segments");
+      }
+      // The path is forwarded decoded, so these would change which command the grid runs.
+      if (subPath.chars().anyMatch(c -> "?#%;\\".indexOf(c) >= 0)) {
+        throw new ValidationFailedException("subPath must not contain ?, #, %, ; or \\");
       }
       path = path + "/" + subPath;
+    }
+
+    if (NavigateCommand.matches(method, subPath)) {
+      checkNavigation(caller, body);
     }
 
     ProxyResponse response = forwardToUrl(session.gridUrl(), method, path, body);
@@ -173,6 +190,14 @@ public class WebDriverProxyService {
     }
 
     return response;
+  }
+
+  private void checkNavigation(CallerId caller, byte[] body) {
+    String url = NavigateCommand.url(body);
+    if (url == null) {
+      throw new ValidationFailedException("navigate body must be JSON with a single string url");
+    }
+    navigationPolicy.check(caller, url);
   }
 
   /** Forwards the grid status request (no auth required for this endpoint). */

@@ -16,6 +16,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
@@ -82,7 +83,10 @@ class WebDriverProxyRegistryTest {
     registry = new SessionRegistry(props);
     service =
         new WebDriverProxyService(
-            props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry()));
+            props,
+            registry,
+            new GridPool(props, PERMITS, new SimpleMeterRegistry()),
+            mock(NavigationPolicy.class));
 
     SessionAudit audit = mock(SessionAudit.class);
     doAnswer(
