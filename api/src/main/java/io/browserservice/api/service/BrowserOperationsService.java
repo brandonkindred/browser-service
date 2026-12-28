@@ -22,7 +22,7 @@ import io.browserservice.api.dto.Viewport;
 import io.browserservice.api.dto.ViewportStateResponse;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.ValidationFailedException;
-import io.browserservice.api.security.UrlSafetyValidator;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
@@ -45,20 +45,20 @@ import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 public class BrowserOperationsService {
 
   private final SessionService sessionService;
-  private final UrlSafetyValidator urlValidator;
+  private final NavigationPolicy navigationPolicy;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
   private final SessionStore store;
 
   public BrowserOperationsService(
       SessionService sessionService,
-      UrlSafetyValidator urlValidator,
+      NavigationPolicy navigationPolicy,
       ScreenshotRenderer renderer,
       SessionExecutor executor,
       SessionStore store) {
     this.store = store;
     this.sessionService = sessionService;
-    this.urlValidator = urlValidator;
+    this.navigationPolicy = navigationPolicy;
     this.renderer = renderer;
     this.executor = executor;
   }
@@ -68,7 +68,7 @@ public class BrowserOperationsService {
     // Authorize first so an unauthenticated caller can't use differential 400 vs 403 responses
     // to probe whether arbitrary hostnames resolve to internal IPs.
     sessionService.requireOwner(sessionId, caller);
-    urlValidator.validate(req.url());
+    navigationPolicy.check(caller, req.url());
     return executor.run(
         sessionId,
         caller,

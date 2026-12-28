@@ -14,6 +14,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.error.ErrorMapper;
 import io.browserservice.api.security.DnsResolver;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
@@ -85,7 +86,7 @@ class CaptureServiceGuardTest {
             registry,
             drivers,
             new CaptureScreenshotCache(props),
-            new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns),
+            new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
             props,
             new ScreenshotRenderer(new SimpleMeterRegistry()),
             new SessionExecutor(store, registry, new SessionLocks(props, store), guard));

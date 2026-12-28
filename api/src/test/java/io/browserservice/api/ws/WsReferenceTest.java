@@ -23,7 +23,7 @@ import io.browserservice.api.dto.MouseMoveRequest;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.ValidationFailedException;
-import io.browserservice.api.security.UrlSafetyValidator;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.ScreenshotRenderer;
@@ -223,7 +223,7 @@ class WsReferenceTest {
     BrowserOperationsService browser =
         new BrowserOperationsService(
             sessions,
-            mock(UrlSafetyValidator.class),
+            mock(NavigationPolicy.class),
             mock(ScreenshotRenderer.class),
             executor,
             mock(io.browserservice.api.session.SessionStore.class));
