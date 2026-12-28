@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
+  Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
 - A `/wd/hub` session now has exactly one successful `CLOSE` audit event, `wd.session.close` or
   `wd.session.expire`. Overlapping deletes, or a delete overlapping idle expiry, used to record
   two. A delete that the grid answers with 404 is recorded as `SUCCESS` with reason `http_404`,
