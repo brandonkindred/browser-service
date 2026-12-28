@@ -37,6 +37,7 @@ public class SessionLocks {
     if (!locked) {
       throw new SessionBusyException(handle.id());
     }
+    handle.binding().commandStarted();
     try {
       // Single, authoritative idle-refresh site. Do not add another anywhere. Refusing here also
       // stops a command that was waiting when the session closed.
@@ -51,6 +52,7 @@ public class SessionLocks {
         AuditContext.observeUrl(store.lookup(handle.id()).found().orElse(touched).auditUrl());
       }
     } finally {
+      handle.binding().commandFinished();
       handle.binding().lock().unlock();
     }
   }

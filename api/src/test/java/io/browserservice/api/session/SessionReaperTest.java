@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Test;
 class SessionReaperTest {
 
   private final SessionStore store = new InMemorySessionStore();
+  private final ProxySessionCloser proxies = mock(ProxySessionCloser.class);
 
   @Test
   void reapClosesExpiredHandlesAndLeavesActiveOnes() throws Exception {
@@ -60,7 +61,8 @@ class SessionReaperTest {
 
     Thread.sleep(10);
 
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+    new SessionReaper(
+            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
         .reap();
 
     assertThat(registry.find(expired.id())).isEmpty();
@@ -91,7 +93,8 @@ class SessionReaperTest {
 
     Thread.sleep(10);
 
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+    new SessionReaper(
+            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
         .reap();
 
     verify(tracker).recordReap(absoluteExpired.id(), ClosedReason.REAPED_ABSOLUTE);
@@ -134,7 +137,8 @@ class SessionReaperTest {
         LogContext.getLogContext().getLogger(SessionReaper.class.getName());
     reaperLogger.addHandler(capture);
     try {
-      new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+      new SessionReaper(
+              new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
           .reap();
     } finally {
       reaperLogger.removeHandler(capture);
@@ -168,7 +172,8 @@ class SessionReaperTest {
     registry.register(handle);
     handle.closeOnce();
 
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+    new SessionReaper(
+            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
         .reap();
 
     assertThat(registry.find(handle.id())).isEmpty();
@@ -182,7 +187,8 @@ class SessionReaperTest {
     SessionRegistry registry = TestSessions.registry(props());
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters);
+    new SessionReaper(
+        new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies);
 
     assertThat(activeGauge(meters)).isZero();
 
@@ -231,7 +237,8 @@ class SessionReaperTest {
             touchedLate,
             registry,
             tracker,
-            new SimpleMeterRegistry())
+            new SimpleMeterRegistry(),
+            proxies)
         .reap();
 
     assertThat(registry.find(handle.id())).isPresent();
@@ -261,13 +268,129 @@ class SessionReaperTest {
             store,
             registry,
             tracker,
-            new SimpleMeterRegistry())
+            new SimpleMeterRegistry(),
+            proxies)
         .reap();
 
     verify(browser).close();
     assertThat(registry.snapshot()).isEmpty();
     assertThat(registry.availablePermits()).isEqualTo(registry.maxConcurrent());
     verifyNoInteractions(tracker);
+  }
+
+  @Test
+  void keepsIdleSessionWhileItsCommandRuns() throws Exception {
+    SessionRegistry registry = TestSessions.registry(props());
+    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+    SessionHandle handle = openIdle(registry, Duration.ofSeconds(60));
+    SessionReaper reaper = reaper(registry, tracker, new SimpleMeterRegistry());
+
+    handle.binding().commandStarted();
+    reaper.reap();
+    assertThat(registry.find(handle.id())).isPresent();
+
+    handle.binding().commandFinished();
+    reaper.reap();
+    assertThat(registry.find(handle.id())).isEmpty();
+  }
+
+  @Test
+  void commandUnderTheSessionLockHoldsOffIdleExpiry() {
+    SessionRegistry registry = TestSessions.registry(props());
+    SessionReaper reaper =
+        reaper(registry, mock(BrowserSessionTracker.class), new SimpleMeterRegistry());
+    SessionHandle handle = openShortIdle(registry);
+
+    new SessionLocks(props(), store)
+        .doWithLockVoid(
+            handle,
+            h -> {
+              sleep();
+              reaper.reap();
+              assertThat(registry.find(h.id())).isPresent();
+            });
+
+    sleep();
+    reaper.reap();
+    assertThat(registry.find(handle.id())).isEmpty();
+  }
+
+  @Test
+  void backgroundPollDoesNotHoldOffIdleExpiry() {
+    SessionRegistry registry = TestSessions.registry(props());
+    SessionReaper reaper =
+        reaper(registry, mock(BrowserSessionTracker.class), new SimpleMeterRegistry());
+    SessionHandle handle = openShortIdle(registry);
+    sleep();
+
+    new SessionLocks(props(), store)
+        .tryDoWithLock(
+            handle,
+            h -> {
+              reaper.reap();
+              return true;
+            });
+
+    assertThat(registry.find(handle.id())).isEmpty();
+  }
+
+  // Long enough not to lapse between the command's touch and its work.
+  private SessionHandle openShortIdle(SessionRegistry registry) {
+    SessionHandle handle =
+        TestSessions.desktop(
+            store,
+            mock(Browser.class),
+            CallerId.of("test-tenant", "alice"),
+            BrowserType.CHROME,
+            Duration.ofMillis(500),
+            Duration.ofSeconds(60));
+    registry.acquirePermit();
+    registry.register(handle);
+    return handle;
+  }
+
+  private static void sleep() {
+    try {
+      Thread.sleep(600);
+    } catch (InterruptedException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Test
+  void reapsPastTheAbsoluteLimitEvenWhileCommandRuns() throws Exception {
+    SessionRegistry registry = TestSessions.registry(props());
+    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+    MeterRegistry meters = new SimpleMeterRegistry();
+    SessionHandle handle = openIdle(registry, Duration.ofMillis(5));
+    handle.binding().commandStarted();
+
+    reaper(registry, tracker, meters).reap();
+
+    verify(tracker).recordReap(handle.id(), ClosedReason.REAPED_ABSOLUTE);
+    assertThat(reapedCount(meters, "absolute")).isEqualTo(1.0);
+  }
+
+  private SessionHandle openIdle(SessionRegistry registry, Duration absoluteTtl)
+      throws InterruptedException {
+    SessionHandle handle =
+        TestSessions.desktop(
+            store,
+            mock(Browser.class),
+            CallerId.of("test-tenant", "alice"),
+            BrowserType.CHROME,
+            Duration.ofMillis(1),
+            absoluteTtl);
+    registry.acquirePermit();
+    registry.register(handle);
+    Thread.sleep(10);
+    return handle;
+  }
+
+  private SessionReaper reaper(
+      SessionRegistry registry, BrowserSessionTracker tracker, MeterRegistry meters) {
+    return new SessionReaper(
+        new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies);
   }
 
   private static double reapedCount(MeterRegistry meters, String reason) {

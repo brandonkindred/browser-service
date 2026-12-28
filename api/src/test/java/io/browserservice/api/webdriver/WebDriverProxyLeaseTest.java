@@ -102,7 +102,7 @@ class WebDriverProxyLeaseTest {
 
   private void sweep() throws InterruptedException {
     Thread.sleep(5);
-    service.reapStaleSessions();
+    TestReapers.reaper(registry, service).reap();
   }
 
   private int leases() {
@@ -401,6 +401,7 @@ class WebDriverProxyLeaseTest {
     volatile int commandStatus = 200;
     private volatile String commandBody = "{\"value\":null}";
     volatile Runnable onDelete = () -> {};
+    volatile Runnable onCommand = () -> {};
 
     Replica() throws IOException {
       server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -438,6 +439,7 @@ class WebDriverProxyLeaseTest {
       } else {
         String sent = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         commands.add(method + " " + path + " " + sent);
+        onCommand.run();
         reply(exchange, commandStatus, commandBody);
       }
     }

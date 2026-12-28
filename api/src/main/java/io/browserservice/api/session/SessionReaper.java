@@ -8,6 +8,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.inject.Singleton;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -16,6 +17,11 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/**
+ * The one place that decides when a session has expired, for {@code /v1} and {@code /wd/hub} alike.
+ * A session is not reaped for being idle while one of its commands is running; its absolute limit
+ * applies regardless.
+ */
 @Singleton
 public class SessionReaper {
 
@@ -30,6 +36,7 @@ public class SessionReaper {
   private final SessionStore store;
   private final SessionRegistry registry;
   private final BrowserSessionTracker tracker;
+  private final ProxySessionCloser proxyCloser;
   private final Counter reapedIdle;
   private final Counter reapedAbsolute;
 
@@ -38,11 +45,13 @@ public class SessionReaper {
       SessionStore store,
       SessionRegistry registry,
       BrowserSessionTracker tracker,
-      MeterRegistry meters) {
+      MeterRegistry meters,
+      ProxySessionCloser proxyCloser) {
     this.lifecycle = lifecycle;
     this.store = store;
     this.registry = registry;
     this.tracker = tracker;
+    this.proxyCloser = proxyCloser;
     this.reapedIdle =
         Counter.builder(REAPED_COUNTER_NAME)
             .description("Sessions removed by the reaper, tagged by which TTL fired")
@@ -67,31 +76,95 @@ public class SessionReaper {
   @Scheduled(every = "10s")
   public void reap() {
     Instant now = Instant.now();
+    try {
+      reapHeld(now);
+    } finally {
+      // Last, so that a slow grid delete does not hold up /v1, but even if /v1 failed.
+      reapProxied(now);
+    }
+  }
+
+  private void reapHeld(Instant now) {
     // Drivers first: each was registered after its record was stored, so one whose record is not
     // among those read next has been closed.
     List<SessionHandle> drivers = registry.snapshot();
     List<SessionRecord> held = store.listHeld();
     for (SessionRecord session : held) {
-      // The store checks again as it removes, so a session used in the meantime is kept.
-      if (session.isExpired(now)) {
-        lifecycle.expire(session.id(), now).ifPresent(expired -> recordReap(expired, now));
+      if (!session.isExpired(now)) {
+        continue;
       }
+      boolean running =
+          registry.find(session.id()).map(h -> h.binding().isCommandRunning()).orElse(false);
+      if (running && !now.isAfter(session.createdAt().plus(session.absoluteTtl()))) {
+        continue;
+      }
+      // The store checks again as it removes, so a session used in the meantime is kept.
+      lifecycle
+          .expire(session.id(), now)
+          .ifPresent(
+              expired -> {
+                ExpiryReason reason = running ? ExpiryReason.ABSOLUTE : expired.expiryReason(now);
+                tracker.recordReap(expired.id(), toClosedReason(reason));
+                reaped(
+                    expired.id().toString(),
+                    expired.owner(),
+                    expired.browserType().toString(),
+                    reason,
+                    expired.idleTtl(),
+                    expired.absoluteTtl());
+              });
     }
     releaseOrphans(drivers, held);
   }
 
-  private void recordReap(SessionRecord session, Instant now) {
-    ExpiryReason reason = session.expiryReason(now);
-    tracker.recordReap(session.id(), toClosedReason(reason));
+  private void reapProxied(Instant now) {
+    for (ProxySession session : registry.proxySessions()) {
+      // Claimed, so that no new command races the grid delete.
+      if (!isDue(session, now) || !registry.claim(session)) {
+        continue;
+      }
+      try {
+        // A command may have arrived before the claim.
+        if (isDue(session, now)) {
+          ExpiryReason reason =
+              session.isCommandRunning() ? ExpiryReason.ABSOLUTE : session.expiryReason();
+          if (proxyCloser.expire(session, reason)) {
+            reaped(
+                session.sessionId(),
+                session.owner(),
+                session.browserType(),
+                reason,
+                session.idleTtl(),
+                session.absoluteTtl());
+          }
+        }
+      } finally {
+        registry.unclaim(session);
+      }
+    }
+  }
+
+  private static boolean isDue(ProxySession session, Instant now) {
+    return session.isExpired(now)
+        && (!session.isCommandRunning() || session.isPastAbsoluteLimit(now));
+  }
+
+  private void reaped(
+      String id,
+      CallerId owner,
+      String browserType,
+      ExpiryReason reason,
+      Duration idleTtl,
+      Duration absoluteTtl) {
     (reason == ExpiryReason.ABSOLUTE ? reapedAbsolute : reapedIdle).increment();
     log.info(
         "reaped session id={} owner={} browserType={} reason={} idleTtl={}s absoluteTtl={}s",
-        session.id(),
-        session.owner().value(),
-        session.browserType(),
+        id,
+        owner.value(),
+        browserType,
         reason.wireValue(),
-        session.idleTtl().toSeconds(),
-        session.absoluteTtl().toSeconds());
+        idleTtl.toSeconds(),
+        absoluteTtl.toSeconds());
   }
 
   // Quits browsers whose record has gone without them, as a shared store can drop one.

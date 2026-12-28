@@ -4,6 +4,7 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.MobileDevice;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 import org.openqa.selenium.WebDriver;
 import org.slf4j.Logger;
@@ -23,6 +24,7 @@ public final class DriverBinding {
   private final Runnable release; // gives back the grid slot, after the browser is quit
   private final ElementHandleRegistry elementRegistry = new ElementHandleRegistry();
   private final ReentrantLock sessionLock = new ReentrantLock();
+  private final AtomicInteger commands = new AtomicInteger();
 
   DriverBinding(UUID sessionId, Browser browser, MobileDevice mobileDevice, Runnable release) {
     this.sessionId = sessionId;
@@ -44,6 +46,22 @@ public final class DriverBinding {
   /** The lock that serializes commands on the driver. */
   public ReentrantLock lock() {
     return sessionLock;
+  }
+
+  /**
+   * Whether a user command holds the lock. A background poll holds it without counting, so that it
+   * cannot keep an idle session alive.
+   */
+  boolean isCommandRunning() {
+    return commands.get() > 0;
+  }
+
+  void commandStarted() {
+    commands.incrementAndGet();
+  }
+
+  void commandFinished() {
+    commands.decrementAndGet();
   }
 
   /** The desktop browser; throws {@link IllegalStateException} for a mobile session. */

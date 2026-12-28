@@ -4,6 +4,10 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- One reaper now expires `/v1` and `/wd/hub` sessions. A session is no longer closed as idle while
+  one of its commands is running, though its absolute limit still applies. `/wd/hub` sessions are
+  swept every 10s (was 30s), count in `browserservice.sessions.reaped`, and log the same
+  `reaped session id=...` line as `/v1`.
 - The engine has no static grid settings left, which changes its API:
   - `BrowserFactory.setClientTimeouts` and `MobileFactory.setClientTimeouts` are removed. Set
     timeouts in `GridConnector.Settings`. The static factory methods use the Selenium and Appium
