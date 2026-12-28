@@ -32,7 +32,7 @@ import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.CaptureScreenshotCache;
+import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import jakarta.validation.Validation;
@@ -291,7 +291,7 @@ class CommandDispatcherTest {
     UUID captureId = UUID.randomUUID();
     byte[] png = {4, 5};
     when(captures.fetchScreenshot(captureId, caller))
-        .thenReturn(new CaptureScreenshotCache.CaptureEntry(caller, png, 1, 1, Instant.now()));
+        .thenReturn(new CaptureStore.CaptureEntry(caller, png, 1, 1, Instant.now()));
 
     assertThat(
             dispatcher.dispatch(
