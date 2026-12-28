@@ -125,7 +125,7 @@ public class CaptureService {
 
               ScreenshotPng shot = renderer.render(binding, strategy);
               byte[] pngBytes = shot.png();
-              UUID captureId = cache.put(pngBytes, shot.width(), shot.height());
+              UUID captureId = cache.put(caller, pngBytes, shot.width(), shot.height());
               CaptureScreenshotRef ref =
                   buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
 
@@ -199,11 +199,10 @@ public class CaptureService {
   }
 
   /**
-   * Fetches a deferred capture screenshot. The {@code caller} is threaded through for symmetry with
-   * other endpoints; cross-caller cache isolation (rejecting a fetch when the caller did not author
-   * the capture) is a deferred follow-up.
+   * Fetches a deferred capture screenshot. Only the caller who made the capture can fetch it;
+   * anyone else gets the same error as for an unknown id.
    */
   public CaptureScreenshotCache.CaptureEntry fetchScreenshot(UUID captureId, CallerId caller) {
-    return cache.get(captureId);
+    return cache.get(captureId, caller);
   }
 }

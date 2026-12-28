@@ -291,7 +291,7 @@ class CommandDispatcherTest {
     UUID captureId = UUID.randomUUID();
     byte[] png = {4, 5};
     when(captures.fetchScreenshot(captureId, caller))
-        .thenReturn(new CaptureScreenshotCache.CaptureEntry(png, 1, 1, Instant.now()));
+        .thenReturn(new CaptureScreenshotCache.CaptureEntry(caller, png, 1, 1, Instant.now()));
 
     assertThat(
             dispatcher.dispatch(
