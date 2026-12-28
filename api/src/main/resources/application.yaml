@@ -176,15 +176,10 @@ browserservice:
     replica-capacity: 1
     connect-timeout-ms: 15000
     read-timeout-ms: 60000
-    max-retries: 3
-    implicit-wait-enabled: false
-    implicit-wait-seconds: 10
   appium:
     urls: "${APPIUM_URLS:}"
-    platform: "ANDROID"
     connect-timeout-ms: 60000
     read-timeout-ms: 300000
-    max-retries: 3
   browserstack:
     enabled: false
     username: "${BROWSERSTACK_USERNAME:}"
@@ -197,7 +192,6 @@ browserservice:
   webdriver:
     api-keys: "${WEBDRIVER_API_KEYS:}"
   web-socket:
-    path: "/v1/ws/sessions"
     command-queue-depth: 32
     command-pool-size: 64
     watcher-pool-size: 20
@@ -210,5 +204,4 @@ browserservice:
     console-poll-ms: 1000
     navigation-push-enabled: true
     navigation-poll-ms: 2000
-    watcher-lock-timeout-ms: 50
     max-binary-frame-bytes: 16777216

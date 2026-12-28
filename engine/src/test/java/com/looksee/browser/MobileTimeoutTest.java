@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mockConstruction;
 
-import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
 import io.appium.java_client.AppiumClientConfig;
 import io.appium.java_client.AppiumDriver;
@@ -77,8 +76,7 @@ class MobileTimeoutTest {
   }
 
   @Test
-  void defaultReadTimeoutsAllowForDeviceStartUp() {
-    assertEquals(300_000, new AppiumProperties().getReadTimeout());
+  void defaultReadTimeoutAllowsForDeviceStartUp() {
     assertEquals(180_000, new BrowserStackProperties().getReadTimeout());
   }
 

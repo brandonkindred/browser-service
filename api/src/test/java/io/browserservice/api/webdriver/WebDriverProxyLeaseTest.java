@@ -74,7 +74,7 @@ class WebDriverProxyLeaseTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(0, 60, PERMITS, 1000),
-            new EngineProperties.SeleniumProps(urls, 5000, 10000, 0, false, 0),
+            new EngineProperties.SeleniumProps(urls, 5000, 10000),
             null,
             null,
             null,

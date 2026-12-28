@@ -85,12 +85,12 @@ class ReadinessServiceTest {
   private static EngineProperties props(String selenium, String appium) {
     return new EngineProperties(
         new EngineProperties.SessionProps(10, 60, 5, 1000),
-        new EngineProperties.SeleniumProps(selenium, 1000, 1000, 0, false, 0),
-        new EngineProperties.AppiumProps(appium, "", "", 1000, 1000, 0),
+        new EngineProperties.SeleniumProps(selenium, 1000, 1000),
+        new EngineProperties.AppiumProps(appium, 1000, 1000),
         new EngineProperties.BrowserStackProps(
             false, "", "", "", "", "", "", "", "", "", "", "", false, false, false, 30000, 180000),
         new EngineProperties.WebSocketProps(
-            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
+            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
         new EngineProperties.SecurityProps(java.util.List.of()));
   }
 }

@@ -61,25 +61,11 @@ public record EngineProperties(
       int consolePollMs,
       boolean navigationPushEnabled,
       int navigationPollMs,
-      // Ignored: watcher ticks never wait for the session lock.
-      int watcherLockTimeoutMs,
       int maxBinaryFrameBytes) {}
 
-  public record SeleniumProps(
-      String urls,
-      int connectTimeoutMs,
-      int readTimeoutMs,
-      int maxRetries,
-      boolean implicitWaitEnabled,
-      int implicitWaitSeconds) {}
+  public record SeleniumProps(String urls, int connectTimeoutMs, int readTimeoutMs) {}
 
-  public record AppiumProps(
-      String urls,
-      String platform,
-      String deviceName,
-      int connectTimeoutMs,
-      int readTimeoutMs,
-      int maxRetries) {}
+  public record AppiumProps(String urls, int connectTimeoutMs, int readTimeoutMs) {}
 
   public record BrowserStackProps(
       boolean enabled,

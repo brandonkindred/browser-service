@@ -4,6 +4,14 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- These settings had no effect and are removed. A deployment that still sets one starts as before;
+  delete it when convenient.
+  - `browserservice.selenium.max-retries`, `implicit-wait-enabled` and `implicit-wait-seconds`
+  - `browserservice.appium.max-retries`, `platform` and `device-name`
+  - `browserservice.web-socket.path` (the path is always `/v1/ws/sessions`) and
+    `watcher-lock-timeout-ms`
+- The engine JAR no longer has `com.looksee.browser.config.SeleniumProperties` or
+  `AppiumProperties`. Nothing in the engine read them.
 - Deferred capture screenshots are limited to `browserservice.capture.cache-max-bytes` (default
   128 MiB). The oldest are evicted first, and fetching one returns `410 capture_evicted`. New metrics:
   `browserservice.capture.cache.bytes` and `browserservice.capture.cache.evictions`.

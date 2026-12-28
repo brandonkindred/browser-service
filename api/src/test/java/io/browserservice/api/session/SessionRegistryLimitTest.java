@@ -76,7 +76,7 @@ class SessionRegistryLimitTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(10, 60, configured, 1000, 2),
-            new EngineProperties.SeleniumProps(THREE_REPLICAS, 1000, 1000, 0, false, 0),
+            new EngineProperties.SeleniumProps(THREE_REPLICAS, 1000, 1000),
             null,
             new EngineProperties.BrowserStackProps(
                 browserStack,

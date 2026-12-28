@@ -257,12 +257,8 @@
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileFactoryTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileFactoryTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]MobileFactoryTest\.java$" checks="VariableDeclarationUsageDistance"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]AppiumPropertiesTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]AppiumPropertiesTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]BrowserStackPropertiesTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]BrowserStackPropertiesTest\.java$" checks="MissingJavadocType"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]SeleniumPropertiesTest\.java$" checks="AvoidStarImport"/>
-  <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]config[/\\]SeleniumPropertiesTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]ActionTest\.java$" checks="AvoidStarImport"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]ActionTest\.java$" checks="MissingJavadocType"/>
   <suppress files="engine[/\\]src[/\\]test[/\\]java[/\\]com[/\\]looksee[/\\]browser[/\\]enums[/\\]AlertChoiceTest\.java$" checks="AvoidStarImport"/>

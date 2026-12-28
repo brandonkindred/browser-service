@@ -84,7 +84,7 @@ class WebDriverProxyRegistryTest {
     props =
         new EngineProperties(
             new EngineProperties.SessionProps(idleTtlSeconds, absoluteTtlSeconds, PERMITS, 1000),
-            new EngineProperties.SeleniumProps(replica.url(), 5000, 10000, 0, false, 0),
+            new EngineProperties.SeleniumProps(replica.url(), 5000, 10000),
             null,
             null,
             null,

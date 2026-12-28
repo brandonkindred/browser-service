@@ -31,7 +31,7 @@ class GridPoolTest {
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
   private GridPool pool(String urls, int capacity) {
-    var selenium = new EngineProperties.SeleniumProps(urls, 1000, 1000, 0, false, 0);
+    var selenium = new EngineProperties.SeleniumProps(urls, 1000, 1000);
     return new GridPool(
         new EngineProperties(null, selenium, null, null, null, null), capacity, meters);
   }

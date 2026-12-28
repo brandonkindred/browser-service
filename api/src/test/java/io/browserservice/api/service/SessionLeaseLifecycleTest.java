@@ -82,8 +82,8 @@ class SessionLeaseLifecycleTest {
     EngineProperties props =
         new EngineProperties(
             new EngineProperties.SessionProps(300, absoluteTtlSeconds, 5, 500),
-            new EngineProperties.SeleniumProps("http://s:4444/wd/hub", 1000, 1000, 0, false, 0),
-            new EngineProperties.AppiumProps("http://a:4723/wd/hub", "", "", 1000, 1000, 0),
+            new EngineProperties.SeleniumProps("http://s:4444/wd/hub", 1000, 1000),
+            new EngineProperties.AppiumProps("http://a:4723/wd/hub", 1000, 1000),
             new EngineProperties.BrowserStackProps(
                 browserStack,
                 "https://hub.browserstack.com/wd/hub",
@@ -103,7 +103,7 @@ class SessionLeaseLifecycleTest {
                 1000,
                 1000),
             new EngineProperties.WebSocketProps(
-                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
+                32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
             new EngineProperties.SecurityProps(List.of()));
     meters = new SimpleMeterRegistry();
     registry = TestSessions.registry(props);

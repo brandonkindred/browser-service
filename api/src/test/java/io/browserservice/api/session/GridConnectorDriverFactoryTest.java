@@ -61,8 +61,8 @@ class GridConnectorDriverFactoryTest {
       String seleniumUrls, String appiumUrls, boolean browserStack, String hubUrl) {
     return new EngineProperties(
         new EngineProperties.SessionProps(300, 1800, 20, 5000),
-        new EngineProperties.SeleniumProps(seleniumUrls, 1000, 1000, 0, false, 0),
-        new EngineProperties.AppiumProps(appiumUrls, "", "", 1000, 1000, 0),
+        new EngineProperties.SeleniumProps(seleniumUrls, 1000, 1000),
+        new EngineProperties.AppiumProps(appiumUrls, 1000, 1000),
         new EngineProperties.BrowserStackProps(
             browserStack,
             hubUrl,
@@ -82,7 +82,7 @@ class GridConnectorDriverFactoryTest {
             1000,
             1000),
         new EngineProperties.WebSocketProps(
-            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
+            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
         new EngineProperties.SecurityProps(List.of()));
   }
 
