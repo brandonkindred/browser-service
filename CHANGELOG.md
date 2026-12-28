@@ -13,6 +13,7 @@ Changes that clients or operators can notice.
   blocked URL returns `400 ssrf_blocked` and is not sent to the grid. A navigate body without a
   single string `url` returns `400 validation_failed`, as does any `/wd/hub` command path that
   contains `?`, `#`, `%`, `;` or a backslash.
+  A blocked navigation is audited with outcome `BLOCKED` and the block reason, as on `/v1`.
 - A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
   Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
 - A `/wd/hub` session is now closed once it is `absolute-ttl-seconds` old (default 30 minutes),

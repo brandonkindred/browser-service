@@ -2,7 +2,17 @@ package io.browserservice.api.webdriver;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
+import io.browserservice.api.audit.AuditOutcome;
+import io.browserservice.api.audit.AuditType;
+import io.browserservice.api.audit.SessionAudit;
+import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.ValidationFailedException;
@@ -14,6 +24,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
@@ -126,6 +137,40 @@ class WebDriverNavigationPolicyTest {
     service.forward("GET", id, "url", null, ALICE);
 
     assertThat(replica.commands).hasSize(3);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"url", "url/", "url//", "/url", "./url"})
+  void blockedNavigationWritesOneBlockedEventAndKeepsTheRememberedUrl(String subPath) {
+    WebDriverProxyResource resource = resource();
+    resource.postSessionCommand(id, "url", bytes(ALLOWED));
+    clearInvocations(resource.audit);
+
+    assertThatThrownBy(() -> resource.postSessionCommand(id, subPath, bytes(BLOCKED)))
+        .isInstanceOf(SsrfBlockedException.class);
+
+    verify(resource.audit)
+        .record(
+            AuditType.NAVIGATE,
+            "wd.url",
+            AuditOutcome.BLOCKED,
+            ALICE,
+            id,
+            "http://internal.example/",
+            "LOOPBACK");
+    verifyNoMoreInteractions(resource.audit);
+    assertThat(service.findSession(id).orElseThrow().auditUrl())
+        .isEqualTo("http://public.example/a");
+  }
+
+  private WebDriverProxyResource resource() {
+    WebDriverProxyResource resource = new WebDriverProxyResource();
+    resource.proxyService = service;
+    resource.audit = mock(SessionAudit.class);
+    resource.commands = new WebDriverAudit();
+    resource.requestContext = mock(ContainerRequestContext.class);
+    when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
+    return resource;
   }
 
   @Test

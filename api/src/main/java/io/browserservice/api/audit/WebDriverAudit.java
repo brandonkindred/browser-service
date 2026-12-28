@@ -1,9 +1,6 @@
 package io.browserservice.api.audit;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.io.IOException;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
@@ -18,13 +15,6 @@ public class WebDriverAudit {
               + "|touch/.+|alert/(accept|dismiss|text)|window|cookie(/.+)?|frame(/parent)?");
   private static final Pattern SCREENSHOT = Pattern.compile("screenshot|element/[^/]++/screenshot");
   private static final Pattern NAVIGATION = Pattern.compile("url|back|forward|refresh");
-
-  private final ObjectMapper mapper;
-
-  /** Creates the classifier. */
-  public WebDriverAudit(ObjectMapper mapper) {
-    this.mapper = mapper;
-  }
 
   /** A command worth recording, or empty for reads such as find-element. */
   public record Command(AuditType type, String action) {}
@@ -55,18 +45,5 @@ public class WebDriverAudit {
               AuditType.DOM_ACTION, "wd." + path.replaceFirst("^element/[^/]+", "element")));
     }
     return Optional.empty();
-  }
-
-  /** The {@code url} of a navigate body, or null. */
-  public String navigationUrl(byte[] body) {
-    if (body == null || body.length == 0) {
-      return null;
-    }
-    try {
-      JsonNode url = mapper.readTree(body).path("url");
-      return url.isTextual() ? url.asText() : null;
-    } catch (IOException e) {
-      return null;
-    }
   }
 }

@@ -2,13 +2,11 @@ package io.browserservice.api.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
 class WebDriverAuditTest {
 
-  private final WebDriverAudit audit = new WebDriverAudit(new ObjectMapper());
+  private final WebDriverAudit audit = new WebDriverAudit();
 
   private String classify(String method, String subPath) {
     return audit.classify(method, subPath).map(c -> c.type() + " " + c.action()).orElse("-");
@@ -32,15 +30,5 @@ class WebDriverAuditTest {
     assertThat(classify("GET", null)).isEqualTo("-");
     assertThat(classify("POST", "element")).isEqualTo("-");
     assertThat(classify("POST", "elements")).isEqualTo("-");
-  }
-
-  @Test
-  void readsTheNavigationUrl() {
-    assertThat(
-            audit.navigationUrl(
-                "{\"url\":\"https://example.com\"}".getBytes(StandardCharsets.UTF_8)))
-        .isEqualTo("https://example.com");
-    assertThat(audit.navigationUrl("nope".getBytes(StandardCharsets.UTF_8))).isNull();
-    assertThat(audit.navigationUrl(null)).isNull();
   }
 }

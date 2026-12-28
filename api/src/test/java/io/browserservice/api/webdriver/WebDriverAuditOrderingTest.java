@@ -9,7 +9,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.browserservice.api.audit.AuditOutcome;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
@@ -42,7 +41,7 @@ class WebDriverAuditOrderingTest {
     WebDriverProxyResource resource = new WebDriverProxyResource();
     resource.proxyService = mock(WebDriverProxyService.class);
     resource.audit = mock(SessionAudit.class);
-    resource.commands = new WebDriverAudit(new ObjectMapper());
+    resource.commands = new WebDriverAudit();
     resource.requestContext = mock(ContainerRequestContext.class);
     when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
     when(resource.proxyService.findSession("wd-1")).thenReturn(Optional.of(session));
