@@ -9,6 +9,7 @@ import com.looksee.browser.config.SeleniumProperties;
 import io.browserservice.api.config.EngineConfig;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.webdriver.WebDriverProxyService;
 import io.browserservice.api.ws.CommandDispatcher;
@@ -51,6 +52,7 @@ class WiringSmokeTest {
         Arguments.of(BrowserStackProperties.class, Singleton.class),
         Arguments.of(GridConnector.class, Singleton.class),
         Arguments.of(BrowserSessionTracker.class, Singleton.class),
+        Arguments.of(NavigationPolicy.class, Singleton.class),
         Arguments.of(UrlSafetyValidator.class, Singleton.class),
         Arguments.of(WebDriverProxyService.class, Singleton.class),
         Arguments.of(CommandDispatcher.class, Singleton.class),

@@ -14,7 +14,7 @@ import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.Rect;
 import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.error.UpstreamUnavailableException;
-import io.browserservice.api.security.UrlSafetyValidator;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverBinding;
@@ -45,7 +45,7 @@ public class CaptureService {
   private final SessionRegistry registry;
   private final DriverFactory drivers;
   private final CaptureScreenshotCache cache;
-  private final UrlSafetyValidator urlValidator;
+  private final NavigationPolicy navigationPolicy;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
   private final Duration idleTtl;
@@ -57,7 +57,7 @@ public class CaptureService {
       SessionRegistry registry,
       DriverFactory drivers,
       CaptureScreenshotCache cache,
-      UrlSafetyValidator urlValidator,
+      NavigationPolicy navigationPolicy,
       EngineProperties props,
       ScreenshotRenderer renderer,
       SessionExecutor executor) {
@@ -66,7 +66,7 @@ public class CaptureService {
     this.registry = registry;
     this.drivers = drivers;
     this.cache = cache;
-    this.urlValidator = urlValidator;
+    this.navigationPolicy = navigationPolicy;
     this.renderer = renderer;
     this.executor = executor;
     this.idleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
@@ -77,7 +77,7 @@ public class CaptureService {
       value = {AuditType.NAVIGATE, AuditType.SCREENSHOT},
       action = "capture")
   public CaptureResponse capture(CaptureRequest req, CallerId caller) {
-    urlValidator.validate(req.url());
+    navigationPolicy.check(caller, req.url());
     ScreenshotStrategy strategy =
         req.strategy() == null ? ScreenshotStrategy.VIEWPORT : req.strategy();
     PngEncoding encoding = req.encoding() == null ? PngEncoding.BINARY : req.encoding();

@@ -20,6 +20,7 @@ import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.DnsResolver;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
@@ -126,7 +127,7 @@ class SessionLeaseLifecycleTest {
             registry,
             drivers,
             new CaptureScreenshotCache(props),
-            new UrlSafetyValidator(props, meters, publicHost),
+            new NavigationPolicy(new UrlSafetyValidator(props, meters, publicHost)),
             props,
             new ScreenshotRenderer(meters),
             executor);

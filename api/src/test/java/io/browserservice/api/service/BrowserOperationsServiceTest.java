@@ -35,6 +35,7 @@ import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.DnsResolver;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
@@ -94,7 +95,7 @@ class BrowserOperationsServiceTest {
     service =
         new BrowserOperationsService(
             sessionService,
-            urlValidator,
+            new NavigationPolicy(urlValidator),
             new ScreenshotRenderer(meters),
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             store);
@@ -251,7 +252,7 @@ class BrowserOperationsServiceTest {
     BrowserOperationsService guarded =
         new BrowserOperationsService(
             sessionService,
-            blockingValidator(props),
+            new NavigationPolicy(blockingValidator(props)),
             new ScreenshotRenderer(new SimpleMeterRegistry()),
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             store);

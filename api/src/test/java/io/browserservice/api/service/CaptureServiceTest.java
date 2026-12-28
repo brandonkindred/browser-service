@@ -16,6 +16,7 @@ import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.security.DnsResolver;
+import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
@@ -62,7 +63,7 @@ class CaptureServiceTest {
             registry,
             drivers,
             cache,
-            permissiveValidator(props),
+            new NavigationPolicy(permissiveValidator(props)),
             props,
             renderer(),
             new SessionExecutor(store, registry, locks, new SeleniumGuard()));
@@ -227,7 +228,7 @@ class CaptureServiceTest {
             registry,
             drivers,
             cache,
-            blockingValidator(props),
+            new NavigationPolicy(blockingValidator(props)),
             props,
             renderer(),
             new SessionExecutor(store, registry, locks, new SeleniumGuard()));
