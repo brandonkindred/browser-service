@@ -338,9 +338,9 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <!-- Lowered from 80% to 40% during the Quarkus port, while much of
-                           the test suite was excluded. Ratchet back up under #40. -->
-                      <minimum>0.40</minimum>
+                      <!-- A floor under current coverage, so it cannot drop unnoticed.
+                           The pre-migration minimum was 80%; 90% is tracked under #40. -->
+                      <minimum>0.65</minimum>
                     </limit>
                   </limits>
                 </rule>
