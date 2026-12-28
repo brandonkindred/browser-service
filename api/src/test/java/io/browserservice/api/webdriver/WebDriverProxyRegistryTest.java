@@ -8,7 +8,6 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +31,7 @@ import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkus.scheduler.Scheduled;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -146,7 +146,7 @@ class WebDriverProxyRegistryTest {
     } catch (InterruptedException e) {
       throw new IllegalStateException(e);
     }
-    service.reapStaleSessions();
+    TestReapers.reaper(registry, service).reap();
   }
 
   private String created(String id) {
@@ -164,6 +164,12 @@ class WebDriverProxyRegistryTest {
   private void assertNothingHeld() {
     assertThat(registry.snapshotAll()).isEmpty();
     assertThat(registry.availablePermits()).isEqualTo(PERMITS);
+  }
+
+  @Test
+  void proxyServiceSchedulesNothing() {
+    assertThat(WebDriverProxyService.class.getDeclaredMethods())
+        .noneMatch(method -> method.isAnnotationPresent(Scheduled.class));
   }
 
   @Test
@@ -191,24 +197,72 @@ class WebDriverProxyRegistryTest {
   }
 
   @Test
-  void proxySessionsAreInvisibleToV1() {
+  void proxySessionsAreInvisibleToV1ButExpiredByTheSameReaper() {
     create();
-    BrowserSessionTracker reaperTracker = mock(BrowserSessionTracker.class);
-
-    // Past its idle TTL, but not the /v1 reaper's to close.
-    new SessionReaper(
-            new SessionLifecycle(store, registry),
-            store,
-            registry,
-            reaperTracker,
-            new SimpleMeterRegistry())
-        .reap();
-
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     assertThat(registry.snapshot()).isEmpty();
     assertThat(registry.size()).isZero();
-    assertThat(registry.snapshotAll()).hasSize(1);
-    assertThat(registry.availablePermits()).isEqualTo(PERMITS - 1);
-    verifyNoInteractions(reaperTracker);
+
+    reap(meters);
+
+    assertThat(reapedCount(meters, "idle")).isEqualTo(1);
+    assertNothingHeld();
+  }
+
+  @Test
+  void idleSessionIsKeptWhileItsCommandRuns() throws Exception {
+    final String id = create();
+
+    reapDuringCommand(id);
+
+    assertThat(replica.deletes).hasValue(0);
+    assertThat(service.findSession(id)).isPresent();
+    sweep();
+    assertThat(replica.deletes).hasValue(1);
+  }
+
+  @Test
+  void absoluteLimitClosesSessionEvenWhileItsCommandRuns() throws Exception {
+    start(60, 1);
+    final String id = create();
+
+    SimpleMeterRegistry meters = reapDuringCommand(id);
+
+    assertThat(replica.deletes).hasValue(1);
+    assertThat(reapedCount(meters, "absolute")).isEqualTo(1);
+    assertThat(events).contains(expired(id, "absolute"));
+  }
+
+  // Sweeps while a command waits for its answer. With a one-second limit, waits it out first.
+  private SimpleMeterRegistry reapDuringCommand(String id) throws Exception {
+    CountDownLatch arrived = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    replica.onCommand =
+        () -> {
+          arrived.countDown();
+          await(answer);
+        };
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+      final Future<?> command =
+          executor.submit(() -> service.forward("GET", id, "url", null, ALICE));
+      await(arrived);
+      Thread.sleep(props.session().absoluteTtlSeconds() == 1 ? 1100 : 5);
+      reap(meters);
+      answer.countDown();
+      command.get(10, TimeUnit.SECONDS);
+    }
+    return meters;
+  }
+
+  private void reap(SimpleMeterRegistry meters) {
+    new SessionReaper(
+            new SessionLifecycle(store, registry), store, registry, tracker, meters, service)
+        .reap();
+  }
+
+  private static double reapedCount(SimpleMeterRegistry meters, String reason) {
+    return meters.counter("browserservice.sessions.reaped", "reason", reason).count();
   }
 
   @Test
@@ -288,7 +342,8 @@ class WebDriverProxyRegistryTest {
   @Test
   void activeGaugeCountsBothKindsByKindOnly() {
     SimpleMeterRegistry meters = new SimpleMeterRegistry();
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters);
+    new SessionReaper(
+        new SessionLifecycle(store, registry), store, registry, tracker, meters, service);
     final String id = create();
     create();
 

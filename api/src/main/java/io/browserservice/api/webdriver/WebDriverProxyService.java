@@ -17,10 +17,10 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.SeleniumGuard;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
-import io.browserservice.api.session.ManagedSession;
+import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.ProxySessionCloser;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionRegistry;
-import io.quarkus.scheduler.Scheduled;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -50,7 +50,7 @@ import org.slf4j.LoggerFactory;
  * event, so there is exactly one.
  */
 @Singleton
-public class WebDriverProxyService {
+public class WebDriverProxyService implements ProxySessionCloser {
 
   private static final Logger log = LoggerFactory.getLogger(WebDriverProxyService.class);
   private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -194,7 +194,7 @@ public class WebDriverProxyService {
     String target = path;
     Supplier<ProxyResponse> call = () -> forwardToUrl(session.gridUrl(), method, target, body);
     // A quit always goes to the grid: it is how a browser is given back.
-    ProxyResponse response = quit ? call.get() : guard.executeProxy(call);
+    ProxyResponse response = quit ? call.get() : running(session, call);
 
     if (quit) {
       if (confirmsDelete(response.statusCode())) {
@@ -215,6 +215,16 @@ public class WebDriverProxyService {
     }
 
     return response;
+  }
+
+  // A running command keeps the session from being reaped as idle.
+  private ProxyResponse running(WebDriverSession session, Supplier<ProxyResponse> call) {
+    session.commandStarted();
+    try {
+      return guard.executeProxy(call);
+    } finally {
+      session.commandFinished();
+    }
   }
 
   private void checkNavigation(CallerId caller, byte[] body) {
@@ -244,46 +254,19 @@ public class WebDriverProxyService {
     registry.remove(WebDriverSession.keyFor(wdSessionId));
   }
 
-  /**
-   * Periodically closes sessions that are past their idle or absolute TTL. The session is claimed
-   * first, to stop new commands racing against the grid DELETE. If the grid does not confirm the
-   * delete the claim is given up, and a later sweep tries again. {@link WebDriverSession#touch()},
-   * called in {@link #forward}, defers idle expiry only.
-   */
-  @Scheduled(every = "30s")
-  void reapStaleSessions() {
-    Instant now = Instant.now();
-    for (ManagedSession entry : registry.snapshotAll()) {
-      if (!(entry instanceof WebDriverSession session)
-          || !session.isExpired(now)
-          || !registry.claim(session)) {
-        continue;
-      }
-      try {
-        // A command may have arrived before the claim.
-        if (session.isExpired(now)) {
-          reap(session);
-        }
-      } finally {
-        registry.unclaim(session);
-      }
+  @Override
+  public boolean expire(ProxySession expired, ExpiryReason expiry) {
+    if (!(expired instanceof WebDriverSession session)) {
+      return false;
     }
-  }
-
-  private void reap(WebDriverSession session) {
-    ExpiryReason expiry = session.expiryReason();
-    String reason = expiry.wireValue();
     if (!deleteGridSession(session)) {
       log.warn(
           "grid delete failed for expired session; keeping it for retry: wdSessionId={} reason={}",
           session.webdriverSessionId(),
-          reason);
-    } else if (close(session, "wd.session.expire", reason, expiry)) {
-      log.info(
-          "reaped WebDriver session: wdSessionId={} reason={}",
-          session.webdriverSessionId(),
-          reason);
+          expiry.wireValue());
+      return false;
     }
+    return close(session, "wd.session.expire", expiry.wireValue(), expiry);
   }
 
   // Only once the grid has confirmed that the browser is gone. The registry lets one caller

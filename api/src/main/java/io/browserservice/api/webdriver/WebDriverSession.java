@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -34,6 +35,7 @@ public final class WebDriverSession implements ProxySession {
   private volatile String lastUrl;
   private final Lock commandOrder = new ReentrantLock();
   private final AtomicBoolean closed = new AtomicBoolean();
+  private final AtomicInteger commands = new AtomicInteger();
 
   /** Creates a new tracked session with timestamps set to now. */
   public WebDriverSession(
@@ -80,12 +82,31 @@ public final class WebDriverSession implements ProxySession {
     return browser;
   }
 
+  @Override
+  public String sessionId() {
+    return wdSessionId;
+  }
+
+  @Override
+  public boolean isCommandRunning() {
+    return commands.get() > 0;
+  }
+
+  void commandStarted() {
+    commands.incrementAndGet();
+  }
+
+  void commandFinished() {
+    commands.decrementAndGet();
+  }
+
   /** Returns the WebDriver session ID on the grid. */
   public String webdriverSessionId() {
     return wdSessionId;
   }
 
   /** Returns the caller who owns this session. */
+  @Override
   public CallerId owner() {
     return sessionOwner;
   }
@@ -132,16 +153,19 @@ public final class WebDriverSession implements ProxySession {
     return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
   }
 
-  boolean isPastAbsoluteLimit(Instant now) {
+  @Override
+  public boolean isPastAbsoluteLimit(Instant now) {
     return now.isAfter(created.plus(absoluteLimit));
   }
 
-  boolean isExpired(Instant now) {
+  @Override
+  public boolean isExpired(Instant now) {
     return now.isAfter(expiresAt());
   }
 
   // The deadline that passed first, which is the one expiresAt() names.
-  ExpiryReason expiryReason() {
+  @Override
+  public ExpiryReason expiryReason() {
     return expiresAt().equals(created.plus(absoluteLimit))
         ? ExpiryReason.ABSOLUTE
         : ExpiryReason.IDLE;

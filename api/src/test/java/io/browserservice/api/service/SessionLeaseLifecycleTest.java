@@ -155,7 +155,13 @@ class SessionLeaseLifecycleTest {
 
   private void reap() throws InterruptedException {
     Thread.sleep(10);
-    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
+    new SessionReaper(
+            new SessionLifecycle(store, registry),
+            store,
+            registry,
+            tracker,
+            meters,
+            mock(io.browserservice.api.session.ProxySessionCloser.class))
         .reap();
   }
 
