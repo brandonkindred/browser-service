@@ -338,9 +338,8 @@
                     <limit>
                       <counter>LINE</counter>
                       <value>COVEREDRATIO</value>
-                      <!-- A floor under current coverage, so it cannot drop unnoticed.
-                           The pre-migration minimum was 80%; 90% is tracked under #40. -->
-                      <minimum>0.65</minimum>
+                      <!-- The pre-migration minimum, restored. 90% is tracked under #40. -->
+                      <minimum>0.80</minimum>
                     </limit>
                   </limits>
                 </rule>
