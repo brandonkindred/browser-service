@@ -283,11 +283,6 @@
               <version>${lombok.version}</version>
             </path>
           </annotationProcessorPaths>
-          <testExcludes>
-            <!-- Uses Logback's ListAppender to assert on log lines; Quarkus uses
-                 jboss-logmanager so logback isn't the SLF4J binding at runtime. -->
-            <testExclude>io/browserservice/api/session/SessionReaperTest.java</testExclude>
-          </testExcludes>
         </configuration>
       </plugin>
       <plugin>

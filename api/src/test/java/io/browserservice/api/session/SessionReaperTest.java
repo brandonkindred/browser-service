@@ -9,9 +9,6 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
@@ -22,8 +19,12 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.SimpleFormatter;
+import org.jboss.logmanager.LogContext;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 
 class SessionReaperTest {
 
@@ -115,24 +116,37 @@ class SessionReaperTest {
     registry.register(expired);
     Thread.sleep(10);
 
-    ch.qos.logback.classic.Logger reaperLogger =
-        (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SessionReaper.class);
-    ListAppender<ILoggingEvent> appender = new ListAppender<>();
-    appender.start();
-    reaperLogger.addAppender(appender);
+    List<LogRecord> records = new CopyOnWriteArrayList<>();
+    Handler capture =
+        new Handler() {
+          @Override
+          public void publish(LogRecord record) {
+            records.add(record);
+          }
+
+          @Override
+          public void flush() {}
+
+          @Override
+          public void close() {}
+        };
+    org.jboss.logmanager.Logger reaperLogger =
+        LogContext.getLogContext().getLogger(SessionReaper.class.getName());
+    reaperLogger.addHandler(capture);
     try {
       new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters)
           .reap();
     } finally {
-      reaperLogger.detachAppender(appender);
+      reaperLogger.removeHandler(capture);
     }
 
-    assertThat(appender.list)
+    assertThat(records)
         .anySatisfy(
-            event -> {
-              assertThat(event.getLevel()).isEqualTo(Level.INFO);
-              assertThat(event.getFormattedMessage())
-                  .contains("owner=alice")
+            record -> {
+              assertThat(record.getLevel().intValue())
+                  .isEqualTo(java.util.logging.Level.INFO.intValue());
+              assertThat(new SimpleFormatter().formatMessage(record))
+                  .contains("owner=test-tenant:alice")
                   .contains("reason=idle");
             });
   }
