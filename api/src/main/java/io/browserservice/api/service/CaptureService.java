@@ -125,7 +125,11 @@ public class CaptureService {
 
               ScreenshotPng shot = renderer.render(binding, strategy);
               byte[] pngBytes = shot.png();
-              UUID captureId = cache.put(caller, pngBytes, shot.width(), shot.height());
+              // An inline capture already has its bytes, so it gets an id but takes no memory.
+              UUID captureId =
+                  encoding == PngEncoding.BASE64
+                      ? UUID.randomUUID()
+                      : cache.put(caller, pngBytes, shot.width(), shot.height());
               CaptureScreenshotRef ref =
                   buildRef(captureId, pngBytes, shot.width(), shot.height(), encoding);
 

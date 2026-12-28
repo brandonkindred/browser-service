@@ -4,6 +4,11 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- Deferred capture screenshots are limited to `browserservice.capture.cache-max-bytes` (default
+  128 MiB). The oldest are evicted first, and fetching one returns `410 capture_evicted`. New metrics:
+  `browserservice.capture.cache.bytes` and `browserservice.capture.cache.evictions`.
+- A capture with `encoding: BASE64` is no longer stored, so fetching its id returns
+  `404 capture_not_found`.
 - A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
   Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
 - A `/wd/hub` session is now closed once it is `absolute-ttl-seconds` old (default 30 minutes),

@@ -348,7 +348,7 @@ followed at once by one binary frame holding the raw PNG bytes (not base64). `le
 
 | Field | Type | Description |
 |---|---|---|
-| `capture_id` | string (UUID) | Capture identifier usable to fetch the bytes later |
+| `capture_id` | string (UUID) | Capture identifier usable to fetch the bytes later. A BASE64 capture is not stored, so its id cannot be fetched. |
 | `current_url` | string | URL after the load completed |
 | `screenshot` | [CaptureScreenshotRef](#capturescreenshotref) | Screenshot reference |
 | `source` | string | Page HTML source (when include_source=true) |

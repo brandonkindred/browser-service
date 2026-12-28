@@ -55,7 +55,7 @@ class CaptureServiceTest {
     registry = new SessionRegistry(props);
     locks = new SessionLocks(props, store);
     drivers = mock(DriverFactory.class);
-    cache = new CaptureScreenshotCache(props);
+    cache = new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry());
     service =
         new CaptureService(
             new SessionLifecycle(store, registry),

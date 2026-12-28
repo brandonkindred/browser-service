@@ -94,7 +94,7 @@ components:
         captureId:
           allOf:
           - $ref: '#/components/schemas/UUID'
-          description: Capture identifier usable to fetch the bytes later
+          description: Capture identifier usable to fetch the bytes later. A BASE64 capture is not stored, so its id cannot be fetched.
           type: string
         currentUrl:
           description: URL after the load completed
@@ -818,7 +818,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Capture expired
+          description: Capture expired (capture_expired) or evicted (capture_evicted)
       security:
       - bearerAuth: []
       summary: Fetch a deferred capture screenshot

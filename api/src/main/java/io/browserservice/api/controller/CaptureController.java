@@ -103,7 +103,7 @@ public class CaptureController {
                 schema = @Schema(implementation = ErrorResponse.class))),
     @APIResponse(
         responseCode = "410",
-        description = "Capture expired",
+        description = "Capture expired (capture_expired) or evicted (capture_evicted)",
         content =
             @Content(
                 mediaType = MediaType.APPLICATION_JSON,
