@@ -1,9 +1,7 @@
 package io.browserservice.api.config;
 
 import com.looksee.browser.GridConnector;
-import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
-import com.looksee.browser.config.SeleniumProperties;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
@@ -19,33 +17,6 @@ public class EngineConfig {
 
   public EngineConfig(EngineProperties props) {
     this.props = props;
-  }
-
-  @Produces
-  @Singleton
-  @Named
-  public SeleniumProperties seleniumProperties() {
-    var sp = new SeleniumProperties();
-    sp.setUrls(props.selenium().urls());
-    sp.setConnectionTimeout(props.selenium().connectTimeoutMs());
-    sp.setMaxRetries(props.selenium().maxRetries());
-    sp.setImplicitWaitEnabled(props.selenium().implicitWaitEnabled());
-    sp.setImplicitWaitTimeout(props.selenium().implicitWaitSeconds());
-    return sp;
-  }
-
-  @Produces
-  @Singleton
-  @Named
-  public AppiumProperties appiumProperties() {
-    var ap = new AppiumProperties();
-    ap.setUrls(props.appium().urls());
-    ap.setPlatformName(props.appium().platform());
-    ap.setDeviceName(props.appium().deviceName());
-    ap.setConnectionTimeout(props.appium().connectTimeoutMs());
-    ap.setReadTimeout(props.appium().readTimeoutMs());
-    ap.setMaxRetries(props.appium().maxRetries());
-    return ap;
   }
 
   @Produces

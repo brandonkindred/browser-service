@@ -3,9 +3,7 @@ package io.browserservice.api.wiring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.looksee.browser.GridConnector;
-import com.looksee.browser.config.AppiumProperties;
 import com.looksee.browser.config.BrowserStackProperties;
-import com.looksee.browser.config.SeleniumProperties;
 import io.browserservice.api.config.EngineConfig;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.persistence.BrowserSessionTracker;
@@ -47,8 +45,6 @@ class WiringSmokeTest {
         // Proxied, so that it is only created when its startup observer is called.
         Arguments.of(EngineConfig.class, ApplicationScoped.class),
         Arguments.of(EngineProperties.class, Singleton.class),
-        Arguments.of(SeleniumProperties.class, Singleton.class),
-        Arguments.of(AppiumProperties.class, Singleton.class),
         Arguments.of(BrowserStackProperties.class, Singleton.class),
         Arguments.of(GridConnector.class, Singleton.class),
         Arguments.of(BrowserSessionTracker.class, Singleton.class),
@@ -86,15 +82,25 @@ class WiringSmokeTest {
   public static class WiringProfile implements QuarkusTestProfile {
     @Override
     public Map<String, String> getConfigOverrides() {
-      return Map.of(
-          "quarkus.datasource.devservices.enabled", "false",
-          "quarkus.datasource.db-kind", "h2",
-          "quarkus.datasource.jdbc.url",
-              "jdbc:h2:mem:wiring-smoke;DB_CLOSE_DELAY=-1;MODE=PostgreSQL",
-          "quarkus.datasource.username", "sa",
-          "quarkus.datasource.password", "",
-          "quarkus.flyway.migrate-at-start", "false",
-          "quarkus.hibernate-orm.database.generation", "drop-and-create");
+      // The browserservice keys are removed settings, which a deployment may still set.
+      return Map.ofEntries(
+          Map.entry("quarkus.datasource.devservices.enabled", "false"),
+          Map.entry("quarkus.datasource.db-kind", "h2"),
+          Map.entry(
+              "quarkus.datasource.jdbc.url",
+              "jdbc:h2:mem:wiring-smoke;DB_CLOSE_DELAY=-1;MODE=PostgreSQL"),
+          Map.entry("quarkus.datasource.username", "sa"),
+          Map.entry("quarkus.datasource.password", ""),
+          Map.entry("quarkus.flyway.migrate-at-start", "false"),
+          Map.entry("quarkus.hibernate-orm.database.generation", "drop-and-create"),
+          Map.entry("browserservice.selenium.max-retries", "removed"),
+          Map.entry("browserservice.selenium.implicit-wait-enabled", "removed"),
+          Map.entry("browserservice.selenium.implicit-wait-seconds", "removed"),
+          Map.entry("browserservice.appium.max-retries", "removed"),
+          Map.entry("browserservice.appium.platform", "removed"),
+          Map.entry("browserservice.appium.device-name", "removed"),
+          Map.entry("browserservice.web-socket.path", "removed"),
+          Map.entry("browserservice.web-socket.watcher-lock-timeout-ms", "removed"));
     }
   }
 }

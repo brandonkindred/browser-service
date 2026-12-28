@@ -18,8 +18,8 @@ class EngineConfigTest {
     return new EngineProperties(
         new EngineProperties.SessionProps(300, 1800, 20, 5000),
         new EngineProperties.SeleniumProps(
-            "http://a/wd/hub, http://b/wd/hub", seleniumConnectMs, 30000, 2, true, 7),
-        new EngineProperties.AppiumProps("http://c/wd/hub", "ANDROID", "Pixel 7", 60000, 300000, 3),
+            "http://a/wd/hub, http://b/wd/hub", seleniumConnectMs, 30000),
+        new EngineProperties.AppiumProps("http://c/wd/hub", 60000, 300000),
         new EngineProperties.BrowserStackProps(
             browserStack,
             hubUrl,
@@ -39,7 +39,7 @@ class EngineConfigTest {
             20000,
             90000),
         new EngineProperties.WebSocketProps(
-            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 50, 16777216),
+            32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
         new EngineProperties.SecurityProps(java.util.List.of()));
   }
 
@@ -86,19 +86,8 @@ class EngineConfigTest {
   }
 
   @Test
-  void buildsPropertyBeans() {
+  void buildsTheBrowserStackBean() {
     EngineConfig cfg = new EngineConfig(props(10000, false, ""));
-
-    var sp = cfg.seleniumProperties();
-    assertThat(sp.getUrls()).isEqualTo("http://a/wd/hub, http://b/wd/hub");
-    assertThat(sp.getConnectionTimeout()).isEqualTo(10000);
-    assertThat(sp.getImplicitWaitTimeout()).isEqualTo(7);
-
-    var ap = cfg.appiumProperties();
-    assertThat(ap.getPlatformName()).isEqualTo("ANDROID");
-    assertThat(ap.getDeviceName()).isEqualTo("Pixel 7");
-    assertThat(ap.getConnectionTimeout()).isEqualTo(60000);
-    assertThat(ap.getReadTimeout()).isEqualTo(300000);
 
     var bs = cfg.browserStackProperties();
     assertThat(bs.isRealMobile()).isTrue();

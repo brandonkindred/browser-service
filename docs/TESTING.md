@@ -50,9 +50,7 @@ src/test/java/com/looksee/
 │   ├── MobileFactoryTest.java           — Unsupported platform errors, Android/iOS drivers,
 │   │                                      BrowserStack mobile with device defaults
 ├── config/
-│   ├── AppiumPropertiesTest.java        — All properties, defaults, URL array parsing
-│   ├── BrowserStackPropertiesTest.java  — All 15 properties, null defaults
-│   └── SeleniumPropertiesTest.java      — URL parsing, defaults, empty/null handling
+│   └── BrowserStackPropertiesTest.java  — All 15 properties, null defaults
 ├── models/
 │   ├── BrowserTest.java                 — Constructor, navigation, screenshots, scrolling,
 │   │                                      element finding, attribute extraction, DOM manipulation,
@@ -80,9 +78,7 @@ src/test/java/com/looksee/
 - **GridConnector** — Desktop and mobile session creation on the caller's server URL, locally and through BrowserStack, timeouts, unsupported types, unreachable and silent servers. Server selection (round-robin) belongs to the API and is tested there.
 
 ### Configuration Properties
-- **SeleniumProperties** — Full constructor, null defaults, URL array parsing (multi/single/null/empty).
 - **BrowserStackProperties** — All 15 fields, null defaults for booleans (realMobile, local, debug) and integers (connectionTimeout, maxRetries).
-- **AppiumProperties** — All fields, null defaults, URL array parsing.
 
 ### Utilities
 - **HtmlUtils** — 503 error detection.
