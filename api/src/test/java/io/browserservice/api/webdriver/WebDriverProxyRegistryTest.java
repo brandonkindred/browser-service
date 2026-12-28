@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import io.browserservice.api.audit.SessionAudit;
@@ -14,16 +17,19 @@ import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionNotFoundException;
+import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.io.IOException;
@@ -31,6 +37,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -42,6 +49,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** Proxy sessions in the shared registry, and the audit events written for them. */
 class WebDriverProxyRegistryTest {
@@ -60,6 +68,7 @@ class WebDriverProxyRegistryTest {
   private WebDriverProxyLeaseTest.Replica replica;
   private EngineProperties props;
   private SessionRegistry registry;
+  private BrowserSessionTracker tracker;
   private WebDriverProxyService service;
   private WebDriverProxyResource resource;
 
@@ -101,6 +110,8 @@ class WebDriverProxyRegistryTest {
         .when(audit)
         .record(any(), any(), any(), any(), any(), any(), any());
     service.audit = audit;
+    tracker = mock(BrowserSessionTracker.class);
+    service.tracker = tracker;
     resource = new WebDriverProxyResource();
     resource.proxyService = service;
     resource.audit = audit;
@@ -180,14 +191,14 @@ class WebDriverProxyRegistryTest {
   @Test
   void proxySessionsAreInvisibleToV1() {
     create();
-    BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
+    BrowserSessionTracker reaperTracker = mock(BrowserSessionTracker.class);
 
     // Past its idle TTL, but not the /v1 reaper's to close.
     new SessionReaper(
             new SessionLifecycle(store, registry),
             store,
             registry,
-            tracker,
+            reaperTracker,
             new SimpleMeterRegistry())
         .reap();
 
@@ -195,7 +206,7 @@ class WebDriverProxyRegistryTest {
     assertThat(registry.size()).isZero();
     assertThat(registry.snapshotAll()).hasSize(1);
     assertThat(registry.availablePermits()).isEqualTo(PERMITS - 1);
-    verifyNoInteractions(tracker);
+    verifyNoInteractions(reaperTracker);
   }
 
   @Test
@@ -225,6 +236,72 @@ class WebDriverProxyRegistryTest {
     WebDriverSession session = service.findSession(create()).orElseThrow();
 
     assertThat(session.expiresAt()).isEqualTo(session.createdAt().plusSeconds(1));
+  }
+
+  private static UUID rowId(String id) {
+    return UUID.nameUUIDFromBytes(id.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Test
+  void clientCloseIsRecordedOnTheRowOpenedAtCreate() {
+    String id = create();
+    ArgumentCaptor<ProxySession> row = ArgumentCaptor.forClass(ProxySession.class);
+    verify(tracker).recordProxyCreate(row.capture());
+    assertThat(row.getValue().rowId()).isEqualTo(rowId(id));
+    assertThat(row.getValue().browserType()).isEqualTo("FIREFOX");
+
+    delete(id);
+    sweep();
+
+    verify(tracker).recordClientClose(rowId(id));
+    verifyNoMoreInteractions(tracker);
+  }
+
+  @Test
+  void expiryIsRecordedWithTheLimitThatPassed() throws InterruptedException {
+    String idle = create();
+    sweep();
+    verify(tracker).recordReap(rowId(idle), ClosedReason.REAPED_IDLE);
+
+    start(60, 1);
+    String old = create();
+    Thread.sleep(1100);
+    sweep();
+    verify(tracker).recordReap(rowId(old), ClosedReason.REAPED_ABSOLUTE);
+  }
+
+  @Test
+  void databaseErrorFailsNoProxyRequest() {
+    IllegalStateException down = new IllegalStateException("database down");
+    doThrow(down).when(tracker).recordProxyCreate(any());
+    doThrow(down).when(tracker).recordClientClose(any());
+
+    String id = create();
+
+    assertThat(service.forward("GET", id, "url", null, ALICE).statusCode()).isEqualTo(200);
+    assertThat(delete(id)).isEqualTo(200);
+    assertNothingHeld();
+  }
+
+  @Test
+  void activeGaugeCountsBothKindsByKindOnly() {
+    SimpleMeterRegistry meters = new SimpleMeterRegistry();
+    new SessionReaper(new SessionLifecycle(store, registry), store, registry, tracker, meters);
+    final String id = create();
+    create();
+
+    assertThat(active(meters, "wd_hub")).isEqualTo(2);
+    assertThat(active(meters, "v1")).isZero();
+    delete(id);
+    assertThat(active(meters, "wd_hub")).isEqualTo(1);
+    assertThat(meters.find("browserservice.sessions.active").gauges())
+        .allSatisfy(
+            gauge ->
+                assertThat(gauge.getId().getTags()).extracting(Tag::getKey).containsOnly("kind"));
+  }
+
+  private static double active(SimpleMeterRegistry meters, String kind) {
+    return meters.get("browserservice.sessions.active").tag("kind", kind).gauge().value();
   }
 
   @Test

@@ -261,7 +261,7 @@ class SessionReaperTest {
   }
 
   private static double activeGauge(MeterRegistry meters) {
-    return meters.get("browserservice.sessions.active").gauge().value();
+    return meters.get("browserservice.sessions.active").tag("kind", "v1").gauge().value();
   }
 
   private static EngineProperties props() {

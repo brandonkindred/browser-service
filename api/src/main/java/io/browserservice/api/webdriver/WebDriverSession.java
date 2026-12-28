@@ -2,10 +2,12 @@ package io.browserservice.api.webdriver;
 
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
-import io.browserservice.api.session.ManagedSession;
+import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -15,7 +17,7 @@ import java.util.concurrent.locks.ReentrantLock;
  * ID to the caller who owns it, with the timestamps that idle and absolute expiry are measured
  * from. Closing it gives back its replica lease; it does not delete the browser on the grid.
  */
-public final class WebDriverSession implements ManagedSession {
+public final class WebDriverSession implements ProxySession {
 
   // Not a UUID, so it cannot take the place of a /v1 session in the registry.
   private static final String KEY_PREFIX = "wd:";
@@ -26,6 +28,7 @@ public final class WebDriverSession implements ManagedSession {
   private final GridPool.Lease replicaLease;
   private final Duration idleLimit;
   private final Duration absoluteLimit;
+  private final String browser;
   private final Instant created;
   private volatile Instant lastUsed;
   private volatile String lastUrl;
@@ -38,12 +41,14 @@ public final class WebDriverSession implements ManagedSession {
       CallerId sessionOwner,
       String gridUrl,
       GridPool.Lease lease,
+      String browserType,
       Duration idleTtl,
       Duration absoluteTtl) {
     this.wdSessionId = wdSessionId;
     this.sessionOwner = sessionOwner;
     this.pinnedGridUrl = gridUrl;
     this.replicaLease = lease;
+    this.browser = browserType;
     this.idleLimit = idleTtl;
     this.absoluteLimit = absoluteTtl;
     this.created = Instant.now();
@@ -58,6 +63,21 @@ public final class WebDriverSession implements ManagedSession {
   @Override
   public String key() {
     return keyFor(wdSessionId);
+  }
+
+  /** Derived from the grid's session ID, so that a row can be matched to the audit events. */
+  @Override
+  public UUID rowId() {
+    return rowId(wdSessionId);
+  }
+
+  static UUID rowId(String wdSessionId) {
+    return UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Override
+  public String browserType() {
+    return browser;
   }
 
   /** Returns the WebDriver session ID on the grid. */
@@ -81,26 +101,31 @@ public final class WebDriverSession implements ManagedSession {
   }
 
   /** Returns the instant when this session was created. */
+  @Override
   public Instant createdAt() {
     return created;
   }
 
   /** Returns the instant when this session was last used. */
+  @Override
   public Instant lastUsedAt() {
     return lastUsed;
   }
 
   /** Returns how long the session may go unused. */
+  @Override
   public Duration idleTtl() {
     return idleLimit;
   }
 
   /** Returns how long the session may live, however busy it is. */
+  @Override
   public Duration absoluteTtl() {
     return absoluteLimit;
   }
 
   /** The earlier of the idle and absolute deadlines. */
+  @Override
   public Instant expiresAt() {
     Instant idleExpiry = lastUsed.plus(idleLimit);
     Instant absoluteExpiry = created.plus(absoluteLimit);

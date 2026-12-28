@@ -419,7 +419,10 @@ class WebDriverProxyLeaseTest {
       if ("POST".equals(method) && "/session".equals(path)) {
         creates.incrementAndGet();
         String id = sessionId == null ? UUID.randomUUID().toString() : sessionId;
-        String body = "{\"value\":{\"sessionId\":\"" + id + "\"}}";
+        String body =
+            "{\"value\":{\"sessionId\":\""
+                + id
+                + "\",\"capabilities\":{\"browserName\":\"firefox\"}}}";
         reply(exchange, createStatus, createBody == null ? body : createBody);
       } else if ("DELETE".equals(method) && path.split("/").length == 3) {
         deletes.incrementAndGet();

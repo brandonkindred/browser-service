@@ -2,7 +2,10 @@ package io.browserservice.api.persistence;
 
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
+import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionRecord;
+import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.quarkus.panache.common.Parameters;
 import io.quarkus.runtime.StartupEvent;
@@ -12,6 +15,7 @@ import jakarta.inject.Singleton;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,8 +33,11 @@ public class BrowserSessionTracker {
 
   private final SessionStore store;
 
-  public BrowserSessionTracker(SessionStore store) {
+  private final SessionRegistry registry;
+
+  public BrowserSessionTracker(SessionStore store, SessionRegistry registry) {
     this.store = store;
+    this.registry = registry;
   }
 
   @Transactional
@@ -38,9 +45,29 @@ public class BrowserSessionTracker {
     BrowserSessionEntity entity =
         new BrowserSessionEntity(
             session.id(),
+            SessionKind.V1,
             session.browserType().name(),
             Status.ACTIVE,
             session.mobile(),
+            session.createdAt(),
+            session.lastUsedAt(),
+            session.expiresAt(),
+            (int) session.idleTtl().toSeconds(),
+            (int) session.absoluteTtl().toSeconds(),
+            store.podId(),
+            Instant.now().plus(LEASE_DURATION));
+    entity.persist();
+  }
+
+  @Transactional
+  public void recordProxyCreate(ProxySession session) {
+    BrowserSessionEntity entity =
+        new BrowserSessionEntity(
+            session.rowId(),
+            SessionKind.WD_HUB,
+            session.browserType(),
+            Status.ACTIVE,
+            false,
             session.createdAt(),
             session.lastUsedAt(),
             session.expiresAt(),
@@ -78,10 +105,12 @@ public class BrowserSessionTracker {
     }
     try {
       List<SessionRecord> live = store.listHeld();
-      if (live.isEmpty()) {
+      List<ProxySession> proxied = registry.proxySessions();
+      if (live.isEmpty() && proxied.isEmpty()) {
         return;
       }
-      log.debug("flushLastUsed: renewing leases for {} live sessions", live.size());
+      log.debug(
+          "flushLastUsed: renewing leases for {} live sessions", live.size() + proxied.size());
       Instant leaseExpiresAt = Instant.now().plus(LEASE_DURATION);
       for (SessionRecord listed : live) {
         // Read as each row is written, so a command run during the earlier updates is not missed.
@@ -90,21 +119,28 @@ public class BrowserSessionTracker {
           continue;
         }
         SessionRecord session = current.get();
-        // One conditional statement per row: writing back a loaded entity could undo a close or
-        // expiry committed in between.
-        BrowserSessionEntity.update(
-            "lastUsedAt = ?1, expiresAt = ?2, leaseExpiresAt = ?3"
-                + " where id = ?4 and ownerId = ?5 and status = ?6",
-            session.lastUsedAt(),
-            session.expiresAt(),
-            leaseExpiresAt,
-            session.id(),
-            store.podId(),
-            Status.ACTIVE);
+        renew(session.id(), session.lastUsedAt(), session.expiresAt(), leaseExpiresAt);
+      }
+      for (ProxySession session : proxied) {
+        renew(session.rowId(), session.lastUsedAt(), session.expiresAt(), leaseExpiresAt);
       }
     } catch (RuntimeException e) {
       log.warn("failed to renew session leases: {}", e.toString());
     }
+  }
+
+  // One conditional statement per row: writing back a loaded entity could undo a close or expiry
+  // committed in between.
+  private void renew(UUID id, Instant lastUsedAt, Instant expiresAt, Instant leaseExpiresAt) {
+    BrowserSessionEntity.update(
+        "lastUsedAt = ?1, expiresAt = ?2, leaseExpiresAt = ?3"
+            + " where id = ?4 and ownerId = ?5 and status = ?6",
+        lastUsedAt,
+        expiresAt,
+        leaseExpiresAt,
+        id,
+        store.podId(),
+        Status.ACTIVE);
   }
 
   // An abandoned session can never be operated on again: the in-memory WebDriver it references is
@@ -137,7 +173,8 @@ public class BrowserSessionTracker {
               .and("legacyCutoff", now.minus(LEASE_DURATION));
       // This pod's own live sessions can have lapsed leases until the next renewal, for example
       // after a database outage.
-      List<UUID> live = store.listHeld().stream().map(SessionRecord::id).toList();
+      List<UUID> live = new ArrayList<>(store.listHeld().stream().map(SessionRecord::id).toList());
+      registry.proxySessions().forEach(session -> live.add(session.rowId()));
       if (!live.isEmpty()) {
         abandoned += " and id not in :live";
         params.and("live", live);
