@@ -290,6 +290,8 @@ The proxy authenticates your request, enforces the per-caller session cap, then 
 
 Each session takes a slot on one replica in `SELENIUM_GRID_URLS` until the replica confirms that the browser is gone. A replica holds `browserservice.selenium.replica-capacity` sessions (default 1); when all are full, a new session fails with `503 grid_exhausted`.
 
+A session is closed after `browserservice.session.idle-ttl-seconds` without a command (default 5 minutes), and in any case `browserservice.session.absolute-ttl-seconds` after it was created (default 30 minutes).
+
 ### Authentication
 
 The `/wd/hub` endpoint uses **API keys** instead of OIDC JWTs (Selenium clients can't set arbitrary headers on a WebDriver session). Two mechanisms are supported:

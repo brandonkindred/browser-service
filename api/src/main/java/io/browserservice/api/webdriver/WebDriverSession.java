@@ -3,6 +3,7 @@ package io.browserservice.api.webdriver;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ManagedSession;
+import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -11,8 +12,8 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Tracks a WebDriver session created through the proxy endpoint. Maps the grid's WebDriver session
- * ID to the caller who owns it, with a last-used timestamp for idle-based reaping. Closing it gives
- * back its replica lease; it does not delete the browser on the grid.
+ * ID to the caller who owns it, with the timestamps that idle and absolute expiry are measured
+ * from. Closing it gives back its replica lease; it does not delete the browser on the grid.
  */
 public final class WebDriverSession implements ManagedSession {
 
@@ -24,6 +25,7 @@ public final class WebDriverSession implements ManagedSession {
   private final String pinnedGridUrl;
   private final GridPool.Lease replicaLease;
   private final Duration idleLimit;
+  private final Duration absoluteLimit;
   private final Instant created;
   private volatile Instant lastUsed;
   private volatile String lastUrl;
@@ -36,12 +38,14 @@ public final class WebDriverSession implements ManagedSession {
       CallerId sessionOwner,
       String gridUrl,
       GridPool.Lease lease,
-      Duration idleTtl) {
+      Duration idleTtl,
+      Duration absoluteTtl) {
     this.wdSessionId = wdSessionId;
     this.sessionOwner = sessionOwner;
     this.pinnedGridUrl = gridUrl;
     this.replicaLease = lease;
     this.idleLimit = idleTtl;
+    this.absoluteLimit = absoluteTtl;
     this.created = Instant.now();
     this.lastUsed = this.created;
   }
@@ -91,9 +95,31 @@ public final class WebDriverSession implements ManagedSession {
     return idleLimit;
   }
 
-  /** When the session goes idle. Proxy sessions have no absolute limit. */
+  /** Returns how long the session may live, however busy it is. */
+  public Duration absoluteTtl() {
+    return absoluteLimit;
+  }
+
+  /** The earlier of the idle and absolute deadlines. */
   public Instant expiresAt() {
-    return lastUsed.plus(idleLimit);
+    Instant idleExpiry = lastUsed.plus(idleLimit);
+    Instant absoluteExpiry = created.plus(absoluteLimit);
+    return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
+  }
+
+  boolean isPastAbsoluteLimit(Instant now) {
+    return now.isAfter(created.plus(absoluteLimit));
+  }
+
+  boolean isExpired(Instant now) {
+    return now.isAfter(expiresAt());
+  }
+
+  // The deadline that passed first, which is the one expiresAt() names.
+  ExpiryReason expiryReason() {
+    return expiresAt().equals(created.plus(absoluteLimit))
+        ? ExpiryReason.ABSOLUTE
+        : ExpiryReason.IDLE;
   }
 
   @Override

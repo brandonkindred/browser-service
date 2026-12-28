@@ -66,9 +66,14 @@ class WebDriverProxyRegistryTest {
   void setUp() throws IOException {
     replica = new WebDriverProxyLeaseTest.Replica();
     // An idle TTL of zero lets each sweep treat every session as idle.
+    start(0, 60);
+  }
+
+  private void start(int idleTtlSeconds, int absoluteTtlSeconds) {
+    events.clear();
     props =
         new EngineProperties(
-            new EngineProperties.SessionProps(0, 60, PERMITS, 1000),
+            new EngineProperties.SessionProps(idleTtlSeconds, absoluteTtlSeconds, PERMITS, 1000),
             new EngineProperties.SeleniumProps(replica.url(), 5000, 10000, 0, false, 0),
             null,
             null,
@@ -135,6 +140,10 @@ class WebDriverProxyRegistryTest {
     return "CLOSE " + action + " SUCCESS " + ALICE + " " + id + " null";
   }
 
+  private String expired(String id, String reason) {
+    return "CLOSE wd.session.expire SUCCESS " + ALICE + " " + id + " " + reason;
+  }
+
   private void assertNothingHeld() {
     assertThat(registry.snapshotAll()).isEmpty();
     assertThat(registry.availablePermits()).isEqualTo(PERMITS);
@@ -186,14 +195,32 @@ class WebDriverProxyRegistryTest {
   }
 
   @Test
-  void proxySessionsHaveNoAbsoluteLimit() {
+  void activeSessionIsClosedAtTheAbsoluteLimit() throws InterruptedException {
+    start(60, 1);
     String id = create();
+    service.forward("GET", id, "url", null, ALICE);
+    sweep();
+    assertThat(service.findSession(id)).isPresent();
 
-    assertThat(service.findSession(id).orElseThrow())
-        .satisfies(
-            session ->
-                assertThat(session.expiresAt())
-                    .isEqualTo(session.lastUsedAt().plus(session.idleTtl())));
+    Thread.sleep(1100);
+    assertThatThrownBy(() -> service.forward("GET", id, "url", null, ALICE))
+        .isInstanceOf(SessionNotFoundException.class);
+    sweep();
+
+    assertThat(replica.deletes).hasValue(1);
+    assertThat(events).containsExactly(created(id), expired(id, "absolute"));
+    assertNothingHeld();
+    assertThatThrownBy(() -> service.forward("GET", id, "url", null, ALICE))
+        .isInstanceOf(SessionNotFoundException.class);
+  }
+
+  @Test
+  void expiresAtTheEarlierOfTheTwoLimits() {
+    start(60, 1);
+
+    WebDriverSession session = service.findSession(create()).orElseThrow();
+
+    assertThat(session.expiresAt()).isEqualTo(session.createdAt().plusSeconds(1));
   }
 
   @Test
@@ -239,7 +266,7 @@ class WebDriverProxyRegistryTest {
     sweep();
     sweep();
 
-    assertThat(events).containsExactly(created(id), closed("wd.session.expire", id));
+    assertThat(events).containsExactly(created(id), expired(id, "idle"));
     assertNothingHeld();
   }
 
@@ -281,7 +308,7 @@ class WebDriverProxyRegistryTest {
 
     race(id, false);
 
-    assertThat(events).containsExactly(created(id), closed("wd.session.expire", id));
+    assertThat(events).containsExactly(created(id), expired(id, "idle"));
     assertNothingHeld();
   }
 

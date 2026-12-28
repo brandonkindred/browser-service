@@ -6,6 +6,10 @@ Changes that clients or operators can notice.
 
 - A capture screenshot can be fetched only by the caller (tenant and subject) who made the capture.
   Anyone else gets the same `404 capture_not_found` as for an unknown id, over REST and WebSocket.
+- A `/wd/hub` session is now closed once it is `absolute-ttl-seconds` old (default 30 minutes),
+  even if it is still sending commands. Commands after that get the usual session-not-found
+  response. Clients that keep one session open for longer must open a new one. The
+  `wd.session.expire` audit event now has a `reason` of `idle` or `absolute`.
 - A `/wd/hub` session now has exactly one successful `CLOSE` audit event, `wd.session.close` or
   `wd.session.expire`. Overlapping deletes, or a delete overlapping idle expiry, used to record
   two. A delete that the grid answers with 404 is recorded as `SUCCESS` with reason `http_404`,
