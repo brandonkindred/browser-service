@@ -20,7 +20,7 @@
     <jacoco.version>0.8.12</jacoco.version>
     <!-- Quarkus 3.15 BOM does not manage assertj/mockito; pin explicitly so test
          classpath versions match the engine module (which already uses these). -->
-    <assertj.version>3.26.3</assertj.version>
+    <assertj.version>3.27.7</assertj.version>
     <mockito.version>5.14.2</mockito.version>
   </properties>
 
