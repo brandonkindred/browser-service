@@ -77,6 +77,32 @@ ORDER BY timestamp;
   (30 days unless changed). Restrict log access accordingly.
 - Deleting one person's rows before they expire needs a manual `DELETE` statement.
 
+## Screenshots
+
+A screenshot can show anything on the page, so treat every one as personal data.
+
+| Screenshot | Kept on the server |
+|---|---|
+| Session page and element screenshots | Only while the request runs. |
+| `/v1/capture` with `encoding: BASE64` | Only while the request runs. |
+| `/v1/capture` with `encoding: BINARY` (the default) | Up to 30 minutes, for the deferred fetch. |
+
+Rules for a deferred capture:
+
+- Only the caller (tenant and subject) who made it can fetch it.
+- It is refused after `browserservice.session.absolute-ttl-seconds` (30 minutes by default).
+- Today it is held in the memory of the instance that made it, up to
+  `browserservice.capture.cache-max-bytes`, and is lost on restart.
+- If it is moved to object storage (#272), the bucket must be private, use Google-managed keys and
+  delete objects by lifecycle rule. Lifecycle ages are counted in days, so the bytes can outlive the
+  30 minutes by about a day. They must not be served in that time. No versioning or backups.
+
+Screenshot bytes are never written to local disk, a database, logs or the audit trail. The build
+fails on file-writing APIs in production code (`config/checkstyle/no-file-writes.xml`). In transit to
+the client they are protected by TLS, which Cloud Run terminates.
+
+Security and legal review of this policy is deferred.
+
 ## Browser isolation between tenants
 
 A Selenium replica runs one session at a time (`SE_NODE_MAX_SESSIONS=1`), but serves one tenant after
