@@ -22,6 +22,7 @@ import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRecord;
@@ -59,13 +60,11 @@ class SessionServiceTest {
     guard = org.mockito.Mockito.spy(new SeleniumGuard());
     service =
         new SessionService(
+            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
             new SessionExecutor(store, registry, locks, guard),
-            drivers,
-            tracker,
-            props);
+            tracker);
   }
 
   @Test

@@ -27,6 +27,7 @@ import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.GridConnectorDriverFactory;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionReaper;
@@ -113,23 +114,19 @@ class SessionLeaseLifecycleTest {
         new SessionExecutor(store, registry, new SessionLocks(props, store), new SeleniumGuard());
     sessions =
         new SessionService(
+            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
             executor,
-            drivers,
-            tracker,
-            props);
+            tracker);
     DnsResolver publicHost = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     captures =
         new CaptureService(
+            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
-            drivers,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, meters, publicHost)),
-            props,
             new ScreenshotRenderer(meters),
             executor);
   }

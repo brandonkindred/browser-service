@@ -1,11 +1,9 @@
 package io.browserservice.api.service;
 
 import com.looksee.browser.DriverOps;
-import com.looksee.browser.MobileDevice;
 import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
-import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
 import io.browserservice.api.dto.CaptureScreenshotRef;
@@ -18,14 +16,11 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.session.DriverBinding;
-import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
-import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import jakarta.inject.Singleton;
-import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
@@ -40,37 +35,29 @@ public class CaptureService {
 
   private static final Logger log = LoggerFactory.getLogger(CaptureService.class);
 
+  private final SessionLauncher launcher;
   private final SessionLifecycle lifecycle;
   private final SessionStore store;
-  private final SessionRegistry registry;
-  private final DriverFactory drivers;
   private final CaptureStore captures;
   private final NavigationPolicy navigationPolicy;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
-  private final Duration idleTtl;
-  private final Duration absoluteTtl;
 
   public CaptureService(
+      SessionLauncher launcher,
       SessionLifecycle lifecycle,
       SessionStore store,
-      SessionRegistry registry,
-      DriverFactory drivers,
       CaptureStore captures,
       NavigationPolicy navigationPolicy,
-      EngineProperties props,
       ScreenshotRenderer renderer,
       SessionExecutor executor) {
+    this.launcher = launcher;
     this.lifecycle = lifecycle;
     this.store = store;
-    this.registry = registry;
-    this.drivers = drivers;
     this.captures = captures;
     this.navigationPolicy = navigationPolicy;
     this.renderer = renderer;
     this.executor = executor;
-    this.idleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
-    this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
 
   @Audited(
@@ -84,25 +71,11 @@ public class CaptureService {
     boolean includeSource = Boolean.TRUE.equals(req.includeSource());
     String xpath = req.xpath();
 
-    registry.acquirePermit(req.browserType());
-    SessionHandle handle = null;
-    boolean opened = false;
+    // Captures are not recorded in the database.
+    SessionHandle handle = launcher.launch(caller, req.browserType(), null, session -> {}).handle();
     try {
-      SessionRecord session;
-      if (req.browserType().isMobile()) {
-        MobileDevice device = drivers.createMobile(req.browserType());
-        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
-        handle = SessionHandle.mobile(session.id(), device);
-      } else {
-        DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
-        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
-        handle = SessionHandle.desktop(session.id(), desktop);
-      }
-      lifecycle.open(session, handle);
-      opened = true;
-
-      // Session creation above stays outside the executor, as in SessionService. A rejection
-      // here still reaches the finally block, which closes the session and frees its permit.
+      // Launching stays outside the executor, as in SessionService. A rejection here still
+      // reaches the finally block, which closes the session and frees its permit.
       return executor.run(
           handle.id(),
           caller,
@@ -147,20 +120,13 @@ public class CaptureService {
             }
           });
     } finally {
-      if (opened) {
-        try {
-          lifecycle.close(handle.id());
-        } catch (Exception e) {
-          log.warn("failed to clean up capture session {}: {}", handle.id(), e.toString());
-        }
-        // Does nothing if the close above quit the browser; frees it if not.
-        handle.closeOnce();
-      } else {
-        if (handle != null) {
-          handle.closeOnce();
-        }
-        registry.releasePermit(req.browserType());
+      try {
+        lifecycle.close(handle.id());
+      } catch (Exception e) {
+        log.warn("failed to clean up capture session {}: {}", handle.id(), e.toString());
       }
+      // Does nothing if the close above quit the browser; frees it if not.
+      handle.closeOnce();
     }
   }
 

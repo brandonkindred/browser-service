@@ -19,6 +19,7 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
@@ -82,13 +83,11 @@ class CaptureServiceGuardTest {
     DnsResolver dns = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     service =
         new CaptureService(
+            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
-            drivers,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
-            props,
             new ScreenshotRenderer(new SimpleMeterRegistry()),
             new SessionExecutor(store, registry, new SessionLocks(props, store), guard));
   }

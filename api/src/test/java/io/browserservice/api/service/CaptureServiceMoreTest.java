@@ -21,6 +21,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
@@ -54,13 +55,11 @@ class CaptureServiceMoreTest {
     cache = new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry());
     service =
         new CaptureService(
+            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
-            drivers,
             cache,
             new NavigationPolicy(permissiveValidator(props)),
-            props,
             renderer(),
             new SessionExecutor(store, registry, locks, new SeleniumGuard()));
   }
