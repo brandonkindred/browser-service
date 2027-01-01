@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- The OpenAPI spec documents the errors that `/v1` operations share (authentication, rate limiting,
+  session ownership, busy and overload), and each of these responses names its error codes.
 - One reaper now expires `/v1` and `/wd/hub` sessions. A session is no longer closed as idle while
   one of its commands is running, though its absolute limit still applies. `/wd/hub` sessions are
   swept every 10s (was 30s), count in `browserservice.sessions.reaped`, and log the same
