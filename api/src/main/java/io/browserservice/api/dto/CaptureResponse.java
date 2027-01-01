@@ -15,4 +15,4 @@ public record CaptureResponse(
     @Schema(description = "Page HTML source (when include_source=true)", nullable = true)
         String source,
     @Schema(description = "Resolved element state (when xpath is set)", nullable = true)
-        ElementStateResponse element) {}
+        CapturedElement element) {}

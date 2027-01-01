@@ -7,9 +7,8 @@ import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
 import io.browserservice.api.dto.CaptureScreenshotRef;
-import io.browserservice.api.dto.ElementStateResponse;
+import io.browserservice.api.dto.CapturedElement;
 import io.browserservice.api.dto.PngEncoding;
-import io.browserservice.api.dto.Rect;
 import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.security.NavigationPolicy;
@@ -25,9 +24,7 @@ import jakarta.inject.Singleton;
 import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
-import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.TimeoutException;
-import org.openqa.selenium.WebElement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -95,7 +92,7 @@ public class CaptureService {
               store.setAuditUrl(sess.id(), req.url());
               ops.waitForPageToLoad();
 
-              ElementStateResponse element = resolveElement(binding, xpath);
+              CapturedElement element = readElement(ops, xpath);
 
               ScreenshotPng shot = renderer.render(binding, strategy);
               byte[] pngBytes = shot.png();
@@ -131,32 +128,13 @@ public class CaptureService {
     }
   }
 
-  private ElementStateResponse resolveElement(DriverBinding binding, String xpath) {
+  private static CapturedElement readElement(DriverOps ops, String xpath) {
     if (xpath == null || xpath.isBlank()) {
       return null;
     }
-    WebElement element;
-    try {
-      element = binding.ops().findElement(xpath);
-    } catch (NoSuchElementException e) {
-      return new ElementStateResponse(null, false, false, Map.of(), null);
-    }
-    String handle = binding.elements().put(element);
-    boolean displayed;
-    try {
-      displayed = element.isDisplayed();
-    } catch (Exception e) {
-      displayed = false;
-    }
-    Map<String, String> attributes = binding.ops().extractAttributes(element);
-    Rect rect;
-    try {
-      org.openqa.selenium.Rectangle r = element.getRect();
-      rect = new Rect(r.x, r.y, r.width, r.height);
-    } catch (Exception e) {
-      rect = null;
-    }
-    return new ElementStateResponse(handle, true, displayed, attributes, rect);
+    return ElementReader.read(ops, xpath)
+        .map(r -> new CapturedElement(true, r.displayed(), r.attributes(), r.rect()))
+        .orElseGet(() -> new CapturedElement(false, false, Map.of(), null));
   }
 
   private static CaptureScreenshotRef buildRef(

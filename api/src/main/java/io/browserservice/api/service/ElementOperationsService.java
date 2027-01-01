@@ -10,7 +10,6 @@ import io.browserservice.api.dto.ElementScreenshotRequest;
 import io.browserservice.api.dto.ElementStateResponse;
 import io.browserservice.api.dto.ElementTouchRequest;
 import io.browserservice.api.dto.FindElementRequest;
-import io.browserservice.api.dto.Rect;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
@@ -19,8 +18,8 @@ import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
 import java.io.IOException;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
-import org.openqa.selenium.NoSuchElementException;
 import org.openqa.selenium.WebElement;
 
 @Singleton
@@ -42,20 +41,16 @@ public class ElementOperationsService {
         Policy.INTERACTIVE,
         h -> {
           DriverBinding binding = h.binding();
-          WebElement element;
-          try {
-            element = binding.ops().findElement(req.xpath());
-          } catch (NoSuchElementException e) {
+          Optional<ElementReader.Reading> found = ElementReader.read(binding.ops(), req.xpath());
+          if (found.isEmpty()) {
             return new ElementStateResponse(null, false, false, Map.of(), null);
           }
-
-          // Read everything that might throw BEFORE registering the handle, so a retry
-          // after a mid-read WebDriverException doesn't leak an orphaned entry.
-          boolean displayed = safeIsDisplayed(element);
-          Map<String, String> attributes = binding.ops().extractAttributes(element);
-          Rect rect = safeRect(element);
-          String id = binding.elements().put(element);
-          return new ElementStateResponse(id, true, displayed, attributes, rect);
+          // Registered only once every read has succeeded, so a retry after a WebDriverException
+          // partway through doesn't leak an orphaned entry.
+          ElementReader.Reading reading = found.get();
+          String id = binding.elements().put(reading.element());
+          return new ElementStateResponse(
+              id, true, reading.displayed(), reading.attributes(), reading.rect());
         });
   }
 
@@ -105,22 +100,5 @@ public class ElementOperationsService {
                 "failed to capture element screenshot: " + e.getMessage(), e);
           }
         });
-  }
-
-  private static boolean safeIsDisplayed(WebElement element) {
-    try {
-      return element.isDisplayed();
-    } catch (Exception e) {
-      return false;
-    }
-  }
-
-  private static Rect safeRect(WebElement element) {
-    try {
-      org.openqa.selenium.Rectangle r = element.getRect();
-      return new Rect(r.x, r.y, r.width, r.height);
-    } catch (Exception e) {
-      return null;
-    }
   }
 }
