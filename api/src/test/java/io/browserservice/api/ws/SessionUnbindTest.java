@@ -81,10 +81,16 @@ class SessionUnbindTest {
       }
 
       assertThat(watchers.isWatching(ended)).isFalse();
+      String answer = reaped ? "session_expired" : "session_not_bound";
+      assertThat(one.send("session.describe", null).at("/error/code").asText()).isEqualTo(answer);
+      assertThat(two.send("session.close", null).at("/error/code").asText()).isEqualTo(answer);
       // The test profile allows one session at a time, so the next one opens only now.
       next = open();
       assertThat(one.attach(next).get("ok").asBoolean()).isTrue();
       assertThat(two.attach(next).get("ok").asBoolean()).isTrue();
+      assertThat(one.send("session.close", null).get("ok").asBoolean()).isTrue();
+      assertThat(one.send("session.describe", null).at("/error/code").asText())
+          .isEqualTo("session_not_bound");
     } finally {
       if (next != null) {
         lifecycle.close(next, SessionEnded.Reason.CLIENT_CLOSED);
@@ -179,10 +185,12 @@ class SessionUnbindTest {
     }
 
     JsonNode attach(UUID id) throws Exception {
+      return send("session.attach", "{\"session_id\":\"" + id + "\"}");
+    }
+
+    JsonNode send(String op, String params) throws Exception {
       socket
-          .sendText(
-              "{\"id\":\"1\",\"op\":\"session.attach\",\"params\":{\"session_id\":\"" + id + "\"}}",
-              true)
+          .sendText("{\"id\":\"1\",\"op\":\"" + op + "\",\"params\":" + params + "}", true)
           .get(5, TimeUnit.SECONDS);
       String response = responses.poll(10, TimeUnit.SECONDS);
       assertThat(response).isNotNull();

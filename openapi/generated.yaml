@@ -1012,6 +1012,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_held_elsewhere`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1068,6 +1074,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1131,6 +1143,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1208,6 +1226,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1285,6 +1309,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1362,6 +1392,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1443,6 +1479,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1531,6 +1573,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1608,6 +1656,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `mobile_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1695,6 +1749,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1772,6 +1832,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1853,6 +1919,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -1935,6 +2007,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -2016,6 +2094,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -2085,6 +2169,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -2160,6 +2250,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:
@@ -2235,6 +2331,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '410':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_expired`.'
         '429':
           content:
             application/json:

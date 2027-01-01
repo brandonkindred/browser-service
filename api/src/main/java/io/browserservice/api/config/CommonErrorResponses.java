@@ -128,6 +128,7 @@ final class CommonErrorResponses {
   private static void addSessionErrors(Set<ErrorCode> codes, String operationId) {
     codes.add(ErrorCode.SESSION_FORBIDDEN);
     codes.add(ErrorCode.SESSION_NOT_FOUND);
+    codes.add(ErrorCode.SESSION_EXPIRED);
     codes.add(ErrorCode.SESSION_HELD_ELSEWHERE);
     // A close takes neither the session lock nor the guard.
     if ("deleteSession".equals(operationId)) {

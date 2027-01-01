@@ -4,7 +4,6 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionBusyException;
-import io.browserservice.api.error.SessionNotFoundException;
 import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.util.Optional;
@@ -44,7 +43,7 @@ public class SessionLocks {
       SessionRecord touched =
           store
               .touch(handle.id(), Instant.now())
-              .orElseThrow(() -> new SessionNotFoundException(handle.id()));
+              .orElseThrow(() -> GoneSessions.error(store, handle.id()));
       try {
         return work.execute(handle);
       } finally {

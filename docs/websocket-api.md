@@ -45,6 +45,7 @@ followed at once by one binary frame holding the raw PNG bytes (not base64). `le
   bound one and answer `session_not_bound` without it.
 - When the bound session ends any other way (a time limit, REST, another connection), the
   connection is unbound without notice, and `session.create` and `session.attach` work again.
+  If a time limit ended it, commands that need a session answer `session_expired` until then.
 - Using another caller's session closes the connection with code 4403 and no response frame.
 - The server also sends unsolicited frames of type `event`.
 - Fields whose value is `null` are left out of responses. Unknown `params` fields are ignored.

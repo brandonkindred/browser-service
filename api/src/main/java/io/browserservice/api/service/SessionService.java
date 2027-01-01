@@ -8,11 +8,11 @@ import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
 import io.browserservice.api.dto.Viewport;
-import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
+import io.browserservice.api.session.GoneSessions;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLauncher;
@@ -99,10 +99,7 @@ public class SessionService {
     Viewport viewport = safeViewport(driver);
     ScrollOffset scrollOffset = safeScrollOffset(binding);
     SessionRecord session =
-        store
-            .lookup(handle.id())
-            .found()
-            .orElseThrow(() -> new SessionNotFoundException(handle.id()));
+        store.lookup(handle.id()).found().orElseThrow(() -> GoneSessions.error(store, handle.id()));
     return new SessionStateResponse(
         session.id(),
         session.owner().value(),

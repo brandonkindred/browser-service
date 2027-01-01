@@ -1,7 +1,6 @@
 package io.browserservice.api.ws;
 
 import io.browserservice.api.error.AlreadyBoundException;
-import io.browserservice.api.error.SessionNotBoundException;
 import io.browserservice.api.session.CallerId;
 import java.util.UUID;
 
@@ -99,11 +98,7 @@ public record CommandDescriptor<R>(
   }
 
   static UUID requireBound(WsConnectionState conn) {
-    UUID id = conn.boundSessionId();
-    if (id == null) {
-      throw new SessionNotBoundException();
-    }
-    return id;
+    return conn.requireSession();
   }
 
   private static void requireUnbound(WsConnectionState conn) {

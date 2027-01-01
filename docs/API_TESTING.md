@@ -311,7 +311,8 @@ curl -s -o /dev/null -w "%{http_code}\n" \
 ```
 
 A subsequent `GET /v1/sessions/$SESSION` now returns `404 session_not_found`.
-After idle / absolute TTL expiry the same call returns `410 session_expired`.
+After idle / absolute TTL expiry the same call returns `410 session_expired` to the owner, for an
+hour; after that, `404 session_not_found`.
 
 ## 6. One-shot capture
 
@@ -423,7 +424,7 @@ open api/target/site/jacoco/index.html
 | `400 caller_unidentified` | Missing or blank `X-Caller-Id` | Add the header. |
 | `403 session_forbidden` | Different caller is hitting another caller's session | Use the same `X-Caller-Id` that created the session. |
 | `404 session_not_found` | Session was closed or never existed | Open a new one. |
-| `410 session_expired` | Idle (5 min) or absolute (30 min) TTL fired | Open a new one. |
+| `410 session_expired` | Idle (5 min) or absolute (30 min) TTL fired, within the last hour | Open a new one. |
 | `429 session_cap_exceeded` on `POST /v1/sessions` or `/v1/capture` | A [session limit](capacity.md#session-limits) is reached; for desktop sessions it is at most the replicas' total capacity | Close a session, or add replicas to `SELENIUM_GRID_URLS`. |
 | `502 upstream_unavailable` on `POST /v1/sessions` | Selenium hub not reachable | `curl http://localhost:4444/status`; check the `selenium-chrome` container. |
 | `readyz` returns 503 | Postgres or Selenium probe failed | Inspect the JSON body — it names the failing dependency. |
