@@ -33,6 +33,7 @@ import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureStore;
+import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import jakarta.validation.Validation;
@@ -64,7 +65,13 @@ class CommandDispatcherTest {
   private final CommandDispatcher dispatcher =
       new CommandDispatcher(
           new RequestValidator(Validation.buildDefaultValidatorFactory().getValidator(), mapper),
-          new CommandCatalog(sessions, browserOps, elementOps, alerts, captures, watchers));
+          new CommandCatalog(
+              sessions,
+              browserOps,
+              elementOps,
+              alerts,
+              captures,
+              new SessionBindings(new WsSessionConnections(), watchers, mock(SessionStore.class))));
 
   private final CallerId caller = CallerId.of("tenant", "alice");
   private final UUID sessionId = UUID.randomUUID();

@@ -25,7 +25,6 @@ import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.ws.CommandDescriptor.NoParams;
-import io.browserservice.api.ws.push.WatcherCoordinator;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Singleton;
@@ -50,11 +49,11 @@ public final class CommandCatalog {
       ElementOperationsService elementOps,
       AlertService alertService,
       CaptureService captureService,
-      WatcherCoordinator watchers) {
+      SessionBindings bindings) {
     this.byName =
         index(
             definitions(
-                sessionService, browserOps, elementOps, alertService, captureService, watchers));
+                sessionService, browserOps, elementOps, alertService, captureService, bindings));
   }
 
   /** Builds the catalog when the application starts rather than on first use. */
@@ -81,7 +80,7 @@ public final class CommandCatalog {
       ElementOperationsService elementOps,
       AlertService alertService,
       CaptureService captureService,
-      WatcherCoordinator watchers) {
+      SessionBindings bindings) {
     return List.of(
         // Session lifecycle
         binding(
@@ -89,8 +88,7 @@ public final class CommandCatalog {
             CreateSessionRequest.class,
             (conn, req) -> {
               SessionResponse resp = sessionService.create(req, conn.caller());
-              conn.bind(resp.sessionId());
-              watchers.onSessionAttached(resp.sessionId(), conn);
+              bindings.bind(conn, resp.sessionId());
               return resp;
             }),
         binding(
@@ -101,8 +99,7 @@ public final class CommandCatalog {
               // It throws SessionForbiddenException for another caller's session (close code 4403);
               // binding a dead or foreign id would fail every later create/attach as already_bound.
               Object state = sessionService.describe(req.sessionId(), conn.caller());
-              conn.bind(req.sessionId());
-              watchers.onSessionAttached(req.sessionId(), conn);
+              bindings.bind(conn, req.sessionId());
               return state;
             }),
         bound(
@@ -114,8 +111,7 @@ public final class CommandCatalog {
             NoParams.class,
             (conn, id, caller, req) -> {
               sessionService.close(id, caller);
-              watchers.onSessionDetached(id, conn);
-              conn.unbind();
+              bindings.release(conn, id);
               return null;
             }),
 

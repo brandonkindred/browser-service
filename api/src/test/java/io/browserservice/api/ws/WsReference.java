@@ -11,6 +11,7 @@ import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.ws.CommandDescriptor.Binding;
 import io.browserservice.api.ws.dto.BinaryHeaderFrame;
 import io.browserservice.api.ws.dto.CommandFrame;
@@ -92,7 +93,8 @@ final class WsReference {
         mock(ElementOperationsService.class, WsReference::mockedResult),
         mock(AlertService.class, WsReference::mockedResult),
         mock(CaptureService.class, WsReference::mockedResult),
-        mock(WatcherCoordinator.class));
+        new SessionBindings(
+            new WsSessionConnections(), mock(WatcherCoordinator.class), mock(SessionStore.class)));
   }
 
   private static Object mockedResult(InvocationOnMock call) {
@@ -229,6 +231,8 @@ final class WsReference {
         - A connection is bound to at most one session, by `session.create` or `session.attach`. Both
           answer `already_bound` on a bound connection. Operations that need a session act on the
           bound one and answer `session_not_bound` without it.
+        - When the bound session ends any other way (a time limit, REST, another connection), the
+          connection is unbound without notice, and `session.create` and `session.attach` work again.
         - Using another caller's session closes the connection with code 4403 and no response frame.
         - The server also sends unsolicited frames of type `event`.
         - Fields whose value is `null` are left out of responses. Unknown `params` fields are ignored.

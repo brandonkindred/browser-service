@@ -31,6 +31,7 @@ import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.ws.CommandDescriptor.NoParams;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import java.util.List;
@@ -56,7 +57,13 @@ class CommandCatalogTest {
   private final WatcherCoordinator watchers = mock(WatcherCoordinator.class);
 
   private final CommandCatalog catalog =
-      new CommandCatalog(sessions, browserOps, elementOps, alerts, captures, watchers);
+      new CommandCatalog(
+          sessions,
+          browserOps,
+          elementOps,
+          alerts,
+          captures,
+          new SessionBindings(new WsSessionConnections(), watchers, mock(SessionStore.class)));
 
   private final CallerId caller = CallerId.of("tenant", "alice");
   private final UUID sessionId = UUID.randomUUID();
