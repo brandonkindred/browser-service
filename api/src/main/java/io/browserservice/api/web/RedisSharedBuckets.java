@@ -29,8 +29,9 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 /**
- * Bucket4j buckets in Redis, stored under {@code bucket:<rpm>-<burst>:<tenant>:<subject>} and
- * expired once they would be full again. Does nothing when {@code REDIS_HOSTS} is unset.
+ * Bucket4j buckets in Redis, stored under {@code bucket:<rpm>-<burst>:<tenant>:<subject>}
+ * (WebSocket buckets under {@code bucket:ws:...}) and expired once they would be full again. Does
+ * nothing when {@code REDIS_HOSTS} is unset.
  *
  * <p>The limits are part of the key because Redis keeps a bucket's original configuration; a
  * changed setting therefore starts fresh buckets instead of being ignored for active callers.
@@ -75,7 +76,8 @@ public class RedisSharedBuckets implements SharedBuckets {
   // Whatever the store throws, the request must still be served.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   @Override
-  public OptionalLong tryConsume(CallerId caller, long requestsPerMinute, long burst) {
+  public OptionalLong tryConsume(
+      RateLimitSurface surface, CallerId caller, long requestsPerMinute, long burst) {
     if (uri.isEmpty() || backingOff()) {
       return OptionalLong.empty();
     }
@@ -94,7 +96,13 @@ public class RedisSharedBuckets implements SharedBuckets {
           store
               .builder()
               .build(
-                  KEY_PREFIX + requestsPerMinute + "-" + burst + ":" + caller.value(),
+                  KEY_PREFIX
+                      + surface.redisPrefix()
+                      + requestsPerMinute
+                      + "-"
+                      + burst
+                      + ":"
+                      + caller.value(),
                   () -> configuration)
               .tryConsumeAndReturnRemaining(1);
       return OptionalLong.of(probe.isConsumed() ? 0 : probe.getNanosToWaitForRefill());

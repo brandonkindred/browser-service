@@ -161,6 +161,9 @@ browserservice:
     enabled: true
     requests-per-minute: 100
     burst: 20
+    web-socket:
+      requests-per-minute: 100
+      burst: 20
   session:
     idle-ttl-seconds: 300
     absolute-ttl-seconds: 1800

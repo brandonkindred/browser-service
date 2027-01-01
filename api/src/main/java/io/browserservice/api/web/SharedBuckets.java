@@ -8,10 +8,11 @@ import java.util.OptionalLong;
 public interface SharedBuckets {
 
   /**
-   * Takes one token from the caller's shared bucket.
+   * Takes one token from the caller's shared bucket for {@code surface}.
    *
    * @return 0 if a token was taken, the nanoseconds until one is available if not, or empty if
    *     there is no shared store to ask
    */
-  OptionalLong tryConsume(CallerId caller, long requestsPerMinute, long burst);
+  OptionalLong tryConsume(
+      RateLimitSurface surface, CallerId caller, long requestsPerMinute, long burst);
 }

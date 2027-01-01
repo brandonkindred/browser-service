@@ -4,6 +4,9 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- WebSocket commands are now counted against a per-caller limit
+  (`browserservice.rate-limit.web-socket.requests-per-minute` and `burst`, 100 and 20). Nothing is
+  refused: commands over the limit run and are counted in `bs_ws_rate_limit_exceeded_total`.
 - The OpenAPI spec now documents `406 not_acceptable` and `415 unsupported_media_type` on the `/v1`
   operations that answer them. The API itself is unchanged.
 - A `/wd/hub` session whose idle and absolute deadlines fall at the same instant is now reported as
