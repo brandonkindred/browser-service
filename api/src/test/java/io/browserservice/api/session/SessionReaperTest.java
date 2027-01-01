@@ -62,10 +62,9 @@ class SessionReaperTest {
     Thread.sleep(10);
 
     new SessionReaper(
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
             store,
             registry,
-            tracker,
             meters,
             proxies)
         .reap();
@@ -99,10 +98,9 @@ class SessionReaperTest {
     Thread.sleep(10);
 
     new SessionReaper(
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
             store,
             registry,
-            tracker,
             meters,
             proxies)
         .reap();
@@ -148,10 +146,9 @@ class SessionReaperTest {
     reaperLogger.addHandler(capture);
     try {
       new SessionReaper(
-              new SessionLifecycle(store, registry, TestSessions.noEvents()),
+              new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
               store,
               registry,
-              tracker,
               meters,
               proxies)
           .reap();
@@ -188,10 +185,9 @@ class SessionReaperTest {
     handle.closeOnce();
 
     new SessionReaper(
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
             store,
             registry,
-            tracker,
             meters,
             proxies)
         .reap();
@@ -208,10 +204,9 @@ class SessionReaperTest {
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     new SessionReaper(
-        new SessionLifecycle(store, registry, TestSessions.noEvents()),
+        new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
         store,
         registry,
-        tracker,
         meters,
         proxies);
 
@@ -258,10 +253,12 @@ class SessionReaperTest {
         .listHeld();
 
     new SessionReaper(
-            new SessionLifecycle(touchedLate, registry, TestSessions.noEvents()),
+            new SessionLifecycle(
+                touchedLate,
+                registry,
+                TestSessions.bookkeeping(tracker, new SimpleMeterRegistry())),
             touchedLate,
             registry,
-            tracker,
             new SimpleMeterRegistry(),
             proxies)
         .reap();
@@ -289,10 +286,10 @@ class SessionReaperTest {
     store.close(handle.id());
 
     new SessionReaper(
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(
+                store, registry, TestSessions.bookkeeping(tracker, new SimpleMeterRegistry())),
             store,
             registry,
-            tracker,
             new SimpleMeterRegistry(),
             proxies)
         .reap();
@@ -415,10 +412,9 @@ class SessionReaperTest {
   private SessionReaper reaper(
       SessionRegistry registry, BrowserSessionTracker tracker, MeterRegistry meters) {
     return new SessionReaper(
-        new SessionLifecycle(store, registry, TestSessions.noEvents()),
+        new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
         store,
         registry,
-        tracker,
         meters,
         proxies);
   }

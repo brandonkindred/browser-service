@@ -4,14 +4,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.MissingNode;
 import com.looksee.browser.config.SeleniumCredentials;
-import io.browserservice.api.audit.AuditOutcome;
-import io.browserservice.api.audit.AuditType;
-import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.error.ValidationFailedException;
-import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.SeleniumGuard;
@@ -50,8 +46,8 @@ import org.slf4j.LoggerFactory;
  * <p>Open sessions are held in the {@link SessionRegistry}, as {@link WebDriverSession}s. Each
  * holds a permit and a {@link GridPool.Lease} on the replica that runs its browser. The lease is
  * given back when the create fails or the grid shows that the browser is gone, and is kept while a
- * delete is unconfirmed. Whoever removes a session once the grid confirms that records its CLOSE
- * event, so there is exactly one.
+ * delete is unconfirmed. Whoever removes a session once the grid confirms that publishes its {@link
+ * SessionEnded}, so there is exactly one.
  */
 @Singleton
 public class WebDriverProxyService implements ProxySessionCloser {
@@ -72,8 +68,6 @@ public class WebDriverProxyService implements ProxySessionCloser {
   private final SessionEvents events;
 
   // Field injection, so tests can build the service without them.
-  @Inject SessionAudit audit;
-
   @Inject BrowserSessionTracker tracker;
 
   // Unguarded until injected, which only the container does.
@@ -194,7 +188,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
       if (confirmsDelete(response.statusCode())) {
         // Even while the reaper has it claimed: the browser is gone either way.
         String reason = response.statusCode() == 404 ? "http_404" : null;
-        if (close(session, "wd.session.close", reason, null)) {
+        if (close(session, reason, null)) {
           log.info("WebDriver session deleted: wdSessionId={}", wdSessionId);
         }
       } else {
@@ -260,38 +254,20 @@ public class WebDriverProxyService implements ProxySessionCloser {
           expiry.wireValue());
       return false;
     }
-    return close(session, "wd.session.expire", expiry.wireValue(), expiry);
+    return close(session, null, expiry);
   }
 
   // Only once the grid has confirmed that the browser is gone. The registry lets one caller
   // through. A null expiry means that the client closed the session.
-  private boolean close(
-      WebDriverSession session, String action, String reason, ExpiryReason expiry) {
+  private boolean close(WebDriverSession session, String detail, ExpiryReason expiry) {
     if (!registry.remove(session.key())) {
       return false;
     }
-    if (expiry == null) {
-      record(session, "close", t -> t.recordClientClose(session.rowId()));
-    } else {
-      ClosedReason closed =
-          expiry == ExpiryReason.ABSOLUTE ? ClosedReason.REAPED_ABSOLUTE : ClosedReason.REAPED_IDLE;
-      record(session, "expiry", t -> t.recordReap(session.rowId(), closed));
-    }
-    if (audit != null) {
-      audit.record(
-          AuditType.CLOSE,
-          action,
-          AuditOutcome.SUCCESS,
-          session.owner(),
-          session.webdriverSessionId(),
-          session.auditUrl(),
-          reason);
-    }
-    events.publish(ended(session, expiry));
+    events.publish(ended(session, detail, expiry));
     return true;
   }
 
-  private static SessionEnded ended(WebDriverSession session, ExpiryReason expiry) {
+  private static SessionEnded ended(WebDriverSession session, String detail, ExpiryReason expiry) {
     SessionEnded.Reason why = SessionEnded.Reason.CLIENT_CLOSED;
     if (expiry != null) {
       why =
@@ -304,9 +280,11 @@ public class WebDriverProxyService implements ProxySessionCloser {
             session.webdriverSessionId(),
             session.owner(),
             session.browserType(),
-            session.auditUrl()),
+            session.auditUrl(),
+            session.expiresAt()),
         why,
-        Instant.now());
+        Instant.now(),
+        detail);
   }
 
   // The record is secondary: the browser has been opened or closed whether or not it is written.

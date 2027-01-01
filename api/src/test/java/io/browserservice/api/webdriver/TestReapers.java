@@ -1,8 +1,5 @@
 package io.browserservice.api.webdriver;
 
-import static org.mockito.Mockito.mock;
-
-import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
@@ -22,7 +19,6 @@ final class TestReapers {
         new SessionLifecycle(store, registry, TestSessions.noEvents()),
         store,
         registry,
-        mock(BrowserSessionTracker.class),
         new SimpleMeterRegistry(),
         service);
   }

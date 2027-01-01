@@ -8,7 +8,6 @@ import static org.mockito.Mockito.spy;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
-import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,7 +20,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 class SessionEndedTest {
 
@@ -32,6 +33,7 @@ class SessionEndedTest {
   private final Browser browser = mock(Browser.class);
   private final List<SessionEnded> published = new ArrayList<>();
   private final AtomicInteger quitsSeen = new AtomicInteger();
+  private final AtomicReference<String> requestSeen = new AtomicReference<>();
 
   // The failing listener is first, so the recording one shows that it was still called.
   private final SessionLifecycle lifecycle =
@@ -44,6 +46,7 @@ class SessionEndedTest {
                     throw new AssertionError("boom");
                   },
                   event -> {
+                    requestSeen.set(MDC.get("request"));
                     quitsSeen.set(mockingDetails(browser).getInvocations().size());
                     published.add(event);
                   })));
@@ -113,12 +116,7 @@ class SessionEndedTest {
     store.close(handle.id());
     SessionReaper reaper =
         new SessionReaper(
-            lifecycle,
-            store,
-            registry,
-            mock(BrowserSessionTracker.class),
-            new SimpleMeterRegistry(),
-            mock(ProxySessionCloser.class));
+            lifecycle, store, registry, new SimpleMeterRegistry(), mock(ProxySessionCloser.class));
 
     reaper.reap();
     reaper.reap();
@@ -176,7 +174,12 @@ class SessionEndedTest {
           .when(store)
           .close(handle.id());
 
-      lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
+      MDC.put("request", "the-client");
+      try {
+        lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
+      } finally {
+        MDC.remove("request");
+      }
       assertThat(published).isEmpty();
 
       quit.countDown();
@@ -184,5 +187,7 @@ class SessionEndedTest {
     }
 
     assertPublishedOnce(handle, SessionEnded.Reason.CLIENT_CLOSED);
+    // Published by the other thread, but as the request that ended the session.
+    assertThat(requestSeen).hasValue("the-client");
   }
 }

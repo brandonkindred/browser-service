@@ -1,9 +1,6 @@
 package io.browserservice.api.session;
 
-import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
-import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
 import io.quarkus.scheduler.Scheduled;
@@ -27,40 +24,24 @@ public class SessionReaper {
 
   private static final Logger log = LoggerFactory.getLogger(SessionReaper.class);
 
-  static final String REAPED_COUNTER_NAME = "browserservice.sessions.reaped";
   static final String ACTIVE_GAUGE_NAME = "browserservice.sessions.active";
-  static final String REASON_TAG = "reason";
   static final String KIND_TAG = "kind";
 
   private final SessionLifecycle lifecycle;
   private final SessionStore store;
   private final SessionRegistry registry;
-  private final BrowserSessionTracker tracker;
   private final ProxySessionCloser proxyCloser;
-  private final Counter reapedIdle;
-  private final Counter reapedAbsolute;
 
   public SessionReaper(
       SessionLifecycle lifecycle,
       SessionStore store,
       SessionRegistry registry,
-      BrowserSessionTracker tracker,
       MeterRegistry meters,
       ProxySessionCloser proxyCloser) {
     this.lifecycle = lifecycle;
     this.store = store;
     this.registry = registry;
-    this.tracker = tracker;
     this.proxyCloser = proxyCloser;
-    this.reapedIdle =
-        Counter.builder(REAPED_COUNTER_NAME)
-            .description("Sessions removed by the reaper, tagged by which TTL fired")
-            .tag(REASON_TAG, ExpiryReason.IDLE.wireValue())
-            .register(meters);
-    this.reapedAbsolute =
-        Counter.builder(REAPED_COUNTER_NAME)
-            .tag(REASON_TAG, ExpiryReason.ABSOLUTE.wireValue())
-            .register(meters);
     meters.gauge(
         ACTIVE_GAUGE_NAME,
         Tags.of(KIND_TAG, SessionKind.V1.wireValue()),
@@ -102,17 +83,14 @@ public class SessionReaper {
       lifecycle
           .expire(session.id(), now, running)
           .ifPresent(
-              expired -> {
-                ExpiryReason reason = expired.expiryReason(now, running);
-                tracker.recordReap(expired.id(), toClosedReason(reason));
-                reaped(
-                    expired.id().toString(),
-                    expired.owner(),
-                    expired.browserType().toString(),
-                    reason,
-                    expired.idleTtl(),
-                    expired.absoluteTtl());
-              });
+              expired ->
+                  logReaped(
+                      expired.id().toString(),
+                      expired.owner(),
+                      expired.browserType().toString(),
+                      expired.expiryReason(now, running),
+                      expired.idleTtl(),
+                      expired.absoluteTtl()));
     }
     releaseOrphans(drivers, held);
   }
@@ -129,7 +107,7 @@ public class SessionReaper {
           ExpiryReason reason =
               session.isCommandRunning() ? ExpiryReason.ABSOLUTE : session.expiryReason();
           if (proxyCloser.expire(session, reason)) {
-            reaped(
+            logReaped(
                 session.sessionId(),
                 session.owner(),
                 session.browserType(),
@@ -149,14 +127,13 @@ public class SessionReaper {
         && (!session.isCommandRunning() || session.isPastAbsoluteLimit(now));
   }
 
-  private void reaped(
+  private static void logReaped(
       String id,
       CallerId owner,
       String browserType,
       ExpiryReason reason,
       Duration idleTtl,
       Duration absoluteTtl) {
-    (reason == ExpiryReason.ABSOLUTE ? reapedAbsolute : reapedIdle).increment();
     log.info(
         "reaped session id={} owner={} browserType={} reason={} idleTtl={}s absoluteTtl={}s",
         id,
@@ -175,11 +152,5 @@ public class SessionReaper {
         log.info("closed the driver of session id={}, which has no record", handle.id());
       }
     }
-  }
-
-  private static ClosedReason toClosedReason(ExpiryReason reason) {
-    return reason == ExpiryReason.ABSOLUTE
-        ? ClosedReason.REAPED_ABSOLUTE
-        : ClosedReason.REAPED_IDLE;
   }
 }
