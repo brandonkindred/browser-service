@@ -13,6 +13,7 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.error.ErrorMapper;
+import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.DnsResolver;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.UrlSafetyValidator;
@@ -97,7 +98,8 @@ class CaptureServiceGuardTest {
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
             new ScreenshotRenderer(new SimpleMeterRegistry()),
-            new SessionExecutor(store, registry, new SessionLocks(props, store), guard));
+            new SessionExecutor(store, registry, new SessionLocks(props, store), guard),
+            mock(BrowserSessionTracker.class));
   }
 
   @Test

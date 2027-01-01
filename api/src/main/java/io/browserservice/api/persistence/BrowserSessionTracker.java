@@ -7,6 +7,7 @@ import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.panache.common.Parameters;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
@@ -42,10 +43,27 @@ public class BrowserSessionTracker {
 
   @Transactional
   public void recordCreate(SessionRecord session) {
+    persist(session, SessionKind.V1);
+  }
+
+  /**
+   * Records the session behind a capture. A database failure is logged and not thrown, so that it
+   * does not fail the capture.
+   */
+  public void recordCapture(SessionRecord session) {
+    // Not @Transactional: the insert can fail at commit, which the catch has to cover.
+    try {
+      QuarkusTransaction.requiringNew().run(() -> persist(session, SessionKind.CAPTURE));
+    } catch (RuntimeException e) {
+      log.warn("failed to record capture session {}: {}", session.id(), e.toString());
+    }
+  }
+
+  private void persist(SessionRecord session, SessionKind kind) {
     BrowserSessionEntity entity =
         new BrowserSessionEntity(
             session.id(),
-            SessionKind.V1,
+            kind,
             session.browserType().name(),
             Status.ACTIVE,
             session.mobile(),

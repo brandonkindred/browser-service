@@ -14,6 +14,7 @@ import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.DnsResolver;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.UrlSafetyValidator;
@@ -68,7 +69,8 @@ class CaptureServiceMoreTest {
             cache,
             new NavigationPolicy(permissiveValidator(props)),
             renderer(),
-            new SessionExecutor(store, registry, locks, new SeleniumGuard()));
+            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
+            mock(BrowserSessionTracker.class));
   }
 
   private static ScreenshotRenderer renderer() {
