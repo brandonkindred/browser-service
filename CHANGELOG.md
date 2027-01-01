@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- The OpenAPI spec now documents `406 not_acceptable` and `415 unsupported_media_type` on the `/v1`
+  operations that answer them. The API itself is unchanged.
 - Every error code, with its HTTP status and meaning, is listed in
   [`docs/errors.md`](docs/errors.md).
 - The `element` of a capture response (`POST /v1/capture` and `capture.run`) no longer has an

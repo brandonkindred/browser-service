@@ -13,8 +13,8 @@ import org.eclipse.microprofile.openapi.models.responses.APIResponses;
 
 /**
  * Adds to a {@code /v1/} operation the errors it can return, with the error body and the names of
- * their codes. A response declared on the controller keeps its description. Errors the framework
- * raises before an operation is chosen, such as an unknown route or method, are left out.
+ * their codes. A response declared on the controller keeps its description. An unknown route or
+ * method belongs to no operation, so those errors are left out.
  */
 final class CommonErrorResponses {
 
@@ -58,6 +58,11 @@ final class CommonErrorResponses {
     Set<ErrorCode> all = codesFor(path, op.getOperationId());
     if (op.getRequestBody() != null) {
       all.add(ErrorCode.VALIDATION_FAILED);
+      all.add(ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+    // Only an operation that answers with a body has a media type to negotiate.
+    if (hasSuccessBody(op)) {
+      all.add(ErrorCode.NOT_ACCEPTABLE);
     }
     Map<Integer, Set<ErrorCode>> byStatus = new TreeMap<>();
     for (ErrorCode code : all) {
@@ -67,6 +72,11 @@ final class CommonErrorResponses {
           .add(code);
     }
     byStatus.forEach((status, codes) -> describe(op, String.valueOf(status), codes));
+  }
+
+  private static boolean hasSuccessBody(Operation op) {
+    return op.getResponses().getAPIResponses().entrySet().stream()
+        .anyMatch(e -> e.getKey().startsWith("2") && e.getValue().getContent() != null);
   }
 
   private static Set<ErrorCode> codesFor(String path, String operationId) {
