@@ -13,6 +13,7 @@ import io.browserservice.api.service.SeleniumGuard;
 import io.browserservice.api.service.SeleniumGuardTest;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.junit.QuarkusTest;
@@ -56,11 +57,13 @@ class WebDriverProxyFaultToleranceTest {
             null,
             null,
             null);
+    SessionRegistry registry = TestSessions.registry(props);
     service =
         new WebDriverProxyService(
             props,
-            TestSessions.registry(props),
-            new GridPool(props, 2, new SimpleMeterRegistry()),
+            registry,
+            TestSessions.gridLauncher(
+                props, registry, new GridPool(props, 2, new SimpleMeterRegistry())),
             mock(NavigationPolicy.class),
             SeleniumCredentials.none());
     service.guard = guard;

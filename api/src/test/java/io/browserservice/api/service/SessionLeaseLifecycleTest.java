@@ -114,7 +114,8 @@ class SessionLeaseLifecycleTest {
         new SessionExecutor(store, registry, new SessionLocks(props, store), new SeleniumGuard());
     sessions =
         new SessionService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry), registry, drivers, pool, props),
             new SessionLifecycle(store, registry),
             store,
             executor,
@@ -122,7 +123,8 @@ class SessionLeaseLifecycleTest {
     DnsResolver publicHost = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     captures =
         new CaptureService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry), registry, drivers, pool, props),
             new SessionLifecycle(store, registry),
             store,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),

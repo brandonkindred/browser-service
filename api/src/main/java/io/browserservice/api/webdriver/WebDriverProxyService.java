@@ -19,6 +19,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.ProxySessionCloser;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionRegistry;
 import jakarta.annotation.PostConstruct;
@@ -62,7 +63,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   private final Duration readTimeout;
   private final Duration sessionIdleTtl;
   private final Duration sessionAbsoluteTtl;
-  private final GridPool gridPool;
+  private final SessionLauncher launcher;
   private final NavigationPolicy navigationPolicy;
   private final SeleniumCredentials credentials;
 
@@ -76,15 +77,15 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
   private final CapabilityGuard capabilityGuard = new CapabilityGuard();
 
-  /** Constructs the proxy service from configuration, the session registry and the grid pool. */
+  /** Constructs the proxy service from configuration, the session registry and the launcher. */
   WebDriverProxyService(
       EngineProperties props,
       SessionRegistry sessionRegistry,
-      GridPool gridPool,
+      SessionLauncher launcher,
       NavigationPolicy navigationPolicy,
       SeleniumCredentials credentials) {
     this.credentials = credentials;
-    this.gridPool = gridPool;
+    this.launcher = launcher;
     this.navigationPolicy = navigationPolicy;
     String urls = props.selenium().urls();
     this.gridBaseUrls =
@@ -115,50 +116,37 @@ public class WebDriverProxyService implements ProxySessionCloser {
   /** Creates a new WebDriver session on the grid and tracks it for the caller. */
   public ProxyResponse createSession(byte[] body, CallerId caller) {
     byte[] checked = capabilityGuard.sanitize(body);
-    registry.acquirePermit();
+    return launcher.launchOnGrid(
+        lease -> startOnGrid(lease, checked, caller),
+        // Before it can be found, so that no close gets ahead of the row.
+        session -> record(session, "create", t -> t.recordProxyCreate(session)));
+  }
 
-    GridPool.Lease lease = null;
-    boolean tracked = false;
-    try {
-      lease = gridPool.acquire();
-      String gridUrl = normalizeGridUrl(lease.url());
-      ProxyResponse response = forwardToUrl(gridUrl, "POST", "/session", checked);
-
-      if (response.statusCode() >= 200 && response.statusCode() < 300) {
-        String wdSessionId = extractSessionId(response.body());
-        if (wdSessionId != null) {
-          WebDriverSession session =
-              new WebDriverSession(
-                  wdSessionId,
-                  caller,
-                  gridUrl,
-                  lease,
-                  browserType(response.body()),
-                  sessionIdleTtl,
-                  sessionAbsoluteTtl);
-          // Before it can be found, so that no close gets ahead of the row.
-          record(session, "create", t -> t.recordProxyCreate(session));
-          registry.register(session);
-          tracked = true;
-          log.info(
-              "WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
-        } else {
-          log.error("grid returned 2xx but no sessionId could be extracted from response");
-          throw new UpstreamUnavailableException(
-              "grid returned success but response is missing sessionId");
-        }
-      }
-
-      return response;
-    } finally {
-      // Once tracked, the session owns the permit and the lease.
-      if (!tracked) {
-        if (lease != null) {
-          lease.release();
-        }
-        registry.releasePermit();
-      }
+  // A grid error is passed on as it came, with no session to track.
+  private SessionLauncher.Started<WebDriverSession, ProxyResponse> startOnGrid(
+      GridPool.Lease lease, byte[] capabilities, CallerId caller) {
+    String gridUrl = normalizeGridUrl(lease.url());
+    ProxyResponse response = forwardToUrl(gridUrl, "POST", "/session", capabilities);
+    if (response.statusCode() < 200 || response.statusCode() >= 300) {
+      return new SessionLauncher.Started<>(null, response);
     }
+    String wdSessionId = extractSessionId(response.body());
+    if (wdSessionId == null) {
+      log.error("grid returned 2xx but no sessionId could be extracted from response");
+      throw new UpstreamUnavailableException(
+          "grid returned success but response is missing sessionId");
+    }
+    WebDriverSession session =
+        new WebDriverSession(
+            wdSessionId,
+            caller,
+            gridUrl,
+            lease,
+            browserType(response.body()),
+            sessionIdleTtl,
+            sessionAbsoluteTtl);
+    log.info("WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
+    return new SessionLauncher.Started<>(session, response);
   }
 
   /**

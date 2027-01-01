@@ -1,5 +1,7 @@
 package io.browserservice.api.session;
 
+import static org.mockito.Mockito.mock;
+
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
@@ -19,6 +21,17 @@ public final class TestSessions {
     int max = props.session().maxConcurrent();
     return new SessionRegistry(
         max, max, props.browserstack() != null && props.browserstack().inUse());
+  }
+
+  /** A launcher for {@code /wd/hub} sessions, which take no {@code /v1} driver or record. */
+  public static SessionLauncher gridLauncher(
+      EngineProperties props, SessionRegistry registry, GridPool pool) {
+    return new SessionLauncher(
+        new SessionLifecycle(new InMemorySessionStore(), registry),
+        registry,
+        mock(DriverFactory.class),
+        pool,
+        props);
   }
 
   /** A desktop session for {@code browser}. */

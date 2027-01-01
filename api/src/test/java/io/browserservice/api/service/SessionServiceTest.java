@@ -21,6 +21,7 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
@@ -60,7 +61,12 @@ class SessionServiceTest {
     guard = org.mockito.Mockito.spy(new SeleniumGuard());
     service =
         new SessionService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry),
+                registry,
+                drivers,
+                org.mockito.Mockito.mock(GridPool.class),
+                props),
             new SessionLifecycle(store, registry),
             store,
             new SessionExecutor(store, registry, locks, guard),

@@ -23,6 +23,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
@@ -61,7 +62,12 @@ class CaptureServiceTest {
     cache = new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry());
     service =
         new CaptureService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry),
+                registry,
+                drivers,
+                org.mockito.Mockito.mock(GridPool.class),
+                props),
             new SessionLifecycle(store, registry),
             store,
             cache,
@@ -224,7 +230,12 @@ class CaptureServiceTest {
     EngineProperties props = props();
     CaptureService guarded =
         new CaptureService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry),
+                registry,
+                drivers,
+                org.mockito.Mockito.mock(GridPool.class),
+                props),
             new SessionLifecycle(store, registry),
             store,
             cache,

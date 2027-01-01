@@ -95,7 +95,8 @@ class WebDriverProxyRegistryTest {
         new WebDriverProxyService(
             props,
             registry,
-            new GridPool(props, PERMITS, new SimpleMeterRegistry()),
+            TestSessions.gridLauncher(
+                props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry())),
             mock(NavigationPolicy.class),
             SeleniumCredentials.none());
 

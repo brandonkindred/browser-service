@@ -19,6 +19,7 @@ import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureScreenshotCache;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
@@ -83,7 +84,12 @@ class CaptureServiceGuardTest {
     DnsResolver dns = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};
     service =
         new CaptureService(
-            new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props),
+            new SessionLauncher(
+                new SessionLifecycle(store, registry),
+                registry,
+                drivers,
+                org.mockito.Mockito.mock(GridPool.class),
+                props),
             new SessionLifecycle(store, registry),
             store,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
