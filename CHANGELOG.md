@@ -7,6 +7,10 @@ Changes that clients or operators can notice.
 - The `element` of a capture response (`POST /v1/capture` and `capture.run`) no longer has an
   `element_handle`. The capture's session is closed before the response is sent, so the handle could
   not be used. Its schema is now `CapturedElement`.
+- A call by its owner to a `/v1` session that expired now answers `410 session_expired`, with the
+  session id and reason, where it answered `404 session_not_found`. Expired sessions are remembered
+  for an hour, up to 10,000 of them; after that the answer is 404 again. On the WebSocket, commands
+  answer `session_expired` until the connection creates or attaches to another session.
 - The OpenAPI spec documents the errors that each `/v1` operation can return, and each error response
   names its error codes.
 - `Browser.scrollToElementCentered` is removed from the engine JAR. Call `scrollToElement(element)`,

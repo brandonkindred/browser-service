@@ -4,6 +4,7 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEndedListener;
 import io.browserservice.api.session.SessionLookup;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import jakarta.inject.Singleton;
@@ -39,7 +40,9 @@ public class SessionBindings implements SessionEndedListener {
     // connection was there to be unbound. The record is removed before the event is published, so
     // either this sees it gone or the event sees the connection.
     SessionLookup now = store.lookup(sessionId);
-    if (now instanceof SessionLookup.Missing || now instanceof SessionLookup.Expired) {
+    if (now instanceof SessionLookup.Expired expired) {
+      expire(conn, sessionId, expired.reason());
+    } else if (now instanceof SessionLookup.Missing) {
       release(conn, sessionId);
     }
   }
@@ -52,6 +55,18 @@ public class SessionBindings implements SessionEndedListener {
 
   @Override
   public void onSessionEnded(SessionEnded event) {
-    connections.snapshot(event.id()).forEach(conn -> release(conn, event.id()));
+    UUID id = event.id();
+    for (WsConnectionState conn : connections.snapshot(id)) {
+      switch (event.reason()) {
+        case IDLE -> expire(conn, id, SessionRecord.ExpiryReason.IDLE);
+        case ABSOLUTE -> expire(conn, id, SessionRecord.ExpiryReason.ABSOLUTE);
+        default -> release(conn, id);
+      }
+    }
+  }
+
+  private void expire(WsConnectionState conn, UUID sessionId, SessionRecord.ExpiryReason reason) {
+    watchers.onSessionDetached(sessionId, conn);
+    conn.expire(sessionId, reason);
   }
 }

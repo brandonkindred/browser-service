@@ -132,7 +132,7 @@ curl -X DELETE http://browser-service/v1/sessions/abc123 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-Idle sessions expire after 5 minutes; all sessions expire after 30 minutes, no matter what. The registry reaps them automatically. Operations against a `session_id` that has been reaped return a `session_expired` error so the caller can react instead of silently retrying on a fresh browser.
+Idle sessions expire after 5 minutes; all sessions expire after 30 minutes, no matter what. The registry reaps them automatically. For an hour, its owner's operations against a reaped `session_id` return a `session_expired` error so the caller can react instead of silently retrying on a fresh browser.
 
 > **Shortcut:** for the trivial *open → navigate → screenshot → close* path, `POST /v1/capture` collapses all of the above into one request.
 

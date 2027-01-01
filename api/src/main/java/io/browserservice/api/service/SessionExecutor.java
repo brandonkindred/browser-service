@@ -3,12 +3,15 @@ package io.browserservice.api.service;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.TouchDriver;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.browserservice.api.error.ApiException;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.MobileSessionRequiredException;
+import io.browserservice.api.error.SessionExpiredException;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionHeldElsewhereException;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.GoneSessions;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionLookup;
@@ -69,7 +72,7 @@ public class SessionExecutor {
   public <T> T run(
       UUID sessionId, CallerId caller, Policy policy, SessionLocks.SessionWork<T> work) {
     requireOwner(store, sessionId, caller);
-    SessionHandle handle = registry.get(sessionId);
+    SessionHandle handle = handleOf(sessionId);
     return locks.doWithLock(handle, h -> guarded(policy, () -> work.execute(h)));
   }
 
@@ -99,7 +102,7 @@ public class SessionExecutor {
       Runnable validate,
       DriverWork<D> work) {
     requireOwner(store, sessionId, caller);
-    SessionHandle handle = registry.get(sessionId);
+    SessionHandle handle = handleOf(sessionId);
     DriverOps driver = handle.binding().ops();
     if (!needs.isInstance(driver)) {
       throw needs == TouchDriver.class
@@ -118,12 +121,27 @@ public class SessionExecutor {
                 }));
   }
 
+  // The session can expire between the owner check and here.
+  private SessionHandle handleOf(UUID sessionId) {
+    try {
+      return registry.get(sessionId);
+    } catch (SessionNotFoundException gone) {
+      ApiException error = GoneSessions.error(store, sessionId);
+      error.addSuppressed(gone);
+      throw error;
+    }
+  }
+
   /**
    * Looks up the session and verifies that {@code caller} owns it and that this pod holds it, in
    * that order, so another caller learns nothing about where it is.
    */
   static SessionRecord requireOwner(SessionStore store, UUID sessionId, CallerId caller) {
     SessionLookup lookup = store.lookup(sessionId);
+    // Anyone else is answered as for an unknown id.
+    if (lookup instanceof SessionLookup.Expired expired && expired.owner().equals(caller)) {
+      throw new SessionExpiredException(sessionId, expired.reason().wireValue());
+    }
     SessionRecord session =
         lookup.found().orElseThrow(() -> new SessionNotFoundException(sessionId));
     if (!session.owner().equals(caller)) {

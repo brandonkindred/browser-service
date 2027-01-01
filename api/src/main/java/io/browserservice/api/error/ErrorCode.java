@@ -35,6 +35,7 @@ public enum ErrorCode {
   UNHANDLED_ALERT("unhandled_alert", Response.Status.CONFLICT),
   CAPTURE_EVICTED("capture_evicted", Response.Status.GONE),
   CAPTURE_EXPIRED("capture_expired", Response.Status.GONE),
+  SESSION_EXPIRED("session_expired", Response.Status.GONE),
   SCREENSHOT_TOO_LARGE("screenshot_too_large", Response.Status.REQUEST_ENTITY_TOO_LARGE),
   UNSUPPORTED_MEDIA_TYPE("unsupported_media_type", Response.Status.UNSUPPORTED_MEDIA_TYPE),
   RATE_LIMITED("rate_limited", Response.Status.TOO_MANY_REQUESTS, true),
