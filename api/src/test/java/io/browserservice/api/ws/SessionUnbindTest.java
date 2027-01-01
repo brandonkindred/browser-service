@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionKind;
@@ -136,7 +137,8 @@ class SessionUnbindTest {
         SessionRecord.open(
             ALICE, BrowserType.CHROME, Duration.ofMinutes(5), Duration.ofMinutes(30));
     registry.acquirePermit();
-    lifecycle.open(record, SessionHandle.desktop(record.id(), browser));
+    lifecycle.open(
+        record, new SessionHandle(record.id(), DriverFactory.StartedDriver.unleased(browser)));
     return record.id();
   }
 
