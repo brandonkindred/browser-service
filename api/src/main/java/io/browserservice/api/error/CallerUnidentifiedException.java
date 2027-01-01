@@ -1,7 +1,5 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
-
 /**
  * Raised when a request reaches the API without a usable caller identity — either no bearer token,
  * an unverifiable token (handled upstream by quarkus-oidc and translated by {@code
@@ -14,18 +12,18 @@ import jakarta.ws.rs.core.Response;
 public class CallerUnidentifiedException extends ApiException {
 
   public CallerUnidentifiedException() {
-    super("unauthenticated", Response.Status.UNAUTHORIZED, "authentication required");
+    super(ErrorCode.UNAUTHENTICATED, "authentication required");
   }
 
   public CallerUnidentifiedException(String reason) {
-    super("unauthenticated", Response.Status.UNAUTHORIZED, reason);
+    super(ErrorCode.UNAUTHENTICATED, reason);
   }
 
-  public CallerUnidentifiedException(String code, String reason) {
-    super(code, Response.Status.UNAUTHORIZED, reason);
+  public CallerUnidentifiedException(ErrorCode code, String reason) {
+    super(code, reason);
   }
 
-  public CallerUnidentifiedException(String code, String reason, Throwable cause) {
-    super(code, Response.Status.UNAUTHORIZED, reason, null, cause);
+  public CallerUnidentifiedException(ErrorCode code, String reason, Throwable cause) {
+    super(code, reason, null, cause);
   }
 }

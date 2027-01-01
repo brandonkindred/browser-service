@@ -6,6 +6,7 @@ import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.ErrorDetail;
 import io.browserservice.api.error.CommandQueueFullException;
+import io.browserservice.api.error.ErrorCode;
 import io.browserservice.api.error.ErrorMapper;
 import io.browserservice.api.error.RequestIdFilter;
 import io.browserservice.api.error.ScreenshotTooLargeException;
@@ -216,7 +217,7 @@ public class SessionSocket {
       } catch (Exception e) {
         ErrorDetail err =
             new ErrorDetail(
-                "validation_failed",
+                ErrorCode.VALIDATION_FAILED.getCode(),
                 "malformed command frame: " + ErrorMapper.safeMessage(e),
                 null,
                 requestId);
