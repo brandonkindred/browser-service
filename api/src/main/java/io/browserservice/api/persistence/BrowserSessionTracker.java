@@ -64,7 +64,7 @@ public class BrowserSessionTracker {
         new BrowserSessionEntity(
             session.id(),
             kind,
-            session.browserType().name(),
+            session.target().browserName(),
             Status.ACTIVE,
             session.mobile(),
             session.createdAt(),
