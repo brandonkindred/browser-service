@@ -2,7 +2,6 @@ package io.browserservice.api.controller;
 
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.CaptureResponse;
-import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.service.CaptureService;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.CallerContext;
@@ -40,42 +39,12 @@ public class CaptureController {
   @POST
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Capture a URL end-to-end in a single call", operationId = "capture")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = CaptureResponse.class))),
-    @APIResponse(
-        responseCode = "400",
-        description = "Validation failed",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "429",
-        description = "Concurrent session cap exceeded",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "502",
-        description = "Upstream unavailable",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "503",
-        description = "Every Selenium replica is at capacity",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = CaptureResponse.class)))
   public CaptureResponse capture(CaptureRequest req) {
     return service.capture(requestValidator.validate(req), callers.id());
   }
@@ -87,27 +56,9 @@ public class CaptureController {
   @Parameter(name = "captureId", in = ParameterIn.PATH, schema = @Schema(ref = "UUID"))
   @APIResponses({
     @APIResponse(responseCode = "200", description = "PNG bytes"),
-    @APIResponse(
-        responseCode = "400",
-        description = "Validation failed",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "404",
-        description = "Capture not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "410",
-        description = "Capture expired (capture_expired) or evicted (capture_evicted)",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
+    @APIResponse(responseCode = "400", description = "Malformed capture id"),
+    @APIResponse(responseCode = "404", description = "Capture not found"),
+    @APIResponse(responseCode = "410", description = "Capture expired or evicted")
   })
   // String, not UUID: a failed path conversion would be a 404 instead of the WebSocket API's error.
   public byte[] getScreenshot(@PathParam("captureId") String captureId) {

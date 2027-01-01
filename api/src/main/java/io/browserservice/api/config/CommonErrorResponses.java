@@ -12,15 +12,17 @@ import org.eclipse.microprofile.openapi.models.responses.APIResponse;
 import org.eclipse.microprofile.openapi.models.responses.APIResponses;
 
 /**
- * Adds to a {@code /v1/} operation the errors that it shares with others: authentication, rate
- * limiting and, for an operation on a session, ownership, a busy session and overload. Each
- * response names its codes. A response written on the controller keeps its description.
+ * Adds to a {@code /v1/} operation the errors it can return, with the error body and the names of
+ * their codes. A response declared on the controller keeps its description. Errors the framework
+ * raises before an operation is chosen, such as an unknown route or method, are left out.
  */
 final class CommonErrorResponses {
 
+  private static final String CAPTURE = "capture";
+
   private static final String SESSION_PATH = "/v1/sessions/{id}";
 
-  private static final Set<String> SESSION_LAUNCHERS = Set.of("createSession", "capture");
+  private static final Set<String> SESSION_LAUNCHERS = Set.of("createSession", CAPTURE);
 
   /** Reads that run under the WebDriver timeout. */
   private static final Set<String> TIMED =
@@ -36,13 +38,29 @@ final class CommonErrorResponses {
   /** Operations that send the browser no command an open alert would block. */
   private static final Set<String> ALERT_SAFE = Set.of("getSession", "getAlert", "respondToAlert");
 
+  /** Operations that reject a URL the navigation policy blocks. */
+  private static final Set<String> NAVIGATORS = Set.of(CAPTURE, "navigate");
+
+  private static final Set<String> SCREENSHOTS =
+      Set.of(CAPTURE, "captureElementScreenshot", "captureScreenshot");
+
+  /** Operations that can fail on a page command or script that takes too long. */
+  private static final Set<String> SLOW_PAGE = Set.of(CAPTURE, "executeScript");
+
+  /** Operations on a session that surface no driver failure. */
+  private static final Set<String> NO_DRIVER_ERRORS = Set.of("deleteSession", "getSession");
+
   private static final Set<String> MOBILE_ONLY = Set.of("performElementTouch");
 
   private CommonErrorResponses() {}
 
   static void add(String path, Operation op) {
+    Set<ErrorCode> all = codesFor(path, op.getOperationId());
+    if (op.getRequestBody() != null) {
+      all.add(ErrorCode.VALIDATION_FAILED);
+    }
     Map<Integer, Set<ErrorCode>> byStatus = new TreeMap<>();
-    for (ErrorCode code : codesFor(path, op.getOperationId())) {
+    for (ErrorCode code : all) {
       byStatus
           .computeIfAbsent(
               code.getHttpStatus().getStatusCode(), s -> EnumSet.noneOf(ErrorCode.class))
@@ -58,19 +76,53 @@ final class CommonErrorResponses {
             ErrorCode.INVALID_CLAIMS,
             ErrorCode.MISSING_SUBJECT_CLAIM,
             ErrorCode.MISSING_TENANT_CLAIM,
-            ErrorCode.RATE_LIMITED);
+            ErrorCode.RATE_LIMITED,
+            ErrorCode.INTERNAL_ERROR);
     if (SESSION_LAUNCHERS.contains(operationId)) {
       codes.add(ErrorCode.SESSION_CAP_EXCEEDED);
       codes.add(ErrorCode.GRID_EXHAUSTED);
     }
     // A capture runs under the same kind of circuit breaker and bulkhead as a session command.
-    if ("capture".equals(operationId)) {
+    if (CAPTURE.equals(operationId)) {
       addOverload(codes);
     }
     if (path.startsWith(SESSION_PATH)) {
       addSessionErrors(codes, operationId);
     }
+    addOperationErrors(codes, operationId);
     return codes;
+  }
+
+  private static void addOperationErrors(Set<ErrorCode> codes, String operationId) {
+    if (NAVIGATORS.contains(operationId)) {
+      codes.add(ErrorCode.SSRF_BLOCKED);
+    }
+    if (SCREENSHOTS.contains(operationId)) {
+      codes.add(ErrorCode.SCREENSHOT_ENCODING_FAILED);
+    }
+    if (SLOW_PAGE.contains(operationId)) {
+      codes.add(ErrorCode.UPSTREAM_TIMEOUT);
+    }
+    if ("createSession".equals(operationId)) {
+      codes.add(ErrorCode.UPSTREAM_UNAVAILABLE);
+    }
+    // A capture loads a page of the caller's choosing and can look up an element on it.
+    if (CAPTURE.equals(operationId)) {
+      addDriverErrors(codes);
+      codes.add(ErrorCode.UNHANDLED_ALERT);
+      codes.add(ErrorCode.STALE_ELEMENT);
+    }
+    if ("getCaptureScreenshot".equals(operationId)) {
+      codes.add(ErrorCode.VALIDATION_FAILED);
+      codes.add(ErrorCode.CAPTURE_NOT_FOUND);
+      codes.add(ErrorCode.CAPTURE_EXPIRED);
+      codes.add(ErrorCode.CAPTURE_EVICTED);
+    }
+  }
+
+  private static void addDriverErrors(Set<ErrorCode> codes) {
+    codes.add(ErrorCode.UPSTREAM_UNAVAILABLE);
+    codes.add(ErrorCode.WEBDRIVER_ERROR);
   }
 
   private static void addSessionErrors(Set<ErrorCode> codes, String operationId) {
@@ -83,6 +135,9 @@ final class CommonErrorResponses {
     }
     codes.add(ErrorCode.SESSION_BUSY);
     addOverload(codes);
+    if (!NO_DRIVER_ERRORS.contains(operationId)) {
+      addDriverErrors(codes);
+    }
     if (TIMED.contains(operationId)) {
       codes.add(ErrorCode.SELENIUM_CALL_TIMEOUT);
     }

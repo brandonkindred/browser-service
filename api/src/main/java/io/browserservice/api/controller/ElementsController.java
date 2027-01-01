@@ -2,7 +2,6 @@ package io.browserservice.api.controller;
 
 import io.browserservice.api.dto.ElementActionRequest;
 import io.browserservice.api.dto.ElementStateResponse;
-import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.validation.RequestValidator;
@@ -17,7 +16,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 @Path("/v1/sessions")
@@ -39,21 +37,12 @@ public class ElementsController {
   @Path("{id}/element/find")
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Locate an element by XPath", operationId = "findElement")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ElementStateResponse.class))),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = ElementStateResponse.class)))
   public ElementStateResponse find(@PathParam("id") UUID id, FindElementRequest req) {
     return service.find(id, callers.id(), requestValidator.validate(req));
   }
@@ -63,23 +52,7 @@ public class ElementsController {
   @Operation(
       summary = "Perform a desktop action on an element",
       operationId = "performElementAction")
-  @APIResponses({
-    @APIResponse(responseCode = "204", description = "Action performed"),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session or element handle not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "409",
-        description = "Mobile session (desktop required)",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(responseCode = "204", description = "Action performed")
   public void action(@PathParam("id") UUID id, ElementActionRequest req) {
     service.action(id, callers.id(), requestValidator.validate(req));
   }

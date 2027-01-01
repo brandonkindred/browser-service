@@ -760,31 +760,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `ssrf_blocked`, `validation_failed`.'
         '401':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_timeout`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `stale_element`, `unhandled_alert`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Concurrent session cap exceeded. Error codes: `rate_limited`, `session_cap_exceeded`.'
+          description: 'Error codes: `rate_limited`, `session_cap_exceeded`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`, `screenshot_encoding_failed`.'
         '502':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Upstream unavailable
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Every Selenium replica is at capacity. Error codes: `concurrency_exceeded`, `grid_exhausted`, `selenium_circuit_open`.'
+          description: 'Error codes: `concurrency_exceeded`, `grid_exhausted`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Capture a URL end-to-end in a single call
@@ -812,7 +830,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Malformed capture id. Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -824,19 +842,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Capture not found
+          description: 'Capture not found. Error codes: `capture_not_found`.'
         '410':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Capture expired (capture_expired) or evicted (capture_evicted)
+          description: 'Capture expired or evicted. Error codes: `capture_evicted`, `capture_expired`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
       security:
       - bearerAuth: []
       summary: Fetch a deferred capture screenshot
@@ -864,6 +888,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
       security:
       - bearerAuth: []
       summary: List active sessions
@@ -889,7 +919,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -901,19 +931,25 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Concurrent session cap exceeded. Error codes: `rate_limited`, `session_cap_exceeded`.'
+          description: 'Error codes: `rate_limited`, `session_cap_exceeded`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
         '502':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Upstream hub unavailable
+          description: 'Error codes: `upstream_unavailable`.'
         '503':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Every Selenium replica is at capacity. Error codes: `grid_exhausted`.'
+          description: 'Error codes: `grid_exhausted`.'
       security:
       - bearerAuth: []
       summary: Create a browser session
@@ -948,7 +984,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -961,6 +997,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
       security:
       - bearerAuth: []
       summary: Close a session
@@ -998,7 +1040,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1011,6 +1053,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
         '503':
           content:
             application/json:
@@ -1055,7 +1103,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1068,6 +1116,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1097,6 +1157,12 @@ paths:
       responses:
         '204':
           description: Alert handled (idempotent)
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1114,7 +1180,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1127,6 +1193,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1161,7 +1239,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1179,19 +1257,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+          description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1221,6 +1311,12 @@ paths:
       responses:
         '204':
           description: Action performed
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1238,19 +1334,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+          description: 'Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+          description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1284,6 +1392,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ElementStateResponse'
           description: OK
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1301,7 +1415,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1314,6 +1428,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1354,6 +1480,12 @@ paths:
             image/png:
               schema: {}
           description: PNG bytes or base64 JSON
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1371,7 +1503,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+          description: 'Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1384,6 +1516,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`, `screenshot_encoding_failed`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1413,6 +1557,12 @@ paths:
       responses:
         '204':
           description: Gesture performed
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1430,19 +1580,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+          description: 'Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Desktop session (mobile required). Error codes: `mobile_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+          description: 'Error codes: `mobile_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1476,6 +1638,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExecuteResponse'
           description: OK
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1493,7 +1661,13 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
+        '408':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_timeout`.'
         '409':
           content:
             application/json:
@@ -1506,6 +1680,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1540,7 +1726,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1558,19 +1744,31 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+          description: 'Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1604,6 +1802,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/NavigateResponse'
           description: Navigation complete
+        '400':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `ssrf_blocked`, `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1621,7 +1825,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1634,12 +1838,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
         '502':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Upstream error
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1679,7 +1889,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1697,7 +1907,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1710,6 +1920,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`, `screenshot_encoding_failed`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1748,7 +1970,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Validation failed
+          description: 'Error codes: `validation_failed`.'
         '401':
           content:
             application/json:
@@ -1766,7 +1988,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+          description: 'Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1779,6 +2001,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1823,7 +2057,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1836,6 +2070,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1886,7 +2132,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1899,6 +2145,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:
@@ -1949,7 +2207,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: 'Session not found. Error codes: `session_not_found`.'
+          description: 'Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
@@ -1962,6 +2220,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: 'Error codes: `rate_limited`.'
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `internal_error`.'
+        '502':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `upstream_unavailable`, `webdriver_error`.'
         '503':
           content:
             application/json:

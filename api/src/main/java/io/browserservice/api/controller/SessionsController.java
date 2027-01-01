@@ -1,7 +1,6 @@
 package io.browserservice.api.controller;
 
 import io.browserservice.api.dto.CreateSessionRequest;
-import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.SessionListResponse;
 import io.browserservice.api.dto.SessionResponse;
 import io.browserservice.api.dto.SessionStateResponse;
@@ -21,7 +20,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 // No resource class may use "/v1/sessions/{id}" as its class path: RESTEasy Reactive would send
@@ -44,43 +42,13 @@ public class SessionsController {
   @POST
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Create a browser session", operationId = "createSession")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "201",
-        description = "Created",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = SessionResponse.class))),
-    @APIResponse(
-        responseCode = "400",
-        description = "Validation failed",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "429",
-        description = "Concurrent session cap exceeded",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "502",
-        description = "Upstream hub unavailable",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "503",
-        description = "Every Selenium replica is at capacity",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "201",
+      description = "Created",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = SessionResponse.class)))
   public Response create(CreateSessionRequest req) {
     SessionResponse session = sessionService.create(requestValidator.validate(req), callers.id());
     return Response.status(Response.Status.CREATED).entity(session).build();
@@ -89,15 +57,13 @@ public class SessionsController {
   @GET
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "List active sessions", operationId = "listSessions")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        description = "Session list",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = SessionListResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      description = "Session list",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = SessionListResponse.class)))
   public SessionListResponse list() {
     return sessionService.list(callers.id());
   }
@@ -107,22 +73,13 @@ public class SessionsController {
   @Path("{id}")
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Describe a session", operationId = "getSession")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        description = "Session state",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = SessionStateResponse.class))),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      description = "Session state",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = SessionStateResponse.class)))
   public SessionStateResponse get(@PathParam("id") UUID id) {
     return sessionService.describe(id, callers.id());
   }
@@ -131,16 +88,7 @@ public class SessionsController {
   @DELETE
   @Path("{id}")
   @Operation(summary = "Close a session", operationId = "deleteSession")
-  @APIResponses({
-    @APIResponse(responseCode = "204", description = "Closed"),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(responseCode = "204", description = "Closed")
   public void delete(@PathParam("id") UUID id) {
     sessionService.close(id, callers.id());
   }
