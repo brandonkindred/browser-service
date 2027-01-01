@@ -13,9 +13,10 @@ import java.util.UUID;
  * @param session what is known of the session; null for an orphan, whose record had already gone
  * @param reason why it ended
  * @param endedAt when it ended
+ * @param detail anything more worth auditing, such as what the grid answered; usually null
  */
 public record SessionEnded(
-    SessionKind kind, UUID id, Details session, Reason reason, Instant endedAt) {
+    SessionKind kind, UUID id, Details session, Reason reason, Instant endedAt, String detail) {
 
   /** Rejects an event that does not say which session ended, why and when. */
   public SessionEnded {
@@ -33,12 +34,18 @@ public record SessionEnded(
    * @param browserType the browser it ran
    * @param auditUrl the last URL asked for; may be null, and may carry credentials, so {@link
    *     #toString()} leaves it out
+   * @param expiresAt the earlier of its idle and absolute deadlines when it ended
    */
-  public record Details(String sessionId, CallerId owner, String browserType, String auditUrl) {
+  public record Details(
+      String sessionId, CallerId owner, String browserType, String auditUrl, Instant expiresAt) {
 
     static Details of(SessionRecord record) {
       return new Details(
-          record.id().toString(), record.owner(), record.browserType().name(), record.auditUrl());
+          record.id().toString(),
+          record.owner(),
+          record.browserType().name(),
+          record.auditUrl(),
+          record.expiresAt());
     }
 
     @Override

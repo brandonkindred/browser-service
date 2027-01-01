@@ -6,6 +6,9 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
+import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.persistence.SessionEndedRowListener;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 
 /**
@@ -37,6 +40,12 @@ public final class TestSessions {
   /** Events that nothing listens to. */
   public static SessionEvents noEvents() {
     return new SessionEvents(java.util.List.of());
+  }
+
+  /** Events that keep the rows of ended sessions and count the expired ones. */
+  public static SessionEvents bookkeeping(BrowserSessionTracker tracker, MeterRegistry meters) {
+    return new SessionEvents(
+        java.util.List.of(new SessionEndedRowListener(tracker), new ReapedSessionCounter(meters)));
   }
 
   /** A desktop session for {@code browser}. */

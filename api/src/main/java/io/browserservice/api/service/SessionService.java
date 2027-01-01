@@ -78,7 +78,6 @@ public class SessionService {
     requireOwner(id, caller);
     // Empty if the reaper or another close got there first, and records it.
     if (lifecycle.close(id, SessionEnded.Reason.CLIENT_CLOSED).isPresent()) {
-      tracker.recordClientClose(id);
       log.info("closed session id={}", id);
     }
   }

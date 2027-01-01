@@ -4,11 +4,13 @@ import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.audit.AuditedSessions;
 import jakarta.inject.Singleton;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
+import org.slf4j.MDC;
 
 /**
  * Starts and ends {@code /v1} sessions, keeping the {@link SessionStore} and this pod's {@link
@@ -55,7 +57,6 @@ public class SessionLifecycle {
    * @param reason why, for the event
    * @return the final record if this call closed the session
    */
-  @AuditedSessions
   public Optional<SessionRecord> close(UUID id, SessionEnded.Reason reason) {
     Optional<SessionRecord> closed = Optional.empty();
     begin(id);
@@ -67,7 +68,7 @@ public class SessionLifecycle {
         // Even if the store failed or had lost the record: nothing else will quit the browser.
         registry.remove(id);
       } finally {
-        end(id, closed.map(session -> new Pending(session, reason)).orElse(null));
+        end(id, closed.map(session -> Pending.of(session, reason)).orElse(null));
       }
     }
   }
@@ -77,7 +78,6 @@ public class SessionLifecycle {
    *
    * @param commandRunning whether a command was running, so that only the absolute limit applied
    */
-  @AuditedSessions
   public Optional<SessionRecord> expire(UUID id, Instant now, boolean commandRunning) {
     Optional<SessionRecord> expired = Optional.empty();
     begin(id);
@@ -107,12 +107,13 @@ public class SessionLifecycle {
       return false;
     }
     events.publish(
-        new SessionEnded(SessionKind.V1, id, null, SessionEnded.Reason.ORPHANED, Instant.now()));
+        new SessionEnded(
+            SessionKind.V1, id, null, SessionEnded.Reason.ORPHANED, Instant.now(), null));
     return true;
   }
 
   private static Pending expiry(SessionRecord session, Instant now, boolean commandRunning) {
-    return new Pending(
+    return Pending.of(
         session,
         session.expiryReason(now, commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
             ? SessionEnded.Reason.ABSOLUTE
@@ -138,13 +139,33 @@ public class SessionLifecycle {
         });
     Pending last = due.get();
     if (last != null) {
+      publish(id, last);
+    }
+  }
+
+  // Listeners see the request that ended the session, even if another thread finishes last.
+  private void publish(UUID id, Pending ended) {
+    Map<String, String> own = MDC.getCopyOfContextMap();
+    restore(ended.context());
+    try {
       events.publish(
           new SessionEnded(
               SessionKind.V1,
               id,
-              SessionEnded.Details.of(last.session()),
-              last.reason(),
-              Instant.now()));
+              SessionEnded.Details.of(ended.session()),
+              ended.reason(),
+              Instant.now(),
+              null));
+    } finally {
+      restore(own);
+    }
+  }
+
+  private static void restore(Map<String, String> context) {
+    if (context == null) {
+      MDC.clear();
+    } else {
+      MDC.setContextMap(context);
     }
   }
 
@@ -154,5 +175,10 @@ public class SessionLifecycle {
     }
   }
 
-  private record Pending(SessionRecord session, SessionEnded.Reason reason) {}
+  private record Pending(
+      SessionRecord session, SessionEnded.Reason reason, Map<String, String> context) {
+    static Pending of(SessionRecord session, SessionEnded.Reason reason) {
+      return new Pending(session, reason, MDC.getCopyOfContextMap());
+    }
+  }
 }

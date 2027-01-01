@@ -30,6 +30,7 @@ import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,12 +63,14 @@ class SessionServiceTest {
     service =
         new SessionService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry, TestSessions.noEvents()),
+                new SessionLifecycle(
+                    store, registry, TestSessions.bookkeeping(tracker, new SimpleMeterRegistry())),
                 registry,
                 drivers,
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(
+                store, registry, TestSessions.bookkeeping(tracker, new SimpleMeterRegistry())),
             store,
             new SessionExecutor(store, registry, locks, guard),
             tracker);

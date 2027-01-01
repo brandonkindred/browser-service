@@ -13,17 +13,20 @@ import static org.mockito.Mockito.when;
 
 import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.audit.SessionAudit;
+import io.browserservice.api.audit.SessionEndedAuditListener;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.persistence.SessionEndedRowListener;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.ReapedSessionCounter;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEvents;
 import io.browserservice.api.session.SessionKind;
@@ -74,6 +77,7 @@ class WebDriverProxyRegistryTest {
   private WebDriverProxyLeaseTest.Replica replica;
   private EngineProperties props;
   private SessionRegistry registry;
+  private SimpleMeterRegistry meters;
   private BrowserSessionTracker tracker;
   private WebDriverProxyService service;
   private WebDriverProxyResource resource;
@@ -96,17 +100,6 @@ class WebDriverProxyRegistryTest {
             null,
             null,
             null);
-    registry = TestSessions.registry(props);
-    service =
-        new WebDriverProxyService(
-            props,
-            registry,
-            TestSessions.gridLauncher(
-                props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry())),
-            mock(NavigationPolicy.class),
-            SeleniumCredentials.none(),
-            new SessionEvents(List.of(ended::add)));
-
     SessionAudit audit = mock(SessionAudit.class);
     doAnswer(
             call -> {
@@ -119,8 +112,24 @@ class WebDriverProxyRegistryTest {
             })
         .when(audit)
         .record(any(), any(), any(), any(), any(), any(), any());
-    service.audit = audit;
     tracker = mock(BrowserSessionTracker.class);
+    meters = new SimpleMeterRegistry();
+    registry = TestSessions.registry(props);
+    service =
+        new WebDriverProxyService(
+            props,
+            registry,
+            TestSessions.gridLauncher(
+                props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry())),
+            mock(NavigationPolicy.class),
+            SeleniumCredentials.none(),
+            new SessionEvents(
+                List.of(
+                    ended::add,
+                    new SessionEndedAuditListener(audit),
+                    new SessionEndedRowListener(tracker),
+                    new ReapedSessionCounter(meters))));
+
     service.tracker = tracker;
     resource = new WebDriverProxyResource();
     resource.proxyService = service;
@@ -207,7 +216,6 @@ class WebDriverProxyRegistryTest {
   @Test
   void proxySessionsAreInvisibleToV1ButExpiredByTheSameReaper() {
     create();
-    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     assertThat(registry.snapshot()).isEmpty();
     assertThat(registry.size()).isZero();
 
@@ -250,7 +258,6 @@ class WebDriverProxyRegistryTest {
           arrived.countDown();
           await(answer);
         };
-    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
       final Future<?> command =
           executor.submit(() -> service.forward("GET", id, "url", null, ALICE));
@@ -265,10 +272,9 @@ class WebDriverProxyRegistryTest {
 
   private void reap(SimpleMeterRegistry meters) {
     new SessionReaper(
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            new SessionLifecycle(store, registry, TestSessions.bookkeeping(tracker, meters)),
             store,
             registry,
-            tracker,
             meters,
             service)
         .reap();
@@ -354,12 +360,10 @@ class WebDriverProxyRegistryTest {
 
   @Test
   void activeGaugeCountsBothKindsByKindOnly() {
-    SimpleMeterRegistry meters = new SimpleMeterRegistry();
     new SessionReaper(
         new SessionLifecycle(store, registry, TestSessions.noEvents()),
         store,
         registry,
-        tracker,
         meters,
         service);
     final String id = create();
