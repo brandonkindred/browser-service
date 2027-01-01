@@ -121,13 +121,18 @@ you go this route. Note that the containerised API will resolve
 also need to either run Selenium in the same compose network or pass
 `-e SELENIUM_GRID_URLS=http://host.docker.internal:4444/wd/hub`.
 
-### Pick a caller ID
+### Get a token
 
-Every `/v1/...` request must carry an `X-Caller-Id` header. Pick anything
-printable; `me` is fine for local work.
+Every `/v1/...` request must carry an OIDC-signed JWT as `Authorization: Bearer <jwt>`. The
+token needs a `sub` and a `tenant_id` claim; together they identify the caller.
+
+Start the API with `OIDC_ISSUER_URI` and `OIDC_AUDIENCE` set for your identity provider, and
+`OIDC_JWKS_URI` if the provider does not publish its keys at
+`<issuer>/.well-known/jwks.json`. See [Caller identity](../README.md#-caller-identity). Then get a
+token from that provider:
 
 ```bash
-export CALLER=me
+export TOKEN=<jwt>
 ```
 
 ## 4. Smoke test
@@ -149,11 +154,11 @@ A `200` with `"status": "ready"` means the API can reach Postgres **and** the
 Selenium hub. A `503` body shows which dependency is unhappy — fix that before
 moving on.
 
-Caller-ID guard:
+Authentication guard:
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/v1/sessions
-# -> 400  (caller_unidentified)
+# -> 401  (unauthenticated)
 ```
 
 ## 5. Walkthrough: a full session over HTTP
@@ -188,7 +193,7 @@ sequenceDiagram
 
 ```bash
 SESSION=$(curl -s -X POST http://localhost:8080/v1/sessions \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"browser_type":"CHROME"}' \
   | jq -r .session_id)
@@ -204,7 +209,7 @@ If you opened the noVNC window in step 2, you should now see a fresh Chrome.
 
 ```bash
 curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/navigate" \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"url":"https://example.com"}' | jq
 ```
@@ -213,7 +218,7 @@ curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/navigate" \
 
 ```bash
 HANDLE=$(curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/element/find" \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"xpath":"//a"}' \
   | jq -r .element_handle)
@@ -232,7 +237,7 @@ the optional `input` field.
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" \
   -X POST "http://localhost:8080/v1/sessions/$SESSION/element/action" \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d "{\"element_handle\":\"$HANDLE\",\"action\":\"CLICK\"}"
 # -> 204
@@ -244,7 +249,7 @@ Binary (default):
 
 ```bash
 curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/screenshot" \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"strategy":"VIEWPORT"}' \
   --output /tmp/page.png
@@ -258,7 +263,7 @@ Base64 (for MCP / non-binary callers):
 
 ```bash
 curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/screenshot" \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{"strategy":"VIEWPORT","encoding":"BASE64"}' | jq -r .png_base64 | head -c 80
 ```
@@ -267,22 +272,22 @@ curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/screenshot" \
 
 ```bash
 # Page status (URL + 503 detection)
-curl -s "http://localhost:8080/v1/sessions/$SESSION/status" -H "X-Caller-Id: $CALLER" | jq
+curl -s "http://localhost:8080/v1/sessions/$SESSION/status" -H "Authorization: Bearer $TOKEN" | jq
 
 # Viewport size + scroll offset
-curl -s "http://localhost:8080/v1/sessions/$SESSION/viewport" -H "X-Caller-Id: $CALLER" | jq
+curl -s "http://localhost:8080/v1/sessions/$SESSION/viewport" -H "Authorization: Bearer $TOKEN" | jq
 
 # Full HTML source
-curl -s "http://localhost:8080/v1/sessions/$SESSION/source" -H "X-Caller-Id: $CALLER" | jq -r .html | head -20
+curl -s "http://localhost:8080/v1/sessions/$SESSION/source" -H "Authorization: Bearer $TOKEN" | jq -r .html | head -20
 
 # Scroll
 curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/scroll" \
-  -H "X-Caller-Id: $CALLER" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"mode":"BOTTOM"}'
 
 # Execute arbitrary JS (escape hatch, no engine method behind it)
 curl -s -X POST "http://localhost:8080/v1/sessions/$SESSION/execute" \
-  -H "X-Caller-Id: $CALLER" -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"script":"return document.title;"}' | jq
 ```
 
@@ -292,13 +297,13 @@ Full path-to-engine map lives in [`README.md` § Engine → endpoint map](./READ
 
 ```bash
 curl -s http://localhost:8080/v1/sessions \
-  -H "X-Caller-Id: $CALLER" | jq
+  -H "Authorization: Bearer $TOKEN" | jq
 
 curl -s "http://localhost:8080/v1/sessions/$SESSION" \
-  -H "X-Caller-Id: $CALLER" | jq
+  -H "Authorization: Bearer $TOKEN" | jq
 ```
 
-Sessions are scoped per caller — two different `X-Caller-Id` values cannot
+Sessions are scoped per caller — tokens with a different `tenant_id` or `sub` cannot
 see each other's sessions.
 
 ### 5.8 Close
@@ -306,7 +311,7 @@ see each other's sessions.
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" \
   -X DELETE "http://localhost:8080/v1/sessions/$SESSION" \
-  -H "X-Caller-Id: $CALLER"
+  -H "Authorization: Bearer $TOKEN"
 # -> 204
 ```
 
@@ -320,7 +325,7 @@ For "open → navigate → screenshot → close" in a single request:
 
 ```bash
 curl -s -X POST http://localhost:8080/v1/capture \
-  -H "X-Caller-Id: $CALLER" \
+  -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' \
   -d '{
     "url":"https://example.com",
@@ -335,7 +340,7 @@ download the PNG bytes:
 
 ```bash
 curl -s "http://localhost:8080/v1/capture/<capture_id>/screenshot" \
-  -H "X-Caller-Id: $CALLER" --output /tmp/capture.png
+  -H "Authorization: Bearer $TOKEN" --output /tmp/capture.png
 ```
 
 With `encoding: "BASE64"` the bytes are inlined in the JSON.
@@ -344,7 +349,7 @@ With `encoding: "BASE64"` the bytes are inlined in the JSON.
 
 The WebSocket is the primary interaction channel for stateful, multi-step
 flows. URL: `ws://localhost:8080/v1/ws/sessions`. The handshake requires the
-same `X-Caller-Id` header.
+same token, passed in the subprotocols `bearer, <jwt>`.
 
 Frames are JSON of shape:
 
@@ -366,7 +371,7 @@ Available ops (mirrors the REST surface): `session.create`, `session.attach`,
 ### Quick smoke test with `websocat`
 
 ```bash
-websocat -H 'X-Caller-Id: me' ws://localhost:8080/v1/ws/sessions
+websocat --protocol "bearer, $TOKEN" ws://localhost:8080/v1/ws/sessions
 ```
 
 Then paste:
@@ -419,17 +424,20 @@ open api/target/site/jacoco/index.html
 
 ## 10. Troubleshooting
 
+Every error code is listed in the [error reference](errors.md).
+
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| `400 caller_unidentified` | Missing or blank `X-Caller-Id` | Add the header. |
-| `403 session_forbidden` | Different caller is hitting another caller's session | Use the same `X-Caller-Id` that created the session. |
+| `401 unauthenticated` | Missing, expired or invalid token | Send a current token from the configured issuer and audience. |
+| `401 missing_tenant_claim` | The token has no `tenant_id` claim | Have your identity provider add it. |
+| `403 session_forbidden` | Different caller is hitting another caller's session | Use a token for the caller that created the session. |
 | `404 session_not_found` | Session was closed or never existed | Open a new one. |
 | `410 session_expired` | Idle (5 min) or absolute (30 min) TTL fired, within the last hour | Open a new one. |
 | `429 session_cap_exceeded` on `POST /v1/sessions` or `/v1/capture` | A [session limit](capacity.md#session-limits) is reached; for desktop sessions it is at most the replicas' total capacity | Close a session, or add replicas to `SELENIUM_GRID_URLS`. |
 | `502 upstream_unavailable` on `POST /v1/sessions` | Selenium hub not reachable | `curl http://localhost:4444/status`; check the `selenium-chrome` container. |
 | `readyz` returns 503 | Postgres or Selenium probe failed | Inspect the JSON body — it names the failing dependency. |
 | App fails to boot with `password authentication failed` / `Connection refused` on `:5432` | Postgres is on host `:5433` from compose, but the app's default is `:5432` | Set `DATABASE_URL=jdbc:postgresql://localhost:5433/browser_service` (see § 3.A). |
-| WebSocket handshake closed immediately | Missing `X-Caller-Id` header on the upgrade | Pass it via `-H` to `websocat`. |
+| WebSocket handshake closed immediately | No usable token on the upgrade | Pass `--protocol "bearer, $TOKEN"` to `websocat`. |
 
 To watch what the browser is actually doing, leave the noVNC tab from § 2
 open at `http://localhost:7900` while you run the requests.

@@ -31,6 +31,8 @@ A failed command has `ok` set to `false` and an `error`:
 {"type":"response","id":"1","ok":false,"error":{"code":"session_not_bound","message":"...","request_id":"..."}}
 ```
 
+The codes are listed in the [error reference](errors.md).
+
 A screenshot is not sent as a `response` frame. It arrives as a `binary-header` text frame
 followed at once by one binary frame holding the raw PNG bytes (not base64). `length` and
 `sha256` describe those bytes. A PNG over the server's frame limit is answered with a
