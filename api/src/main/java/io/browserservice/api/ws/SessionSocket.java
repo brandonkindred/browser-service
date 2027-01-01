@@ -5,6 +5,7 @@ import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.ErrorDetail;
+import io.browserservice.api.error.CallerUnidentifiedException;
 import io.browserservice.api.error.CommandQueueFullException;
 import io.browserservice.api.error.ErrorCode;
 import io.browserservice.api.error.ErrorMapper;
@@ -12,6 +13,7 @@ import io.browserservice.api.error.RequestIdFilter;
 import io.browserservice.api.error.ScreenshotTooLargeException;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.UnknownFrameTypeException;
+import io.browserservice.api.session.CallerClaims;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.ws.dto.BinaryHeaderFrame;
 import io.browserservice.api.ws.dto.CommandFrame;
@@ -118,13 +120,9 @@ public class SessionSocket {
     CallerId caller;
     try {
       JsonWebToken jwt = jwtParser.parse(token);
-      Object tenantClaim = jwt.getClaim("tenant_id");
-      if (!(tenantClaim instanceof String tenant)) {
-        throw new IllegalArgumentException("tenant_id claim is not a string");
-      }
-      caller = CallerId.of(tenant, jwt.getSubject());
+      caller = CallerClaims.callerOf(jwt);
       this.tokenId = jwt.getTokenID();
-    } catch (ParseException | IllegalArgumentException e) {
+    } catch (ParseException | CallerUnidentifiedException e) {
       // Should be unreachable: CallerIdUpgradeCheck rejected the upgrade if
       // either the JWT was invalid or the required claims were missing. Treat
       // a reachable failure here as defence-in-depth and close with 4401.

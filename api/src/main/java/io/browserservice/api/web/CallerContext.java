@@ -1,7 +1,7 @@
 package io.browserservice.api.web;
 
 import io.browserservice.api.error.CallerUnidentifiedException;
-import io.browserservice.api.error.ErrorCode;
+import io.browserservice.api.session.CallerClaims;
 import io.browserservice.api.session.CallerId;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.context.RequestScoped;
@@ -47,23 +47,6 @@ public class CallerContext {
     if (identity == null || identity.isAnonymous()) {
       throw new CallerUnidentifiedException("authentication required");
     }
-    String subject = token.getSubject();
-    if (subject == null || subject.isBlank()) {
-      throw new CallerUnidentifiedException(
-          ErrorCode.MISSING_SUBJECT_CLAIM, "sub claim is missing");
-    }
-    // JsonWebToken.getClaim returns Object — guard against an attacker (or a misconfigured IdP)
-    // shipping `tenant_id` as a number/array/object, which would otherwise throw
-    // ClassCastException at the implicit assignment and surface as a 500.
-    Object tenantClaim = token.getClaim("tenant_id");
-    if (!(tenantClaim instanceof String tenantId) || tenantId.isBlank()) {
-      throw new CallerUnidentifiedException(
-          ErrorCode.MISSING_TENANT_CLAIM, "tenant_id claim is missing or not a string");
-    }
-    try {
-      return CallerId.of(tenantId, subject);
-    } catch (IllegalArgumentException e) {
-      throw new CallerUnidentifiedException(ErrorCode.INVALID_CLAIMS, e.getMessage(), e);
-    }
+    return CallerClaims.callerOf(token);
   }
 }
