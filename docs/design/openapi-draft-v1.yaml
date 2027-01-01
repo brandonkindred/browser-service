@@ -394,8 +394,7 @@ paths:
         Maps `mode` to an engine scroll method:
         - `to_top` → `Browser.scrollToTopOfPage`
         - `to_bottom` → `Browser.scrollToBottomOfPage`
-        - `to_element` → `Browser.scrollToElement(xpath, WebElement)` (uses xpath hints for nav/header)
-        - `to_element_centered` → `Browser.scrollToElementCentered(WebElement)`
+        - `to_element`, `to_element_centered` → `DriverOps.scrollToElement(WebElement)` (centered)
         - `down_percent` → `Browser.scrollDownPercent(percent)`
         - `down_full` → `Browser.scrollDownFull`
 

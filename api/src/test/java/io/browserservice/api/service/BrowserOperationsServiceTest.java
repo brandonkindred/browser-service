@@ -399,7 +399,8 @@ class BrowserOperationsServiceTest {
 
     assertThatThrownBy(
             () -> service.scroll(id, ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT, null, null)))
-        .isInstanceOf(ValidationFailedException.class);
+        .isInstanceOf(ValidationFailedException.class)
+        .hasMessage("element_handle is required for TO_ELEMENT");
   }
 
   @Test
@@ -460,11 +461,11 @@ class BrowserOperationsServiceTest {
 
     service.scroll(
         handle.id(), ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT_CENTERED, elHandle, null));
-    verify(browser).scrollToElementCentered(element);
+    verify(browser).scrollToElement(element);
   }
 
   @Test
-  void scrollToElementCenteredOnMobileFallsBackToScrollToElement() {
+  void scrollToElementCenteredOnMobile() {
     MobileDevice device = mock(MobileDevice.class);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
@@ -498,7 +499,8 @@ class BrowserOperationsServiceTest {
             () ->
                 service.scroll(
                     id, ALICE, new ScrollRequest(ScrollMode.TO_ELEMENT_CENTERED, "", null)))
-        .isInstanceOf(ValidationFailedException.class);
+        .isInstanceOf(ValidationFailedException.class)
+        .hasMessage("element_handle is required for TO_ELEMENT_CENTERED");
   }
 
   @Test

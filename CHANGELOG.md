@@ -6,6 +6,9 @@ Changes that clients or operators can notice.
 
 - The OpenAPI spec documents the errors that each `/v1` operation can return, and each error response
   names its error codes.
+- `Browser.scrollToElementCentered` is removed from the engine JAR. Call `scrollToElement(element)`,
+  which centers the element the same way. The `TO_ELEMENT` and `TO_ELEMENT_CENTERED` scroll modes
+  are unchanged.
 - One reaper now expires `/v1` and `/wd/hub` sessions. A session is no longer closed as idle while
   one of its commands is running, though its absolute limit still applies. `/wd/hub` sessions are
   swept every 10s (was 30s), count in `browserservice.sessions.reaped`, and log the same

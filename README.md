@@ -262,7 +262,7 @@ graph LR
 | `ActionFactory.execAction` | `POST /sessions/{id}/element/action` |
 | `MobileActionFactory` (touch) | `POST /sessions/{id}/element/touch` |
 | `removeElement` / `removeDriftChat` / `removeGDPRmodals` / `removeGDPR` | `POST /sessions/{id}/dom/remove` (preset + optional value) |
-| `scrollToTopOfPage` / `scrollToBottomOfPage` / `scrollToElement` / `scrollToElementCentered` / `scrollDownPercent` / `scrollDownFull` | `POST /sessions/{id}/scroll` (mode) |
+| `scrollToTopOfPage` / `scrollToBottomOfPage` / `scrollToElement` / `scrollDownPercent` / `scrollDownFull` | `POST /sessions/{id}/scroll` (mode) |
 | `getViewportScrollOffset` + `getViewportSize` | `GET /sessions/{id}/viewport` |
 | `moveMouseOutOfFrame` / `moveMouseToNonInteractive` | `POST /sessions/{id}/mouse/move` |
 | `isAlertPresent` | `GET /sessions/{id}/alert` |
