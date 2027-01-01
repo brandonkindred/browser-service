@@ -24,6 +24,9 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.SessionEnded;
+import io.browserservice.api.session.SessionEvents;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
@@ -45,6 +48,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
@@ -65,6 +69,7 @@ class WebDriverProxyRegistryTest {
           .getBytes(StandardCharsets.UTF_8);
 
   private final List<String> events = new CopyOnWriteArrayList<>();
+  private final List<SessionEnded> ended = new CopyOnWriteArrayList<>();
   private final ContainerRequestContext request = mock(ContainerRequestContext.class);
   private WebDriverProxyLeaseTest.Replica replica;
   private EngineProperties props;
@@ -82,6 +87,7 @@ class WebDriverProxyRegistryTest {
 
   private void start(int idleTtlSeconds, int absoluteTtlSeconds) {
     events.clear();
+    ended.clear();
     props =
         new EngineProperties(
             new EngineProperties.SessionProps(idleTtlSeconds, absoluteTtlSeconds, PERMITS, 1000),
@@ -98,7 +104,8 @@ class WebDriverProxyRegistryTest {
             TestSessions.gridLauncher(
                 props, registry, new GridPool(props, PERMITS, new SimpleMeterRegistry())),
             mock(NavigationPolicy.class),
-            SeleniumCredentials.none());
+            SeleniumCredentials.none(),
+            new SessionEvents(List.of(ended::add)));
 
     SessionAudit audit = mock(SessionAudit.class);
     doAnswer(
@@ -527,5 +534,92 @@ class WebDriverProxyRegistryTest {
     } catch (InterruptedException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  private void assertEndedOnce(String id, SessionEnded.Reason reason) {
+    assertThat(ended)
+        .singleElement()
+        .satisfies(
+            event -> {
+              assertThat(event.kind()).isEqualTo(SessionKind.WD_HUB);
+              assertThat(event.id()).isEqualTo(rowId(id));
+              assertThat(event.session().sessionId()).isEqualTo(id);
+              assertThat(event.session().owner()).isEqualTo(ALICE);
+              assertThat(event.reason()).isEqualTo(reason);
+            });
+  }
+
+  @Test
+  void clientQuitPublishesOneEvent() {
+    String id = create();
+
+    delete(id);
+    sweep();
+
+    assertEndedOnce(id, SessionEnded.Reason.CLIENT_CLOSED);
+  }
+
+  @Test
+  void idleExpiryPublishesOneEvent() {
+    String id = create();
+
+    sweep();
+    sweep();
+
+    assertEndedOnce(id, SessionEnded.Reason.IDLE);
+  }
+
+  @Test
+  void absoluteExpiryPublishesOneEvent() throws InterruptedException {
+    start(60, 1);
+    String id = create();
+    Thread.sleep(1100);
+
+    sweep();
+
+    assertEndedOnce(id, SessionEnded.Reason.ABSOLUTE);
+  }
+
+  @Test
+  void unconfirmedDeletePublishesNothing() {
+    String id = create();
+    replica.deleteStatus = 500;
+
+    delete(id);
+    sweep();
+    assertThat(ended).isEmpty();
+
+    replica.deleteStatus = 200;
+    sweep();
+    assertEndedOnce(id, SessionEnded.Reason.IDLE);
+  }
+
+  // The reaper's delete is still in flight when the client's quit is confirmed.
+  @Test
+  void clientQuitThatRacesTheReaperPublishesOneEvent() throws Exception {
+    String id = create();
+    CountDownLatch reaping = new CountDownLatch(1);
+    CountDownLatch answer = new CountDownLatch(1);
+    AtomicBoolean first = new AtomicBoolean(true);
+    replica.onDelete =
+        () -> {
+          if (first.getAndSet(false)) {
+            reaping.countDown();
+            await(answer);
+          }
+        };
+
+    try (ExecutorService executor = Executors.newSingleThreadExecutor()) {
+      final Future<?> reaper = executor.submit(this::sweep);
+      await(reaping);
+      // The resource hides a claimed session, so this goes to the session that was found before.
+      WebDriverSession session = (WebDriverSession) registry.snapshotAll().get(0);
+      registry.unclaim(session);
+      delete(id);
+      answer.countDown();
+      reaper.get(10, TimeUnit.SECONDS);
+    }
+
+    assertEndedOnce(id, SessionEnded.Reason.CLIENT_CLOSED);
   }
 }
