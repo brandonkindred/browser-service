@@ -1,7 +1,6 @@
 package io.browserservice.api.ws;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.context.CallContext;
@@ -243,7 +242,6 @@ public class SessionSocket {
       writeFrame(conn, ResponseFrame.failure(cmdId, m.body()));
     } finally {
       CallContext.close();
-      AuditContext.clear();
     }
   }
 

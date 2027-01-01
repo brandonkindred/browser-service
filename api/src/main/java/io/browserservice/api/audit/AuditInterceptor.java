@@ -1,5 +1,6 @@
 package io.browserservice.api.audit;
 
+import io.browserservice.api.context.CallContext;
 import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.NavigateRequest;
 import io.browserservice.api.dto.NavigateResponse;
@@ -42,7 +43,7 @@ public class AuditInterceptor {
     Target target = Target.of(context.getParameters());
     // Only the owner's events may read or change the URL the session remembers.
     SessionRecord session = lookUpOwned(target);
-    AuditContext.takeUrl();
+    CallContext.takePageUrl();
 
     Object result;
     try {
@@ -72,7 +73,7 @@ public class AuditInterceptor {
   // The URL asked for, else the one seen under the session lock, else (never locked) the current
   // one.
   private String urlFor(Target target, SessionRecord session) {
-    String observed = AuditContext.takeUrl();
+    String observed = CallContext.takePageUrl();
     if (target.url != null || session == null) {
       return target.url;
     }

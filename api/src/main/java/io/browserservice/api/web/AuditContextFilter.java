@@ -1,6 +1,5 @@
 package io.browserservice.api.web;
 
-import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.context.CallContext;
 import io.browserservice.api.session.CallerId;
@@ -12,8 +11,6 @@ import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ContainerRequestFilter;
-import jakarta.ws.rs.container.ContainerResponseContext;
-import jakarta.ws.rs.container.ContainerResponseFilter;
 import jakarta.ws.rs.core.Context;
 import jakarta.ws.rs.ext.Provider;
 import org.eclipse.microprofile.jwt.JsonWebToken;
@@ -24,7 +21,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  */
 @Provider
 @Priority(Priorities.AUTHORIZATION)
-public class AuditContextFilter implements ContainerRequestFilter, ContainerResponseFilter {
+public class AuditContextFilter implements ContainerRequestFilter {
 
   private final ClientAddress clientAddress;
   private final Instance<JsonWebToken> token;
@@ -56,11 +53,6 @@ public class AuditContextFilter implements ContainerRequestFilter, ContainerResp
                 token.get().getTokenID(),
                 clientAddress.resolve(forwardedFor, peer),
                 forwardedFor));
-  }
-
-  @Override
-  public void filter(ContainerRequestContext request, ContainerResponseContext response) {
-    AuditContext.clear();
   }
 
   // Both kinds of caller have been checked by now; other paths have none.
