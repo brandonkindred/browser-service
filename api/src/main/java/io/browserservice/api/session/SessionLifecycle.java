@@ -8,13 +8,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Starts and ends {@code /v1} sessions, keeping the {@link SessionStore} and this pod's {@link
  * SessionRegistry} in step. The store decides who closed a session; the driver is closed after,
  * with no lock held on the store.
  *
- * <p>Every end is published once, as a {@link SessionEnded}, after the browser has been quit.
+ * <p>Every end is published once, as a {@link SessionEnded}, after the browser has been quit. Where
+ * closes of one session overlap, the caller that took the record need not be the one quitting the
+ * browser, so the event is published by whichever of them finishes last.
  */
 @SuppressFBWarnings(
     value = "EI_EXPOSE_REP2",
@@ -26,8 +29,8 @@ public class SessionLifecycle {
   private final SessionRegistry registry;
   private final SessionEvents events;
 
-  // How many closes of each session are under way, so that none of them is taken for an orphan.
-  private final ConcurrentMap<UUID, Integer> ending = new ConcurrentHashMap<>();
+  // The closes under way for each session.
+  private final ConcurrentMap<UUID, Ending> ending = new ConcurrentHashMap<>();
 
   /** Creates the lifecycle over this pod's store and registry. */
   public SessionLifecycle(SessionStore store, SessionRegistry registry, SessionEvents events) {
@@ -64,8 +67,7 @@ public class SessionLifecycle {
         // Even if the store failed or had lost the record: nothing else will quit the browser.
         registry.remove(id);
       } finally {
-        end(id);
-        closed.ifPresent(session -> publish(session, reason));
+        end(id, closed.map(session -> new Pending(session, reason)).orElse(null));
       }
     }
   }
@@ -86,14 +88,7 @@ public class SessionLifecycle {
       try {
         expired.ifPresent(session -> registry.remove(id));
       } finally {
-        end(id);
-        expired.ifPresent(
-            session ->
-                publish(
-                    session,
-                    session.expiryReason(now, commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
-                        ? SessionEnded.Reason.ABSOLUTE
-                        : SessionEnded.Reason.IDLE));
+        end(id, expired.map(session -> expiry(session, now, commandRunning)).orElse(null));
       }
     }
   }
@@ -116,15 +111,43 @@ public class SessionLifecycle {
     return true;
   }
 
-  private void publish(SessionRecord session, SessionEnded.Reason reason) {
-    events.publish(new SessionEnded(SessionKind.V1, session.id(), session, reason, Instant.now()));
+  private static Pending expiry(SessionRecord session, Instant now, boolean commandRunning) {
+    return new Pending(
+        session,
+        session.expiryReason(now, commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
+            ? SessionEnded.Reason.ABSOLUTE
+            : SessionEnded.Reason.IDLE);
   }
 
   private void begin(UUID id) {
-    ending.merge(id, 1, Integer::sum);
+    ending.merge(id, new Ending(1, null), (current, one) -> current.joined());
   }
 
-  private void end(UUID id) {
-    ending.computeIfPresent(id, (key, count) -> count == 1 ? null : count - 1);
+  // taken is what to publish, if this close took the record.
+  private void end(UUID id, Pending taken) {
+    AtomicReference<Pending> due = new AtomicReference<>();
+    ending.computeIfPresent(
+        id,
+        (key, current) -> {
+          Pending pending = taken == null ? current.pending() : taken;
+          if (current.closes() > 1) {
+            return new Ending(current.closes() - 1, pending);
+          }
+          due.set(pending);
+          return null;
+        });
+    Pending last = due.get();
+    if (last != null) {
+      events.publish(
+          new SessionEnded(SessionKind.V1, id, last.session(), last.reason(), Instant.now()));
+    }
   }
+
+  private record Ending(int closes, Pending pending) {
+    Ending joined() {
+      return new Ending(closes + 1, pending);
+    }
+  }
+
+  private record Pending(SessionRecord session, SessionEnded.Reason reason) {}
 }

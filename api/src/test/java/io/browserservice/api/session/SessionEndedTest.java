@@ -14,6 +14,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
@@ -134,6 +140,48 @@ class SessionEndedTest {
         .close(handle.id());
 
     lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
+
+    assertPublishedOnce(handle, SessionEnded.Reason.CLIENT_CLOSED);
+  }
+
+  // One close takes the record, while another finds none and is the one that quits the browser.
+  @Test
+  void nothingIsPublishedUntilTheOverlappingCloseHasQuitTheBrowser() throws Exception {
+    SessionHandle handle = open();
+    CountDownLatch quitting = new CountDownLatch(1);
+    CountDownLatch quit = new CountDownLatch(1);
+    doAnswer(
+            call -> {
+              quitting.countDown();
+              assertThat(quit.await(10, TimeUnit.SECONDS)).isTrue();
+              return null;
+            })
+        .when(browser)
+        .close();
+
+    try (ExecutorService other = Executors.newSingleThreadExecutor()) {
+      List<Future<?>> second = new ArrayList<>();
+      doAnswer(
+              call -> {
+                Object closed = call.callRealMethod();
+                if (((Optional<?>) closed).isPresent()) {
+                  second.add(
+                      other.submit(
+                          () ->
+                              lifecycle.close(handle.id(), SessionEnded.Reason.CAPTURE_FINISHED)));
+                  assertThat(quitting.await(10, TimeUnit.SECONDS)).isTrue();
+                }
+                return closed;
+              })
+          .when(store)
+          .close(handle.id());
+
+      lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
+      assertThat(published).isEmpty();
+
+      quit.countDown();
+      second.get(0).get(10, TimeUnit.SECONDS);
+    }
 
     assertPublishedOnce(handle, SessionEnded.Reason.CLIENT_CLOSED);
   }
