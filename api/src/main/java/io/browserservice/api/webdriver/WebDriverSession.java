@@ -3,6 +3,7 @@ package io.browserservice.api.webdriver;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.SessionDeadlines;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -145,30 +146,29 @@ public final class WebDriverSession implements ProxySession {
     return absoluteLimit;
   }
 
+  private SessionDeadlines deadlines() {
+    return new SessionDeadlines(created, lastUsed, idleLimit, absoluteLimit);
+  }
+
   /** The earlier of the idle and absolute deadlines. */
   @Override
   public Instant expiresAt() {
-    Instant idleExpiry = lastUsed.plus(idleLimit);
-    Instant absoluteExpiry = created.plus(absoluteLimit);
-    return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
+    return deadlines().expiresAt();
   }
 
   @Override
   public boolean isPastAbsoluteLimit(Instant now) {
-    return now.isAfter(created.plus(absoluteLimit));
+    return deadlines().isPastAbsoluteLimit(now);
   }
 
   @Override
   public boolean isExpired(Instant now) {
-    return now.isAfter(expiresAt());
+    return deadlines().isExpired(now);
   }
 
-  // The deadline that passed first, which is the one expiresAt() names.
   @Override
   public ExpiryReason expiryReason() {
-    return expiresAt().equals(created.plus(absoluteLimit))
-        ? ExpiryReason.ABSOLUTE
-        : ExpiryReason.IDLE;
+    return deadlines().expiryReason();
   }
 
   @Override

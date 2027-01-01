@@ -99,8 +99,7 @@ public class InMemorySessionStore implements SessionStore {
         s -> s.isExpired(now),
         s ->
             expired.remember(
-                id,
-                new SessionLookup.Expired(s.owner(), s.expiryReason(now, commandRunning), now)));
+                id, new SessionLookup.Expired(s.owner(), s.expiryReason(commandRunning), now)));
   }
 
   private Optional<SessionRecord> update(UUID id, UnaryOperator<SessionRecord> change) {
