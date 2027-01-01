@@ -43,6 +43,8 @@ followed at once by one binary frame holding the raw PNG bytes (not base64). `le
 - A connection is bound to at most one session, by `session.create` or `session.attach`. Both
   answer `already_bound` on a bound connection. Operations that need a session act on the
   bound one and answer `session_not_bound` without it.
+- When the bound session ends any other way (a time limit, REST, another connection), the
+  connection is unbound without notice, and `session.create` and `session.attach` work again.
 - Using another caller's session closes the connection with code 4403 and no response frame.
 - The server also sends unsolicited frames of type `event`.
 - Fields whose value is `null` are left out of responses. Unknown `params` fields are ignored.

@@ -8,8 +8,8 @@ import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Per-WebSocket-connection state held by the {@link SessionSocket} bean for the lifetime of one
- * Quarkus {@code @SessionScoped} WS connection. Mutations to {@link #boundSessionId} happen on the
- * per-connection command executor.
+ * Quarkus {@code @SessionScoped} WS connection. The connection's commands bind {@link
+ * #boundSessionId}; whichever thread ends the session may unbind it.
  *
  * <p>Holds the Quarkus connection id ({@link #wsConnectionId}) rather than a reference to the
  * injected {@code WebSocketConnection} proxy: that proxy resolves through the
@@ -79,12 +79,15 @@ public final class WsConnectionState {
     return boundSessionId;
   }
 
-  public void bind(UUID sessionId) {
+  public synchronized void bind(UUID sessionId) {
     this.boundSessionId = sessionId;
   }
 
-  public void unbind() {
-    this.boundSessionId = null;
+  /** Unbinds the connection only if it is still bound to {@code sessionId}. */
+  public synchronized void unbind(UUID sessionId) {
+    if (sessionId.equals(boundSessionId)) {
+      this.boundSessionId = null;
+    }
   }
 
   public void touchActivity() {
