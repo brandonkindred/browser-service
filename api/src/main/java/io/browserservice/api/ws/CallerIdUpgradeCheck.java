@@ -1,6 +1,7 @@
 package io.browserservice.api.ws;
 
-import io.browserservice.api.session.CallerId;
+import io.browserservice.api.error.CallerUnidentifiedException;
+import io.browserservice.api.session.CallerClaims;
 import io.quarkus.websockets.next.HttpUpgradeCheck;
 import io.smallrye.jwt.auth.principal.JWTParser;
 import io.smallrye.jwt.auth.principal.ParseException;
@@ -23,7 +24,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  * <p>The token is validated with smallrye-jwt's {@link JWTParser}, configured to use the same
  * issuer/audience/JWKS as {@code quarkus-oidc} (see {@code mp.jwt.*} in application.yaml). On
  * success the upgrade is permitted; {@link SessionSocket#onOpen()} re-parses the same token to
- * derive the {@code CallerId}, which is cheap because the JWKS is cached.
+ * derive the caller, which is cheap because the JWKS is cached.
  */
 @ApplicationScoped
 public class CallerIdUpgradeCheck implements HttpUpgradeCheck {
@@ -51,20 +52,8 @@ public class CallerIdUpgradeCheck implements HttpUpgradeCheck {
     }
     try {
       JsonWebToken parsed = jwtParser.parse(token);
-      // tenant_id claim must be a non-blank string — defend against a number/array/object value
-      // that would otherwise throw ClassCastException at the implicit assignment and surface as a
-      // 500 from the upgrade pipeline.
-      Object tenantClaim = parsed.getClaim("tenant_id");
-      if (!(tenantClaim instanceof String tenant)) {
-        return CheckResult.rejectUpgrade(401);
-      }
-      // Reuse CallerId.of so the upgrade check rejects with 401 the same tokens the REST path
-      // would reject. Without this, claims that pass the simple presence check but fail the
-      // length / ASCII / no-colon rules in CallerId.of would let the WS upgrade complete and
-      // then close 4401 in SessionSocket.onOpen — clients would see a successful handshake
-      // followed by an immediate close instead of the documented 401 upgrade rejection.
-      CallerId.of(tenant, parsed.getSubject());
-    } catch (ParseException | IllegalArgumentException e) {
+      CallerClaims.callerOf(parsed);
+    } catch (ParseException | CallerUnidentifiedException e) {
       return CheckResult.rejectUpgrade(401);
     }
     // Echo the negotiated subprotocol back to the client so the WebSocket handshake completes
