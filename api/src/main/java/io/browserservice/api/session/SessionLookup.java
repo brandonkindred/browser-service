@@ -1,5 +1,6 @@
 package io.browserservice.api.session;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -36,6 +37,23 @@ public sealed interface SessionLookup {
     }
   }
 
-  /** No pod has an open session with this id. */
+  /** No pod has an open session with this id, and none is remembered as expired. */
   record Missing() implements SessionLookup {}
+
+  /**
+   * The session is gone because a time limit passed. Stores remember this for a limited time and
+   * for a limited number of sessions, after which the id is {@link Missing}.
+   *
+   * @param owner whose session it was
+   * @param reason which time limit passed
+   * @param at when it was removed
+   */
+  record Expired(CallerId owner, SessionRecord.ExpiryReason reason, Instant at)
+      implements SessionLookup {
+    public Expired {
+      Objects.requireNonNull(owner, "owner");
+      Objects.requireNonNull(reason, "reason");
+      Objects.requireNonNull(at, "at");
+    }
+  }
 }

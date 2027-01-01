@@ -82,7 +82,7 @@ public class SessionLifecycle {
     Optional<SessionRecord> expired = Optional.empty();
     begin(id);
     try {
-      expired = store.closeIfExpired(id, now);
+      expired = store.closeIfExpired(id, now, commandRunning);
       return expired;
     } finally {
       try {
@@ -101,9 +101,7 @@ public class SessionLifecycle {
    */
   public boolean discardOrphan(UUID id) {
     // The lookup goes first: a close that took the record is counted until its browser is gone.
-    if (!(store.lookup(id) instanceof SessionLookup.Missing)
-        || ending.containsKey(id)
-        || !registry.remove(id)) {
+    if (store.lookup(id).found().isPresent() || ending.containsKey(id) || !registry.remove(id)) {
       return false;
     }
     events.publish(

@@ -2,6 +2,7 @@ package io.browserservice.api.session;
 
 import io.quarkus.arc.DefaultBean;
 import jakarta.inject.Singleton;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -9,6 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -22,16 +24,21 @@ public class InMemorySessionStore implements SessionStore {
 
   private final String pod;
   private final ConcurrentMap<UUID, Entry> sessions;
+  private final ExpiredSessions expired;
 
   /** An empty store for this process. */
   public InMemorySessionStore() {
-    this(UUID.randomUUID().toString(), new ConcurrentHashMap<>());
+    this(
+        UUID.randomUUID().toString(),
+        new ConcurrentHashMap<>(),
+        new ExpiredSessions(Clock.systemUTC()));
   }
 
-  // Instances that share a map stand in for pods that share a remote store, in tests.
-  InMemorySessionStore(String pod, ConcurrentMap<UUID, Entry> sessions) {
+  // Instances that share these stand in for pods that share a remote store, in tests.
+  InMemorySessionStore(String pod, ConcurrentMap<UUID, Entry> sessions, ExpiredSessions expired) {
     this.pod = pod;
     this.sessions = sessions;
+    this.expired = expired;
   }
 
   @Override
@@ -50,7 +57,7 @@ public class InMemorySessionStore implements SessionStore {
   public SessionLookup lookup(UUID id) {
     Entry entry = sessions.get(id);
     if (entry == null) {
-      return new SessionLookup.Missing();
+      return expired.lookup(id);
     }
     return entry.pod().equals(pod)
         ? new SessionLookup.Held(entry.session())
@@ -82,12 +89,18 @@ public class InMemorySessionStore implements SessionStore {
 
   @Override
   public Optional<SessionRecord> close(UUID id) {
-    return removeIf(id, s -> true);
+    return removeIf(id, s -> true, s -> {});
   }
 
   @Override
-  public Optional<SessionRecord> closeIfExpired(UUID id, Instant now) {
-    return removeIf(id, s -> s.isExpired(now));
+  public Optional<SessionRecord> closeIfExpired(UUID id, Instant now, boolean commandRunning) {
+    return removeIf(
+        id,
+        s -> s.isExpired(now),
+        s ->
+            expired.remember(
+                id,
+                new SessionLookup.Expired(s.owner(), s.expiryReason(now, commandRunning), now)));
   }
 
   private Optional<SessionRecord> update(UUID id, UnaryOperator<SessionRecord> change) {
@@ -97,12 +110,15 @@ public class InMemorySessionStore implements SessionStore {
     return Optional.ofNullable(updated).filter(e -> e.pod().equals(pod)).map(Entry::session);
   }
 
-  private Optional<SessionRecord> removeIf(UUID id, Predicate<SessionRecord> condition) {
+  // beforeRemoval runs while the record is still there, so no lookup finds neither.
+  private Optional<SessionRecord> removeIf(
+      UUID id, Predicate<SessionRecord> condition, Consumer<SessionRecord> beforeRemoval) {
     AtomicReference<SessionRecord> removed = new AtomicReference<>();
     sessions.computeIfPresent(
         id,
         (key, e) -> {
           if (e.pod().equals(pod) && condition.test(e.session())) {
+            beforeRemoval.accept(e.session());
             removed.set(e.session());
             return null;
           }
