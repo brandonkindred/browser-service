@@ -1,6 +1,8 @@
 package io.browserservice.api.service;
 
+import com.looksee.browser.DesktopDriver;
 import com.looksee.browser.ScreenshotPng;
+import com.looksee.browser.TouchDriver;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
 import io.browserservice.api.dto.ElementActionRequest;
@@ -9,8 +11,6 @@ import io.browserservice.api.dto.ElementStateResponse;
 import io.browserservice.api.dto.ElementTouchRequest;
 import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.dto.Rect;
-import io.browserservice.api.error.DesktopSessionRequiredException;
-import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
@@ -26,13 +26,10 @@ import org.openqa.selenium.WebElement;
 @Singleton
 public class ElementOperationsService {
 
-  private final SessionService sessionService;
   private final SessionExecutor executor;
   private final ScreenshotRenderer renderer;
 
-  public ElementOperationsService(
-      SessionService sessionService, SessionExecutor executor, ScreenshotRenderer renderer) {
-    this.sessionService = sessionService;
+  public ElementOperationsService(SessionExecutor executor, ScreenshotRenderer renderer) {
     this.executor = executor;
     this.renderer = renderer;
   }
@@ -64,34 +61,29 @@ public class ElementOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "element.action")
   public void action(UUID sessionId, CallerId caller, ElementActionRequest req) {
-    // Checked before the executor so a wrong session type is reported without waiting on the lock.
-    if (sessionService.requireOwner(sessionId, caller).mobile()) {
-      throw new DesktopSessionRequiredException();
-    }
     executor.runVoid(
         sessionId,
         caller,
         Policy.INTERACTIVE,
-        h -> {
-          DriverBinding binding = h.binding();
-          WebElement element = binding.elements().get(req.elementHandle());
-          binding.asBrowser().performAction(element, req.input(), req.action());
+        DesktopDriver.class,
+        () -> {},
+        (h, driver) -> {
+          WebElement element = h.binding().elements().get(req.elementHandle());
+          driver.performAction(element, req.input(), req.action());
         });
   }
 
   @Audited(value = AuditType.DOM_ACTION, action = "touch.tap")
   public void touch(UUID sessionId, CallerId caller, ElementTouchRequest req) {
-    if (!sessionService.requireOwner(sessionId, caller).mobile()) {
-      throw new MobileSessionRequiredException();
-    }
     executor.runVoid(
         sessionId,
         caller,
         Policy.INTERACTIVE,
-        h -> {
-          DriverBinding binding = h.binding();
-          WebElement element = binding.elements().get(req.elementHandle());
-          binding.asMobileDevice().performTouch(element, req.input(), req.action());
+        TouchDriver.class,
+        () -> {},
+        (h, driver) -> {
+          WebElement element = h.binding().elements().get(req.elementHandle());
+          driver.performTouch(element, req.input(), req.action());
         });
   }
 

@@ -1,6 +1,10 @@
 package io.browserservice.api.service;
 
+import com.looksee.browser.DriverOps;
+import com.looksee.browser.TouchDriver;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
+import io.browserservice.api.error.DesktopSessionRequiredException;
+import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionHeldElsewhereException;
 import io.browserservice.api.error.SessionNotFoundException;
@@ -16,8 +20,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * The one place that defines how a command runs against an existing session: owner check, session
- * lock, circuit breaker, bulkhead, then the work.
+ * The one place that defines how a command runs against an existing session: owner check, check of
+ * what the driver supports, session lock, circuit breaker, bulkhead, then the work.
  *
  * <p>The lock is taken before the breaker and bulkhead on purpose. A command queued behind another
  * command on the same session then holds no bulkhead slot, so flooding one session cannot starve
@@ -38,6 +42,13 @@ public class SessionExecutor {
     INTERACTIVE,
     /** Slow full-page captures, which must not take interactive slots. */
     CAPTURE
+  }
+
+  /** Work that needs a driver of type {@code D}. */
+  @FunctionalInterface
+  public interface DriverWork<D extends DriverOps> {
+    /** Runs the command on the session's driver. */
+    void execute(SessionHandle handle, D driver);
   }
 
   private final SessionStore store;
@@ -73,6 +84,38 @@ public class SessionExecutor {
           work.execute(h);
           return null;
         });
+  }
+
+  /**
+   * {@link #runVoid} for a command that only some drivers support. The session's driver must be a
+   * {@code needs}; that is checked after the owner and before the session lock, so the wrong kind
+   * of session is reported at once. {@code validate} checks the request, also before the lock.
+   */
+  public <D extends DriverOps> void runVoid(
+      UUID sessionId,
+      CallerId caller,
+      Policy policy,
+      Class<D> needs,
+      Runnable validate,
+      DriverWork<D> work) {
+    requireOwner(store, sessionId, caller);
+    SessionHandle handle = registry.get(sessionId);
+    DriverOps driver = handle.binding().ops();
+    if (!needs.isInstance(driver)) {
+      throw needs == TouchDriver.class
+          ? new MobileSessionRequiredException()
+          : new DesktopSessionRequiredException();
+    }
+    validate.run();
+    locks.doWithLock(
+        handle,
+        h ->
+            guarded(
+                policy,
+                () -> {
+                  work.execute(h, needs.cast(driver));
+                  return null;
+                }));
   }
 
   /**
