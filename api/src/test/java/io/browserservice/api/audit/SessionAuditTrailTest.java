@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
@@ -92,7 +93,8 @@ class SessionAuditTrailTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn(PAGE);
     SessionRecord record = newRecord();
-    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
+    SessionHandle handle =
+        new SessionHandle(record.id(), DriverFactory.StartedDriver.unleased(browser));
     registry.acquirePermit();
     lifecycle.open(record, handle);
     String session = "/v1/sessions/" + handle.id();
@@ -160,7 +162,8 @@ class SessionAuditTrailTest {
   void closingTwiceRecordsOneClose() {
     Browser browser = mock(Browser.class);
     SessionRecord record = newRecord();
-    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
+    SessionHandle handle =
+        new SessionHandle(record.id(), DriverFactory.StartedDriver.unleased(browser));
     registry.acquirePermit();
     lifecycle.open(record, handle);
 
@@ -178,7 +181,8 @@ class SessionAuditTrailTest {
     when(browser.getDriver()).thenReturn(mock(WebDriver.class));
     doThrow(new UnreachableBrowserException("gone")).when(browser).moveMouseOutOfFrame();
     SessionRecord record = newRecord();
-    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
+    SessionHandle handle =
+        new SessionHandle(record.id(), DriverFactory.StartedDriver.unleased(browser));
     registry.acquirePermit();
     lifecycle.open(record, handle);
     try {
@@ -211,7 +215,8 @@ class SessionAuditTrailTest {
         .when(browser)
         .navigateTo(anyString());
     SessionRecord record = newRecord();
-    SessionHandle handle = SessionHandle.desktop(record.id(), browser);
+    SessionHandle handle =
+        new SessionHandle(record.id(), DriverFactory.StartedDriver.unleased(browser));
     registry.acquirePermit();
     lifecycle.open(record, handle);
     String session = "/v1/sessions/" + handle.id();

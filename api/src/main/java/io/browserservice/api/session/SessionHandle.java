@@ -1,8 +1,5 @@
 package io.browserservice.api.session;
 
-import com.looksee.browser.Browser;
-import com.looksee.browser.DriverOps;
-import com.looksee.browser.MobileDevice;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -16,25 +13,10 @@ public final class SessionHandle implements ManagedSession {
   private final DriverBinding driverBinding;
   private final AtomicBoolean closed = new AtomicBoolean();
 
-  private SessionHandle(DriverBinding binding, UUID sessionId) {
-    this.sessionId = sessionId;
-    this.driverBinding = binding;
-  }
-
-  public static SessionHandle desktop(UUID id, Browser browser) {
-    return of(id, DriverFactory.StartedDriver.unleased(browser));
-  }
-
   /** A session for a started driver, which gives back its grid slot when it closes. */
-  public static SessionHandle of(UUID id, DriverFactory.StartedDriver started) {
-    DriverOps driver = started.driver();
-    Browser browser = driver instanceof Browser desktop ? desktop : null;
-    MobileDevice device = browser == null ? (MobileDevice) driver : null;
-    return new SessionHandle(new DriverBinding(id, browser, device, started::release), id);
-  }
-
-  public static SessionHandle mobile(UUID id, MobileDevice device) {
-    return new SessionHandle(new DriverBinding(id, null, device, () -> {}), id);
+  public SessionHandle(UUID id, DriverFactory.StartedDriver started) {
+    this.sessionId = id;
+    this.driverBinding = new DriverBinding(id, started.driver(), started::release);
   }
 
   /** The live driver, lock and element handles. */

@@ -245,7 +245,8 @@ class SessionRegistryTest {
   }
 
   private static SessionHandle newHandle() {
-    return SessionHandle.desktop(UUID.randomUUID(), mock(Browser.class));
+    return new SessionHandle(
+        UUID.randomUUID(), DriverFactory.StartedDriver.unleased(mock(Browser.class)));
   }
 
   private static EngineProperties props(int max) {

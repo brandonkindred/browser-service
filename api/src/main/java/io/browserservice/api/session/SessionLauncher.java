@@ -60,7 +60,7 @@ public class SessionLauncher {
       DriverFactory.StartedDriver driver = drivers.create(type);
       // The record is made once the driver is up, so starting it is not counted against it.
       SessionRecord session = SessionRecord.open(owner, type, idle, absoluteTtl);
-      handle = SessionHandle.of(session.id(), driver);
+      handle = new SessionHandle(session.id(), driver);
       beforeOpen.accept(session);
       lifecycle.open(session, handle);
       launched = true;

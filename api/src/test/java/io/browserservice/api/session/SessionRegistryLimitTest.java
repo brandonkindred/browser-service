@@ -62,7 +62,8 @@ class SessionRegistryLimitTest {
     SessionRegistry registry = registry(null, 1, false);
     UUID id = UUID.randomUUID();
     registry.acquirePermit(BrowserType.ANDROID);
-    registry.register(SessionHandle.mobile(id, mock(MobileDevice.class)));
+    registry.register(
+        new SessionHandle(id, DriverFactory.StartedDriver.unleased(mock(MobileDevice.class))));
 
     registry.remove(id);
 

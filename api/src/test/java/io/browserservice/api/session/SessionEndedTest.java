@@ -53,7 +53,8 @@ class SessionEndedTest {
 
   private SessionHandle open(Duration idle, Duration absolute) {
     SessionRecord session = SessionRecord.open(ALICE, BrowserType.CHROME, idle, absolute);
-    SessionHandle handle = SessionHandle.desktop(session.id(), browser);
+    SessionHandle handle =
+        new SessionHandle(session.id(), DriverFactory.StartedDriver.unleased(browser));
     registry.acquirePermit(BrowserType.CHROME);
     lifecycle.open(session, handle);
     return handle;

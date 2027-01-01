@@ -1,8 +1,6 @@
 package io.browserservice.api.session;
 
-import com.looksee.browser.Browser;
 import com.looksee.browser.DriverOps;
-import com.looksee.browser.MobileDevice;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
@@ -19,23 +17,16 @@ public final class DriverBinding {
   private static final Logger log = LoggerFactory.getLogger(DriverBinding.class);
 
   private final UUID sessionId;
-  private final Browser browser; // null iff mobile session
-  private final MobileDevice mobileDevice; // null iff desktop session
+  private final DriverOps driverOps;
   private final Runnable release; // gives back the grid slot, after the browser is quit
   private final ElementHandleRegistry elementRegistry = new ElementHandleRegistry();
   private final ReentrantLock sessionLock = new ReentrantLock();
   private final AtomicInteger commands = new AtomicInteger();
 
-  DriverBinding(UUID sessionId, Browser browser, MobileDevice mobileDevice, Runnable release) {
+  DriverBinding(UUID sessionId, DriverOps driver, Runnable release) {
     this.sessionId = sessionId;
-    this.browser = browser;
-    this.mobileDevice = mobileDevice;
+    this.driverOps = driver;
     this.release = release;
-  }
-
-  /** Whether the driver is a mobile device rather than a desktop browser. */
-  public boolean isMobile() {
-    return mobileDevice != null;
   }
 
   /** The elements found in this session, filed under their handles. */
@@ -64,25 +55,9 @@ public final class DriverBinding {
     commands.decrementAndGet();
   }
 
-  /** The desktop browser; throws {@link IllegalStateException} for a mobile session. */
-  public Browser asBrowser() {
-    if (browser == null) {
-      throw new IllegalStateException("session " + sessionId + " is not a desktop session");
-    }
-    return browser;
-  }
-
-  /** The mobile device; throws {@link IllegalStateException} for a desktop session. */
-  public MobileDevice asMobileDevice() {
-    if (mobileDevice == null) {
-      throw new IllegalStateException("session " + sessionId + " is not a mobile session");
-    }
-    return mobileDevice;
-  }
-
-  /** The operations that desktop and mobile drivers share. */
+  /** The session's driver. */
   public DriverOps ops() {
-    return mobileDevice != null ? mobileDevice : browser;
+    return driverOps;
   }
 
   /** The underlying WebDriver. */
