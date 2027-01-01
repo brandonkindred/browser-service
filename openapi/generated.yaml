@@ -761,12 +761,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Concurrent session cap exceeded
+          description: 'Concurrent session cap exceeded. Error codes: `rate_limited`, `session_cap_exceeded`.'
         '502':
           content:
             application/json:
@@ -778,7 +784,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Every Selenium replica is at capacity
+          description: 'Every Selenium replica is at capacity. Error codes: `concurrency_exceeded`, `grid_exhausted`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Capture a URL end-to-end in a single call
@@ -807,6 +813,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
         '404':
           content:
             application/json:
@@ -819,6 +831,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Capture expired (capture_expired) or evicted (capture_evicted)
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
       security:
       - bearerAuth: []
       summary: Fetch a deferred capture screenshot
@@ -834,6 +852,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionListResponse'
           description: Session list
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
       security:
       - bearerAuth: []
       summary: List active sessions
@@ -860,12 +890,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
         '429':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Concurrent session cap exceeded
+          description: 'Concurrent session cap exceeded. Error codes: `rate_limited`, `session_cap_exceeded`.'
         '502':
           content:
             application/json:
@@ -877,7 +913,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Every Selenium replica is at capacity
+          description: 'Every Selenium replica is at capacity. Error codes: `grid_exhausted`.'
       security:
       - bearerAuth: []
       summary: Create a browser session
@@ -895,12 +931,36 @@ paths:
       responses:
         '204':
           description: Closed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_held_elsewhere`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
       security:
       - bearerAuth: []
       summary: Close a session
@@ -921,12 +981,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/SessionStateResponse'
           description: Session state
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Describe a session
@@ -948,12 +1038,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/AlertStateResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Detect the current alert, if any
@@ -977,12 +1097,42 @@ paths:
       responses:
         '204':
           description: Alert handled (idempotent)
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Respond to the current alert
@@ -1012,18 +1162,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Mobile session (desktop required)
+          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Remove DOM overlays by preset or class name
@@ -1047,18 +1221,42 @@ paths:
       responses:
         '204':
           description: Action performed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session or element handle not found
+          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Mobile session (desktop required)
+          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Perform a desktop action on an element
@@ -1086,12 +1284,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ElementStateResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `selenium_call_timeout`.'
       security:
       - bearerAuth: []
       summary: Locate an element by XPath
@@ -1120,12 +1354,42 @@ paths:
             image/png:
               schema: {}
           description: PNG bytes or base64 JSON
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session or element handle not found
+          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Capture a screenshot of a single element
@@ -1149,18 +1413,42 @@ paths:
       responses:
         '204':
           description: Gesture performed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session or element handle not found
+          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Desktop session (mobile required)
+          description: 'Desktop session (mobile required). Error codes: `mobile_session_required`, `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Perform a mobile touch gesture on an element
@@ -1188,12 +1476,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ExecuteResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Execute arbitrary JavaScript
@@ -1223,18 +1541,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
         '409':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Mobile session (desktop required)
+          description: 'Mobile session (desktop required). Error codes: `desktop_session_required`, `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Move the mouse
@@ -1262,18 +1604,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/NavigateResponse'
           description: Navigation complete
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
         '502':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Upstream error
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Navigate to a URL
@@ -1308,12 +1680,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Capture a page screenshot
@@ -1347,12 +1749,42 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: Validation failed
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session or element handle not found
+          description: 'Session or element handle not found. Error codes: `element_handle_not_found`, `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `stale_element`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
       security:
       - bearerAuth: []
       summary: Scroll the viewport
@@ -1374,12 +1806,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/PageSourceResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `selenium_call_timeout`.'
       security:
       - bearerAuth: []
       summary: Get the current page source (HTML)
@@ -1401,12 +1869,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/PageStatusResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `selenium_call_timeout`.'
       security:
       - bearerAuth: []
       summary: Get derived page status (current URL + 503 detection)
@@ -1428,12 +1932,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ViewportStateResponse'
           description: OK
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `invalid_claims`, `missing_subject_claim`, `missing_tenant_claim`, `unauthenticated`.'
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_forbidden`.'
         '404':
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-          description: Session not found
+          description: 'Session not found. Error codes: `session_not_found`.'
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `session_busy`, `session_held_elsewhere`, `unhandled_alert`.'
+        '429':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `rate_limited`.'
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `concurrency_exceeded`, `selenium_circuit_open`.'
+        '504':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: 'Error codes: `selenium_call_timeout`.'
       security:
       - bearerAuth: []
       summary: Get current viewport size and scroll offset

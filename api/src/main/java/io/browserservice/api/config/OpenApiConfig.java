@@ -83,6 +83,7 @@ public class OpenApiConfig implements OASFilter {
                 }
                 requireBearerAuth(op);
                 requireBody(op);
+                CommonErrorResponses.add(path, op);
               }
             });
   }
