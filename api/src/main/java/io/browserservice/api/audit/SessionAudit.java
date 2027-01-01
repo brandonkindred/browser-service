@@ -2,7 +2,7 @@ package io.browserservice.api.audit;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.browserservice.api.error.RequestIdFilter;
+import io.browserservice.api.context.CallContext;
 import io.browserservice.api.session.CallerId;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 
 /**
  * Writes one JSON line per event to stdout through the {@code browserservice.audit} logger. Cloud
@@ -65,11 +64,12 @@ public class SessionAudit {
       event.put("caller_id", caller == null ? null : caller.value());
       event.put("tenant_id", caller == null ? null : caller.tenantId());
       event.put("session_id", sessionId);
-      event.put("jti", MDC.get(AuditContext.JTI));
-      event.put("client_ip", MDC.get(AuditContext.CLIENT_IP));
-      event.put("forwarded_for", MDC.get(AuditContext.FORWARDED_FOR));
+      CallContext request = CallContext.current();
+      event.put("jti", request == null ? null : request.tokenId());
+      event.put("client_ip", request == null ? null : request.clientIp());
+      event.put("forwarded_for", request == null ? null : request.forwardedFor());
       event.put("target_url", sanitize(targetUrl));
-      event.put("request_id", RequestIdFilter.currentRequestId());
+      event.put("request_id", request == null ? null : request.requestId());
       AUDIT.info(mapper.writeValueAsString(event));
     } catch (JsonProcessingException | RuntimeException e) {
       log.error("failed to write {} audit event for session {}", type, sessionId, e);
