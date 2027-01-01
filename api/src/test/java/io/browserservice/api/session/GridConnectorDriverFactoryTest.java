@@ -106,9 +106,9 @@ class GridConnectorDriverFactoryTest {
   void desktopBrowsersGoToTheLeastLoadedSeleniumUrl() {
     var factory = factory(" http://a:4444/wd/hub , http://b:4444/wd/hub ", "");
 
-    assertThat(factory.createDesktop(BrowserType.CHROME).browser()).isSameAs(browser);
-    factory.createDesktop(BrowserType.FIREFOX);
-    factory.createDesktop(BrowserType.CHROME);
+    assertThat(factory.create(BrowserType.CHROME).driver()).isSameAs(browser);
+    factory.create(BrowserType.FIREFOX);
+    factory.create(BrowserType.CHROME);
 
     assertThat(servers)
         .containsExactly("http://a:4444/wd/hub", "http://b:4444/wd/hub", "http://a:4444/wd/hub");
@@ -118,9 +118,9 @@ class GridConnectorDriverFactoryTest {
   void mobileTakesItsOwnTurnsOnTheAppiumUrls() {
     var factory = factory("http://s:4444/wd/hub", "http://a:4723/wd/hub,http://b:4723/wd/hub");
 
-    factory.createDesktop(BrowserType.CHROME);
-    assertThat(factory.createMobile(BrowserType.ANDROID)).isSameAs(device);
-    factory.createMobile(BrowserType.IOS);
+    factory.create(BrowserType.CHROME);
+    assertThat(factory.create(BrowserType.ANDROID).driver()).isSameAs(device);
+    factory.create(BrowserType.IOS);
 
     assertThat(servers)
         .containsExactly("http://s:4444/wd/hub", "http://a:4723/wd/hub", "http://b:4723/wd/hub");
@@ -130,7 +130,7 @@ class GridConnectorDriverFactoryTest {
   void releasingTheDesktopFreesItsLease() {
     var factory = factory("http://a:4444/wd/hub", "");
 
-    var desktop = factory.createDesktop(BrowserType.CHROME);
+    var desktop = factory.create(BrowserType.CHROME);
     assertThat(leases()).isEqualTo(1);
     desktop.release();
     desktop.release();
@@ -141,9 +141,9 @@ class GridConnectorDriverFactoryTest {
   @Test
   void fullPoolIsGridExhaustedRatherThanUpstreamUnavailable() {
     var factory = factory(connector, props("http://a:4444/wd/hub", "", false, HUB), 1);
-    factory.createDesktop(BrowserType.CHROME);
+    factory.create(BrowserType.CHROME);
 
-    assertThatThrownBy(() -> factory.createDesktop(BrowserType.CHROME))
+    assertThatThrownBy(() -> factory.create(BrowserType.CHROME))
         .isInstanceOf(GridExhaustedException.class);
     assertThat(leases()).isEqualTo(1);
   }
@@ -155,7 +155,7 @@ class GridConnectorDriverFactoryTest {
     doThrow(mock(failure)).when(connector).createBrowser(any(), any());
     var factory = factory("http://a:4444/wd/hub", "");
 
-    assertThatThrownBy(() -> factory.createDesktop(BrowserType.CHROME))
+    assertThatThrownBy(() -> factory.create(BrowserType.CHROME))
         .isInstanceOf(UpstreamUnavailableException.class);
 
     assertThat(leases()).isZero();
@@ -164,9 +164,9 @@ class GridConnectorDriverFactoryTest {
   @Test
   void mobileTakesNoSeleniumLease() {
     var factory = factory(connector, props("http://s:4444", "http://a:4723", false, HUB), 1);
-    factory.createDesktop(BrowserType.CHROME);
+    factory.create(BrowserType.CHROME);
 
-    factory.createMobile(BrowserType.ANDROID);
+    factory.create(BrowserType.ANDROID);
 
     assertThat(leases()).isEqualTo(1);
   }
@@ -178,7 +178,7 @@ class GridConnectorDriverFactoryTest {
     try (var pool = Executors.newFixedThreadPool(8)) {
       pool.invokeAll(
           IntStream.range(0, 200)
-              .mapToObj(i -> Executors.callable(() -> factory.createDesktop(BrowserType.CHROME), 0))
+              .mapToObj(i -> Executors.callable(() -> factory.create(BrowserType.CHROME), 0))
               .toList());
     }
 
@@ -193,9 +193,9 @@ class GridConnectorDriverFactoryTest {
         factory(connector, props("http://s:4444/wd/hub", "http://a:4723/wd/hub", true, HUB), 1);
 
     if (type.isMobile()) {
-      factory.createMobile(type);
+      factory.create(type);
     } else {
-      factory.createDesktop(type);
+      factory.create(type);
     }
 
     assertThat(servers).containsExactly(HUB);
@@ -207,8 +207,8 @@ class GridConnectorDriverFactoryTest {
     var factory =
         factory(connector, props("http://s:4444/wd/hub", "http://a:4723/wd/hub", true, " "), 1);
 
-    factory.createDesktop(BrowserType.CHROME);
-    factory.createMobile(BrowserType.IOS);
+    factory.create(BrowserType.CHROME);
+    factory.create(BrowserType.IOS);
 
     assertThat(servers).containsExactly("http://s:4444/wd/hub", "http://a:4723/wd/hub");
   }
@@ -217,10 +217,10 @@ class GridConnectorDriverFactoryTest {
   void noConfiguredServersIsUpstreamUnavailable() {
     var factory = factory("", "");
 
-    assertThatThrownBy(() -> factory.createDesktop(BrowserType.CHROME))
+    assertThatThrownBy(() -> factory.create(BrowserType.CHROME))
         .isInstanceOf(UpstreamUnavailableException.class)
         .hasMessageContaining("browserservice.selenium.urls");
-    assertThatThrownBy(() -> factory.createMobile(BrowserType.ANDROID))
+    assertThatThrownBy(() -> factory.create(BrowserType.ANDROID))
         .isInstanceOf(UpstreamUnavailableException.class)
         .hasMessageContaining("browserservice.appium.urls");
     verifyNoInteractions(connector);
@@ -230,7 +230,7 @@ class GridConnectorDriverFactoryTest {
   void malformedServerUrlIsUpstreamUnavailable() {
     var factory = factory("not a url", "");
 
-    assertThatThrownBy(() -> factory.createDesktop(BrowserType.CHROME))
+    assertThatThrownBy(() -> factory.create(BrowserType.CHROME))
         .isInstanceOf(UpstreamUnavailableException.class)
         .hasCauseInstanceOf(MalformedURLException.class);
     assertThat(leases()).isZero();
@@ -250,7 +250,7 @@ class GridConnectorDriverFactoryTest {
             props("http://localhost:1/wd/hub", "", false, ""),
             1);
 
-    assertThatThrownBy(() -> factory.createDesktop(type))
+    assertThatThrownBy(() -> factory.create(type))
         .isInstanceOf(UpstreamUnavailableException.class)
         .hasCauseInstanceOf(WebDriverException.class)
         .hasMessage(

@@ -1,6 +1,5 @@
 package io.browserservice.api.session;
 
-import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.config.EngineProperties;
@@ -58,17 +57,10 @@ public class SessionLauncher {
     boolean launched = false;
     try {
       Duration idle = idleTtl == null ? defaultIdleTtl : idleTtl;
+      DriverFactory.StartedDriver driver = drivers.create(type);
       // The record is made once the driver is up, so starting it is not counted against it.
-      SessionRecord session;
-      if (type.isMobile()) {
-        MobileDevice device = drivers.createMobile(type);
-        session = SessionRecord.open(owner, type, idle, absoluteTtl);
-        handle = SessionHandle.mobile(session.id(), device);
-      } else {
-        DriverFactory.Desktop desktop = drivers.createDesktop(type);
-        session = SessionRecord.open(owner, type, idle, absoluteTtl);
-        handle = SessionHandle.desktop(session.id(), desktop);
-      }
+      SessionRecord session = SessionRecord.open(owner, type, idle, absoluteTtl);
+      handle = SessionHandle.of(session.id(), driver);
       beforeOpen.accept(session);
       lifecycle.open(session, handle);
       launched = true;

@@ -99,8 +99,8 @@ class CaptureServiceTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(4, 2));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(
@@ -127,8 +127,8 @@ class CaptureServiceTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(4, 2));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(
@@ -148,8 +148,8 @@ class CaptureServiceTest {
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(browser.getSource()).thenReturn("<html>hi</html>");
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(
@@ -173,8 +173,8 @@ class CaptureServiceTest {
     when(browser.extractAttributes(element)).thenReturn(Map.of("id", "x"));
     when(element.isDisplayed()).thenReturn(true);
     when(element.getRect()).thenReturn(new Rectangle(1, 2, 3, 4));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(
@@ -196,8 +196,8 @@ class CaptureServiceTest {
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(browser.findElement("//missing")).thenThrow(new NoSuchElementException("nope"));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(
@@ -221,7 +221,8 @@ class CaptureServiceTest {
     when(device.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(device.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
-    when(drivers.createMobile(BrowserType.ANDROID)).thenReturn(device);
+    when(drivers.create(BrowserType.ANDROID))
+        .thenReturn(DriverFactory.StartedDriver.unleased(device));
 
     CaptureResponse resp =
         service.capture(
@@ -263,8 +264,7 @@ class CaptureServiceTest {
 
   @Test
   void captureDriverFailureReleasesPermit() {
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenThrow(new UpstreamUnavailableException("nope"));
+    when(drivers.create(BrowserType.CHROME)).thenThrow(new UpstreamUnavailableException("nope"));
 
     assertThatThrownBy(
             () ->
@@ -284,8 +284,8 @@ class CaptureServiceTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     CaptureResponse resp =
         service.capture(

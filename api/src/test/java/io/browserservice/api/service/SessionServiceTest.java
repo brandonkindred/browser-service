@@ -79,8 +79,8 @@ class SessionServiceTest {
   @Test
   void createDesktopSessionUsesDesktopFactory() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse response =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -94,7 +94,8 @@ class SessionServiceTest {
   @Test
   void createMobileSessionUsesMobileFactory() {
     MobileDevice device = mockMobileWithDriver();
-    when(drivers.createMobile(BrowserType.ANDROID)).thenReturn(device);
+    when(drivers.create(BrowserType.ANDROID))
+        .thenReturn(DriverFactory.StartedDriver.unleased(device));
 
     SessionResponse response =
         service.create(new CreateSessionRequest(BrowserType.ANDROID, 120), ALICE);
@@ -106,8 +107,8 @@ class SessionServiceTest {
   @Test
   void createRespectsIdleTtlOverride() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     service.create(new CreateSessionRequest(BrowserType.CHROME, 42), ALICE);
 
@@ -120,8 +121,7 @@ class SessionServiceTest {
 
   @Test
   void createFailureReleasesPermit() {
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenThrow(new UpstreamUnavailableException("nope"));
+    when(drivers.create(BrowserType.CHROME)).thenThrow(new UpstreamUnavailableException("nope"));
 
     assertThatThrownBy(
             () -> service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE))
@@ -133,8 +133,8 @@ class SessionServiceTest {
   @Test
   void trackerFailureClosesBrowserAndReleasesPermit() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
     org.mockito.Mockito.doThrow(new RuntimeException("db down"))
         .when(tracker)
         .recordCreate(org.mockito.ArgumentMatchers.any(SessionRecord.class));
@@ -151,8 +151,8 @@ class SessionServiceTest {
   @Test
   void createEnforcesCap() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
     service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -165,8 +165,8 @@ class SessionServiceTest {
   @Test
   void listReturnsAllOpenSessionsForCaller() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
     SessionListResponse list = service.list(ALICE);
@@ -176,8 +176,8 @@ class SessionServiceTest {
   @Test
   void listFiltersByCaller() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
     service.create(new CreateSessionRequest(BrowserType.CHROME, null), BOB);
@@ -197,8 +197,8 @@ class SessionServiceTest {
   void describeReturnsStateSnapshot() {
     Browser browser = mockBrowserWithDriver();
     when(browser.getViewportScrollOffset()).thenReturn(new Point(10, 20));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -220,8 +220,8 @@ class SessionServiceTest {
   @Test
   void describeRunsUnderTheInteractiveGuard() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
 
@@ -239,8 +239,8 @@ class SessionServiceTest {
   @Test
   void describeRequiresOwner() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
 
@@ -254,8 +254,8 @@ class SessionServiceTest {
     when(browser.getDriver().getCurrentUrl()).thenThrow(new RuntimeException("no url"));
     when(browser.getDriver().manage()).thenThrow(new RuntimeException("no manage"));
     when(browser.getViewportScrollOffset()).thenThrow(new RuntimeException("no scroll"));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -269,8 +269,8 @@ class SessionServiceTest {
   @Test
   void closeRemovesSession() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -283,8 +283,8 @@ class SessionServiceTest {
   @Test
   void closeRequiresOwner() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
 
@@ -296,8 +296,8 @@ class SessionServiceTest {
   @Test
   void createRecordsSessionInTracker() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -312,8 +312,8 @@ class SessionServiceTest {
   @Test
   void closeRecordsClientCloseInTracker() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -331,8 +331,8 @@ class SessionServiceTest {
   @Test
   void requireOwnerHappyPathReturnsRecord() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);
@@ -345,8 +345,8 @@ class SessionServiceTest {
   @Test
   void requireOwnerMismatchThrowsSessionForbidden() {
     Browser browser = mockBrowserWithDriver();
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     SessionResponse created =
         service.create(new CreateSessionRequest(BrowserType.CHROME, null), ALICE);

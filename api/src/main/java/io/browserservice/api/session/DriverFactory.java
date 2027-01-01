@@ -1,35 +1,34 @@
 package io.browserservice.api.session;
 
-import com.looksee.browser.Browser;
-import com.looksee.browser.MobileDevice;
+import com.looksee.browser.DriverOps;
 import com.looksee.browser.enums.BrowserType;
 
+@FunctionalInterface
 public interface DriverFactory {
   /**
-   * Opens a desktop browser. The caller owns the result: after quitting the browser it must call
-   * {@link Desktop#release()}. A failed create leaves nothing to release.
+   * Starts a desktop browser or a mobile device, whichever {@code type} names. The caller owns the
+   * result: after quitting the driver it must call {@link StartedDriver#release()}. A failed create
+   * leaves nothing to release.
    *
    * @throws io.browserservice.api.error.GridExhaustedException if every Selenium replica is full
    */
-  Desktop createDesktop(BrowserType type);
+  StartedDriver create(BrowserType type);
 
-  MobileDevice createMobile(BrowserType type);
+  /** A running driver, and the grid slot it occupies, if any. */
+  interface StartedDriver {
 
-  /** A desktop browser, and the grid slot it occupies. */
-  interface Desktop {
+    /** The driver. */
+    DriverOps driver();
 
-    /** The browser. */
-    Browser browser();
-
-    /** Gives back the slot, once the browser has been quit. Safe to call more than once. */
+    /** Gives back the slot, once the driver has been quit. Safe to call more than once. */
     void release();
 
-    /** A browser whose slot {@code release} gives back. */
-    static Desktop of(Browser browser, Runnable release) {
-      return new Desktop() {
+    /** A driver whose slot {@code release} gives back. */
+    static StartedDriver of(DriverOps driver, Runnable release) {
+      return new StartedDriver() {
         @Override
-        public Browser browser() {
-          return browser;
+        public DriverOps driver() {
+          return driver;
         }
 
         @Override
@@ -39,9 +38,12 @@ public interface DriverFactory {
       };
     }
 
-    /** A browser that occupies no slot of the Selenium pool, such as one on BrowserStack. */
-    static Desktop unleased(Browser browser) {
-      return of(browser, () -> {});
+    /**
+     * A driver that occupies no slot of the Selenium pool: a mobile device, or a browser on
+     * BrowserStack.
+     */
+    static StartedDriver unleased(DriverOps driver) {
+      return of(driver, () -> {});
     }
   }
 }
