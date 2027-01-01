@@ -1,6 +1,5 @@
 package io.browserservice.api.controller;
 
-import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.ViewportStateResponse;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.web.CallerContext;
@@ -14,7 +13,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 @Path("/v1/sessions")
@@ -33,21 +31,12 @@ public class ViewportController {
   @Path("{id}/viewport")
   @Produces(MediaType.APPLICATION_JSON)
   @Operation(summary = "Get current viewport size and scroll offset", operationId = "getViewport")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ViewportStateResponse.class))),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      content =
+          @Content(
+              mediaType = MediaType.APPLICATION_JSON,
+              schema = @Schema(implementation = ViewportStateResponse.class)))
   public ViewportStateResponse viewport(@PathParam("id") UUID id) {
     return service.getViewport(id, callers.id());
   }

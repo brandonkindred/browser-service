@@ -2,7 +2,6 @@ package io.browserservice.api.controller;
 
 import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.dto.ElementScreenshotRequest;
-import io.browserservice.api.dto.ErrorResponse;
 import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.ScreenshotBase64Response;
 import io.browserservice.api.dto.ScreenshotRequest;
@@ -23,7 +22,6 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 @Path("/v1/sessions")
@@ -57,29 +55,13 @@ public class ScreenshotsController {
   @Path("{id}/screenshot")
   @Produces({PNG, MediaType.APPLICATION_JSON})
   @Operation(summary = "Capture a page screenshot", operationId = "captureScreenshot")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        description = "PNG bytes or base64 JSON",
-        content = {
-          @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema),
-          @Content(mediaType = PNG, schema = @Schema)
-        }),
-    @APIResponse(
-        responseCode = "400",
-        description = "Validation failed",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class))),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      description = "PNG bytes or base64 JSON",
+      content = {
+        @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema),
+        @Content(mediaType = PNG, schema = @Schema)
+      })
   public Response capture(@PathParam("id") UUID id, ScreenshotRequest req) {
     requestValidator.validate(req);
     ScreenshotPng screenshot = browserOps.pageScreenshot(id, callers.id(), req.strategy());
@@ -93,22 +75,13 @@ public class ScreenshotsController {
   @Operation(
       summary = "Capture a screenshot of a single element",
       operationId = "captureElementScreenshot")
-  @APIResponses({
-    @APIResponse(
-        responseCode = "200",
-        description = "PNG bytes or base64 JSON",
-        content = {
-          @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema),
-          @Content(mediaType = PNG, schema = @Schema)
-        }),
-    @APIResponse(
-        responseCode = "404",
-        description = "Session or element handle not found",
-        content =
-            @Content(
-                mediaType = MediaType.APPLICATION_JSON,
-                schema = @Schema(implementation = ErrorResponse.class)))
-  })
+  @APIResponse(
+      responseCode = "200",
+      description = "PNG bytes or base64 JSON",
+      content = {
+        @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema),
+        @Content(mediaType = PNG, schema = @Schema)
+      })
   public Response captureElement(@PathParam("id") UUID id, ElementScreenshotRequest req) {
     return respond(
         elementOps.elementScreenshot(id, callers.id(), requestValidator.validate(req)),

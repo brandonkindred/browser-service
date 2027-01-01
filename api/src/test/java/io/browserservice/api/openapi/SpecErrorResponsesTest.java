@@ -114,6 +114,35 @@ class SpecErrorResponsesTest {
   }
 
   @Test
+  void errorsParticularToAnOperationAreDocumented() throws IOException {
+    assertThat(idsNaming("400", "ssrf_blocked")).containsExactlyInAnyOrder("capture", "navigate");
+    assertThat(idsNaming("410", "capture_expired")).containsExactly("getCaptureScreenshot");
+    assertThat(idsNaming("410", "capture_evicted")).containsExactly("getCaptureScreenshot");
+    assertThat(idsNaming("404", "capture_not_found")).containsExactly("getCaptureScreenshot");
+    assertThat(idsNaming("500", "screenshot_encoding_failed"))
+        .containsExactlyInAnyOrder("capture", "captureElementScreenshot", "captureScreenshot");
+    assertThat(idsNaming("502", "upstream_unavailable")).contains("createSession", "capture");
+  }
+
+  @Test
+  void everyErrorResponseHasTheErrorBodyAndNamesItsCodes() throws IOException {
+    for (Operation op : operations()) {
+      assertThat(op.codes("500")).as(op.id()).contains("internal_error");
+      op.responses()
+          .forEach(
+              (status, response) -> {
+                if (Integer.parseInt(status.toString()) < 400) {
+                  return;
+                }
+                assertThat(op.codes(status.toString())).as(op.id() + " " + status).isNotEmpty();
+                assertThat(String.valueOf(response))
+                    .as(op.id() + " " + status)
+                    .contains("#/components/schemas/ErrorResponse");
+              });
+    }
+  }
+
+  @Test
   void namedCodesExistAndMatchTheirStatus() throws IOException {
     Map<String, ErrorCode> byCode =
         Arrays.stream(ErrorCode.values())
