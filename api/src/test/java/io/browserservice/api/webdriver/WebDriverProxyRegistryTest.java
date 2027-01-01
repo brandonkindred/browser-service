@@ -258,7 +258,12 @@ class WebDriverProxyRegistryTest {
 
   private void reap(SimpleMeterRegistry meters) {
     new SessionReaper(
-            new SessionLifecycle(store, registry), store, registry, tracker, meters, service)
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            store,
+            registry,
+            tracker,
+            meters,
+            service)
         .reap();
   }
 
@@ -344,7 +349,12 @@ class WebDriverProxyRegistryTest {
   void activeGaugeCountsBothKindsByKindOnly() {
     SimpleMeterRegistry meters = new SimpleMeterRegistry();
     new SessionReaper(
-        new SessionLifecycle(store, registry), store, registry, tracker, meters, service);
+        new SessionLifecycle(store, registry, TestSessions.noEvents()),
+        store,
+        registry,
+        tracker,
+        meters,
+        service);
     final String id = create();
     create();
 

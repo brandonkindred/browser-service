@@ -16,6 +16,7 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureStore;
 import io.browserservice.api.session.DriverBinding;
+import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
@@ -121,7 +122,7 @@ public class CaptureService {
           });
     } finally {
       try {
-        lifecycle.close(handle.id());
+        lifecycle.close(handle.id(), SessionEnded.Reason.CAPTURE_FINISHED);
       } catch (Exception e) {
         log.warn("failed to clean up capture session {}: {}", handle.id(), e.toString());
       }

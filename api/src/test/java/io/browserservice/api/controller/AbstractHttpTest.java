@@ -9,6 +9,7 @@ import static org.mockito.Mockito.withSettings;
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRegistry;
@@ -68,7 +69,9 @@ abstract class AbstractHttpTest {
 
   @AfterEach
   void closeSessions() {
-    registry.snapshot().stream().map(SessionHandle::id).forEach(lifecycle::close);
+    registry.snapshot().stream()
+        .map(SessionHandle::id)
+        .forEach(id -> lifecycle.close(id, SessionEnded.Reason.CLIENT_CLOSED));
   }
 
   /** A request authenticated as this test's caller. */

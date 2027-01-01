@@ -14,6 +14,7 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.ManagedSession;
+import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRecord;
@@ -163,8 +164,8 @@ class SessionAuditTrailTest {
     registry.acquirePermit();
     lifecycle.open(record, handle);
 
-    lifecycle.close(handle.id());
-    lifecycle.close(handle.id());
+    lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
+    lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
 
     assertThat(events(handle.key()))
         .extracting(e -> e.get("action").asText())
@@ -192,7 +193,7 @@ class SessionAuditTrailTest {
           .extracting(e -> e.get("outcome").asText() + " " + e.get("reason").asText())
           .containsExactly("FAILURE UnreachableBrowserException");
     } finally {
-      lifecycle.close(handle.id());
+      lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
     }
   }
 
@@ -232,7 +233,7 @@ class SessionAuditTrailTest {
     } finally {
       release.countDown();
       pool.shutdownNow();
-      lifecycle.close(handle.id());
+      lifecycle.close(handle.id(), SessionEnded.Reason.CLIENT_CLOSED);
     }
 
     assertThat(events(handle.id().toString()))

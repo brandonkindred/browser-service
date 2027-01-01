@@ -100,10 +100,10 @@ public class SessionReaper {
       }
       // The store checks again as it removes, so a session used in the meantime is kept.
       lifecycle
-          .expire(session.id(), now)
+          .expire(session.id(), now, running)
           .ifPresent(
               expired -> {
-                ExpiryReason reason = running ? ExpiryReason.ABSOLUTE : expired.expiryReason(now);
+                ExpiryReason reason = expired.expiryReason(now, running);
                 tracker.recordReap(expired.id(), toClosedReason(reason));
                 reaped(
                     expired.id().toString(),
@@ -171,9 +171,7 @@ public class SessionReaper {
   private void releaseOrphans(List<SessionHandle> drivers, List<SessionRecord> held) {
     Set<UUID> known = held.stream().map(SessionRecord::id).collect(Collectors.toSet());
     for (SessionHandle handle : drivers) {
-      if (!known.contains(handle.id())
-          && store.lookup(handle.id()) instanceof SessionLookup.Missing
-          && registry.remove(handle.id())) {
+      if (!known.contains(handle.id()) && lifecycle.discardOrphan(handle.id())) {
         log.info("closed the driver of session id={}, which has no record", handle.id());
       }
     }

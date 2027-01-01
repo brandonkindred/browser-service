@@ -37,7 +37,7 @@ class SessionLauncherTest {
         .thenReturn(DriverFactory.Desktop.of(browser, slotReleases::incrementAndGet));
     launcher =
         new SessionLauncher(
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             registry,
             drivers,
             org.mockito.Mockito.mock(GridPool.class),
@@ -75,7 +75,7 @@ class SessionLauncherTest {
   // The driver is registered by the time this fails, so the registry must be the one to free it.
   @Test
   void errorAfterRegisteringGivesEverythingBackOnce() {
-    SessionLifecycle lifecycle = new SessionLifecycle(store, registry);
+    SessionLifecycle lifecycle = new SessionLifecycle(store, registry, TestSessions.noEvents());
     SessionLifecycle failing = mock(SessionLifecycle.class);
     org.mockito.Mockito.doAnswer(
             call -> {

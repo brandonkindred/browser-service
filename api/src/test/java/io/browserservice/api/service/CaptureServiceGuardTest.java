@@ -85,12 +85,12 @@ class CaptureServiceGuardTest {
     service =
         new CaptureService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
                 registry,
                 drivers,
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),

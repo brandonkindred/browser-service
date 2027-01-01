@@ -87,12 +87,12 @@ class BrowserOperationsServiceTest {
     SessionService sessionService =
         new SessionService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
                 registry,
                 org.mockito.Mockito.mock(DriverFactory.class),
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(BrowserSessionTracker.class));
@@ -248,12 +248,12 @@ class BrowserOperationsServiceTest {
     SessionService sessionService =
         new SessionService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
                 registry,
                 org.mockito.Mockito.mock(DriverFactory.class),
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             org.mockito.Mockito.mock(BrowserSessionTracker.class));
