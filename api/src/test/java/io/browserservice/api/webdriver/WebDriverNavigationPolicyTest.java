@@ -72,7 +72,8 @@ class WebDriverNavigationPolicyTest {
             TestSessions.gridLauncher(
                 props, registry, new GridPool(props, 2, new SimpleMeterRegistry())),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
-            SeleniumCredentials.none());
+            SeleniumCredentials.none(),
+            TestSessions.noEvents());
     id =
         WebDriverProxyService.extractSessionId(
             service.createSession(bytes("{\"capabilities\":{}}"), ALICE).body());

@@ -7,7 +7,10 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Tells every {@link SessionEndedListener} about an ended session. */
+/**
+ * Tells every {@link SessionEndedListener} about an ended session. Only whoever ends sessions
+ * publishes: {@link SessionLifecycle} for {@code /v1} and the WebDriver proxy for {@code /wd/hub}.
+ */
 @Singleton
 public class SessionEvents {
 
@@ -21,9 +24,10 @@ public class SessionEvents {
     this.listeners = List.copyOf(listeners);
   }
 
+  /** Calls every listener, on this thread. */
   // An Error from one listener must not keep the event from the others, or fail the close.
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  void publish(SessionEnded event) {
+  public void publish(SessionEnded event) {
     for (SessionEndedListener listener : listeners) {
       try {
         listener.onSessionEnded(event);

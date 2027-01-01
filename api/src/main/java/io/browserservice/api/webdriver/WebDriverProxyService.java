@@ -19,6 +19,9 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.ProxySessionCloser;
+import io.browserservice.api.session.SessionEnded;
+import io.browserservice.api.session.SessionEvents;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionRegistry;
@@ -66,6 +69,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   private final SessionLauncher launcher;
   private final NavigationPolicy navigationPolicy;
   private final SeleniumCredentials credentials;
+  private final SessionEvents events;
 
   // Field injection, so tests can build the service without them.
   @Inject SessionAudit audit;
@@ -83,7 +87,9 @@ public class WebDriverProxyService implements ProxySessionCloser {
       SessionRegistry sessionRegistry,
       SessionLauncher launcher,
       NavigationPolicy navigationPolicy,
-      SeleniumCredentials credentials) {
+      SeleniumCredentials credentials,
+      SessionEvents events) {
+    this.events = events;
     this.credentials = credentials;
     this.launcher = launcher;
     this.navigationPolicy = navigationPolicy;
@@ -281,7 +287,26 @@ public class WebDriverProxyService implements ProxySessionCloser {
           session.auditUrl(),
           reason);
     }
+    events.publish(ended(session, expiry));
     return true;
+  }
+
+  private static SessionEnded ended(WebDriverSession session, ExpiryReason expiry) {
+    SessionEnded.Reason why = SessionEnded.Reason.CLIENT_CLOSED;
+    if (expiry != null) {
+      why =
+          expiry == ExpiryReason.ABSOLUTE ? SessionEnded.Reason.ABSOLUTE : SessionEnded.Reason.IDLE;
+    }
+    return new SessionEnded(
+        SessionKind.WD_HUB,
+        session.rowId(),
+        new SessionEnded.Details(
+            session.webdriverSessionId(),
+            session.owner(),
+            session.browserType(),
+            session.auditUrl()),
+        why,
+        Instant.now());
   }
 
   // The record is secondary: the browser has been opened or closed whether or not it is written.

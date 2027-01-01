@@ -88,7 +88,8 @@ class WebDriverProxyLeaseTest {
             registry,
             TestSessions.gridLauncher(props, registry, pool),
             org.mockito.Mockito.mock(NavigationPolicy.class),
-            SeleniumCredentials.none());
+            SeleniumCredentials.none(),
+            TestSessions.noEvents());
   }
 
   private String create() {

@@ -139,7 +139,12 @@ public class SessionLifecycle {
     Pending last = due.get();
     if (last != null) {
       events.publish(
-          new SessionEnded(SessionKind.V1, id, last.session(), last.reason(), Instant.now()));
+          new SessionEnded(
+              SessionKind.V1,
+              id,
+              SessionEnded.Details.of(last.session()),
+              last.reason(),
+              Instant.now()));
     }
   }
 
