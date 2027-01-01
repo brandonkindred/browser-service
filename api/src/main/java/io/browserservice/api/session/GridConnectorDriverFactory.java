@@ -2,7 +2,6 @@ package io.browserservice.api.session;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.GridConnector;
-import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.ErrorMapper;
@@ -44,10 +43,14 @@ public class GridConnectorDriverFactory implements DriverFactory {
   }
 
   @Override
-  public Desktop createDesktop(BrowserType type) {
+  public StartedDriver create(BrowserType type) {
+    return type.isMobile() ? createMobile(type) : createDesktop(type);
+  }
+
+  private StartedDriver createDesktop(BrowserType type) {
     if (browserStackHub != null) {
       try {
-        return Desktop.unleased(connector.createBrowser(type, browserStackHub.next()));
+        return StartedDriver.unleased(connector.createBrowser(type, browserStackHub.next()));
       } catch (Throwable e) {
         throw unavailable("desktop", e);
       }
@@ -59,7 +62,7 @@ public class GridConnectorDriverFactory implements DriverFactory {
       // A type that a Selenium hub cannot serve is rejected by the connector, and the lease freed.
       Browser browser = connector.createBrowser(type, toUrl(lease.url()));
       created = true;
-      return Desktop.of(browser, lease::release);
+      return StartedDriver.of(browser, lease::release);
     } catch (Throwable e) {
       throw unavailable("desktop", e);
     } finally {
@@ -78,10 +81,9 @@ public class GridConnectorDriverFactory implements DriverFactory {
     }
   }
 
-  @Override
-  public MobileDevice createMobile(BrowserType type) {
+  private StartedDriver createMobile(BrowserType type) {
     try {
-      return connector.createMobileDevice(type, appium.next());
+      return StartedDriver.unleased(connector.createMobileDevice(type, appium.next()));
     } catch (Throwable e) {
       throw unavailable("mobile", e);
     }

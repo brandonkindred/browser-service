@@ -33,8 +33,8 @@ class SessionLauncherTest {
   void setUp() {
     EngineProperties props = mock(EngineProperties.class);
     when(props.session()).thenReturn(new EngineProperties.SessionProps(300, 1800, 2, 500));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.of(browser, slotReleases::incrementAndGet));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.of(browser, slotReleases::incrementAndGet));
     launcher =
         new SessionLauncher(
             new SessionLifecycle(store, registry, TestSessions.noEvents()),

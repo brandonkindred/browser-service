@@ -74,7 +74,9 @@ class SessionsHttpTest extends AbstractHttpTest {
 
   @Test
   void createWhenHubIsDownIs502() {
-    when(drivers.createDesktop(any())).thenThrow(new UpstreamUnavailableException("down"));
+    org.mockito.Mockito.doThrow(new UpstreamUnavailableException("down"))
+        .when(drivers)
+        .create(any());
     json("{\"browser_type\":\"CHROME\"}")
         .post("/v1/sessions")
         .then()

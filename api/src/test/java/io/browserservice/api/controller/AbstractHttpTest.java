@@ -8,6 +8,7 @@ import static org.mockito.Mockito.withSettings;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.MobileDevice;
+import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
@@ -66,8 +67,11 @@ abstract class AbstractHttpTest {
     MockScreenshots.dispatch(device);
     when(browser.getDriver()).thenReturn(driver);
     when(device.getDriver()).thenReturn(driver);
-    when(drivers.createDesktop(any())).thenReturn(DriverFactory.Desktop.unleased(browser));
-    when(drivers.createMobile(any())).thenReturn(device);
+    when(drivers.create(any()))
+        .thenAnswer(
+            call ->
+                DriverFactory.StartedDriver.unleased(
+                    call.<BrowserType>getArgument(0).isMobile() ? device : browser));
   }
 
   @AfterEach

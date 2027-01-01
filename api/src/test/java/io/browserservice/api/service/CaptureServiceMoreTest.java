@@ -86,8 +86,8 @@ class CaptureServiceMoreTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     doThrow(new RuntimeException("boom")).when(browser).navigateTo("https://example.com");
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     assertThatThrownBy(
             () ->
@@ -108,8 +108,8 @@ class CaptureServiceMoreTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     doThrow(new TimeoutException("slow")).when(browser).navigateTo("https://example.com");
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     assertThatThrownBy(
             () ->
@@ -132,8 +132,8 @@ class CaptureServiceMoreTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenThrow(new java.io.IOException("disk"));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     assertThatThrownBy(
             () ->
@@ -158,8 +158,8 @@ class CaptureServiceMoreTest {
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
     when(browser.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
-    when(drivers.createDesktop(BrowserType.CHROME))
-        .thenReturn(DriverFactory.Desktop.unleased(browser));
+    when(drivers.create(BrowserType.CHROME))
+        .thenReturn(DriverFactory.StartedDriver.unleased(browser));
 
     var resp =
         service.capture(
