@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +35,13 @@ class SessionLauncherTest {
     when(props.session()).thenReturn(new EngineProperties.SessionProps(300, 1800, 2, 500));
     when(drivers.createDesktop(BrowserType.CHROME))
         .thenReturn(DriverFactory.Desktop.of(browser, slotReleases::incrementAndGet));
-    launcher = new SessionLauncher(new SessionLifecycle(store, registry), registry, drivers, props);
+    launcher =
+        new SessionLauncher(
+            new SessionLifecycle(store, registry),
+            registry,
+            drivers,
+            org.mockito.Mockito.mock(GridPool.class),
+            props);
   }
 
   @Test
@@ -82,7 +89,8 @@ class SessionLauncherTest {
 
     assertThatThrownBy(
             () ->
-                new SessionLauncher(failing, registry, drivers, props)
+                new SessionLauncher(
+                        failing, registry, drivers, org.mockito.Mockito.mock(GridPool.class), props)
                     .launch(ALICE, BrowserType.CHROME, null, session -> {}))
         .isInstanceOf(AssertionError.class);
 
@@ -105,6 +113,31 @@ class SessionLauncherTest {
         .isInstanceOf(AssertionError.class);
 
     assertGivenBack();
+  }
+
+  @Test
+  void errorOpeningGridSessionClosesItAndFreesThePermit() {
+    EngineProperties props = mock(EngineProperties.class);
+    when(props.session()).thenReturn(new EngineProperties.SessionProps(300, 1800, 2, 500));
+    when(props.selenium())
+        .thenReturn(new EngineProperties.SeleniumProps("http://s:4444/wd/hub", 1000, 1000));
+    GridPool pool = new GridPool(props, 1, new SimpleMeterRegistry());
+    SessionLauncher grid = TestSessions.gridLauncher(props, registry, pool);
+    ManagedSession session = mock(ManagedSession.class);
+    when(session.key()).thenReturn("wd:x");
+    when(session.closeOnce()).thenReturn(true);
+
+    assertThatThrownBy(
+            () ->
+                grid.launchOnGrid(
+                    lease -> new SessionLauncher.Started<>(session, "started"),
+                    started -> {
+                      throw new AssertionError("boom");
+                    }))
+        .isInstanceOf(AssertionError.class);
+
+    verify(session).closeOnce();
+    assertThat(registry.availablePermits()).isEqualTo(2);
   }
 
   private void assertGivenBack() {

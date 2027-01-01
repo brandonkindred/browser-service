@@ -40,6 +40,7 @@ import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.security.UrlSafetyValidator;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
+import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLauncher;
@@ -89,6 +90,7 @@ class BrowserOperationsServiceTest {
                 new SessionLifecycle(store, registry),
                 registry,
                 org.mockito.Mockito.mock(DriverFactory.class),
+                org.mockito.Mockito.mock(GridPool.class),
                 props),
             new SessionLifecycle(store, registry),
             store,
@@ -249,6 +251,7 @@ class BrowserOperationsServiceTest {
                 new SessionLifecycle(store, registry),
                 registry,
                 org.mockito.Mockito.mock(DriverFactory.class),
+                org.mockito.Mockito.mock(GridPool.class),
                 props),
             new SessionLifecycle(store, registry),
             store,

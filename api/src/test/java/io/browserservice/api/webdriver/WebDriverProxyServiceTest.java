@@ -10,6 +10,7 @@ import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
@@ -44,10 +45,12 @@ class WebDriverProxyServiceTest {
             new EngineProperties.WebSocketProps(
                 32, 300, 64, 10000, true, 250, true, 1000, true, 2000, 16777216),
             new EngineProperties.SecurityProps(java.util.List.of()));
+    SessionRegistry registry = TestSessions.registry(props);
     return new WebDriverProxyService(
         props,
-        TestSessions.registry(props),
-        new GridPool(props, 1, new SimpleMeterRegistry()),
+        registry,
+        TestSessions.gridLauncher(
+            props, registry, new GridPool(props, 1, new SimpleMeterRegistry())),
         org.mockito.Mockito.mock(NavigationPolicy.class),
         credentials);
   }
