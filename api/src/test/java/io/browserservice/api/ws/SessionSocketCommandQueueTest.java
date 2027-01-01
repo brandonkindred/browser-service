@@ -84,7 +84,8 @@ class SessionSocketCommandQueueTest {
             connection,
             openConnections,
             jwtParser,
-            new ClientAddress(1));
+            new ClientAddress(1),
+            mock(CommandRateLimit.class));
     socket.onOpen();
   }
 

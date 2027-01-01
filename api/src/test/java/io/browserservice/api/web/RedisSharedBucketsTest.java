@@ -32,14 +32,18 @@ class RedisSharedBucketsTest {
 
   @Test
   void answersUnavailableWhenRedisIsNotConfigured() {
-    assertEquals(OptionalLong.empty(), store(null).tryConsume(CallerId.of("a", "b"), 100, 20));
+    assertEquals(
+        OptionalLong.empty(),
+        store(null).tryConsume(RateLimitSurface.REST, CallerId.of("a", "b"), 100, 20));
   }
 
   @Test
   void answersUnavailableAndCountsOneErrorWhenRedisIsDown() {
     RedisSharedBuckets down = store("redis://127.0.0.1:1");
     for (int i = 0; i < 3; i++) {
-      assertEquals(OptionalLong.empty(), down.tryConsume(CallerId.of("a", "b"), 100, 20));
+      assertEquals(
+          OptionalLong.empty(),
+          down.tryConsume(RateLimitSurface.REST, CallerId.of("a", "b"), 100, 20));
     }
     assertEquals(1.0, meters.counter(RedisSharedBuckets.ERROR_COUNTER).count());
   }
@@ -52,10 +56,10 @@ class RedisSharedBucketsTest {
     RedisSharedBuckets second = store(url);
     CallerId caller = CallerId.of("acme", UUID.randomUUID().toString());
 
-    assertEquals(OptionalLong.of(0), first.tryConsume(caller, 1, 2));
-    assertEquals(OptionalLong.of(0), second.tryConsume(caller, 1, 2));
-    assertTrue(first.tryConsume(caller, 1, 2).orElseThrow() > 0);
-    assertTrue(second.tryConsume(caller, 1, 2).orElseThrow() > 0);
+    assertEquals(OptionalLong.of(0), first.tryConsume(RateLimitSurface.REST, caller, 1, 2));
+    assertEquals(OptionalLong.of(0), second.tryConsume(RateLimitSurface.REST, caller, 1, 2));
+    assertTrue(first.tryConsume(RateLimitSurface.REST, caller, 1, 2).orElseThrow() > 0);
+    assertTrue(second.tryConsume(RateLimitSurface.REST, caller, 1, 2).orElseThrow() > 0);
 
     first.close();
     second.close();
@@ -63,13 +67,25 @@ class RedisSharedBucketsTest {
 
   @Test
   @EnabledIfEnvironmentVariable(named = "REDIS_TEST_URL", matches = ".+")
+  void equalLimitsStillMeanSeparateBuckets() {
+    RedisSharedBuckets store = store(System.getenv("REDIS_TEST_URL"));
+    CallerId caller = CallerId.of("acme", UUID.randomUUID().toString());
+    assertEquals(OptionalLong.of(0), store.tryConsume(RateLimitSurface.REST, caller, 1, 1));
+
+    assertEquals(OptionalLong.of(0), store.tryConsume(RateLimitSurface.WEB_SOCKET, caller, 1, 1));
+
+    store.close();
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "REDIS_TEST_URL", matches = ".+")
   void changedLimitsApplyToCallersWithLiveBuckets() {
     RedisSharedBuckets store = store(System.getenv("REDIS_TEST_URL"));
     CallerId caller = CallerId.of("acme", UUID.randomUUID().toString());
-    assertEquals(OptionalLong.of(0), store.tryConsume(caller, 1, 1));
-    assertTrue(store.tryConsume(caller, 1, 1).orElseThrow() > 0);
+    assertEquals(OptionalLong.of(0), store.tryConsume(RateLimitSurface.REST, caller, 1, 1));
+    assertTrue(store.tryConsume(RateLimitSurface.REST, caller, 1, 1).orElseThrow() > 0);
 
-    assertEquals(OptionalLong.of(0), store.tryConsume(caller, 1, 5));
+    assertEquals(OptionalLong.of(0), store.tryConsume(RateLimitSurface.REST, caller, 1, 5));
 
     store.close();
   }
@@ -89,7 +105,8 @@ class RedisSharedBucketsTest {
             return null;
           });
       RedisSharedBuckets store = store("redis://127.0.0.1:" + silent.getLocalPort());
-      Callable<OptionalLong> request = () -> store.tryConsume(CallerId.of("a", "b"), 100, 20);
+      Callable<OptionalLong> request =
+          () -> store.tryConsume(RateLimitSurface.REST, CallerId.of("a", "b"), 100, 20);
 
       for (Future<OptionalLong> answer : pool.invokeAll(Collections.nCopies(8, request))) {
         assertEquals(OptionalLong.empty(), answer.get());

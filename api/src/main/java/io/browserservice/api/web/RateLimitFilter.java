@@ -41,7 +41,7 @@ public class RateLimitFilter implements ContainerRequestFilter {
     if (!enabled || !isLimited(request.getUriInfo().getPath())) {
       return;
     }
-    long retryAfterSeconds = limiter.tryAcquire(callers.id());
+    long retryAfterSeconds = limiter.tryAcquire(RateLimitSurface.REST, callers.id());
     if (retryAfterSeconds > 0) {
       throw new RateLimitExceededException(retryAfterSeconds);
     }

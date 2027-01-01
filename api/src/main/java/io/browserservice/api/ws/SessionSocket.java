@@ -79,6 +79,7 @@ public class SessionSocket {
   private final OpenConnections openConnections;
   private final JWTParser jwtParser;
   private final ClientAddress clientAddress;
+  private final CommandRateLimit rateLimit;
 
   private WsConnectionState state;
   private ScheduledFuture<?> watchdog;
@@ -97,7 +98,8 @@ public class SessionSocket {
       WebSocketConnection connection,
       OpenConnections openConnections,
       JWTParser jwtParser,
-      ClientAddress clientAddress) {
+      ClientAddress clientAddress,
+      CommandRateLimit rateLimit) {
     this.dispatcher = dispatcher;
     this.mapper = mapper;
     this.scheduler = webSocketScheduler;
@@ -108,6 +110,7 @@ public class SessionSocket {
     this.openConnections = openConnections;
     this.jwtParser = jwtParser;
     this.clientAddress = clientAddress;
+    this.rateLimit = rateLimit;
   }
 
   @OnOpen
@@ -226,6 +229,7 @@ public class SessionSocket {
         writeFrame(conn, ResponseFrame.failure(frame.id(), m.body()));
         return;
       }
+      rateLimit.count(conn.caller());
       DispatchResult result = dispatcher.dispatch(conn, frame.op(), frame.params());
       switch (result) {
         case DispatchResult.Json json ->
