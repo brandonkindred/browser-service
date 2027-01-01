@@ -23,6 +23,10 @@ public abstract class ApiException extends RuntimeException {
     this.details = details;
   }
 
+  public ErrorCode getErrorCode() {
+    return errorCode;
+  }
+
   public String getCode() {
     return errorCode.getCode();
   }
