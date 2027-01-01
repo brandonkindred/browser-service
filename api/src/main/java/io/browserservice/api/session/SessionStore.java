@@ -22,6 +22,9 @@ import java.util.UUID;
  *   <li>A record returned is a snapshot. It does not follow later changes, and need not be the same
  *       instance twice.
  *   <li>A closed session is gone. No later call, {@link #touch} included, may bring it back.
+ *   <li>A session removed by {@link #closeIfExpired} is then looked up as {@link
+ *       SessionLookup.Expired} on every pod, for as long and for as many sessions as the store
+ *       chooses, both limited. One removed by {@link #close} is {@link SessionLookup.Missing}.
  *   <li>Of concurrent {@link #close} and {@link #closeIfExpired} calls for one session, at most one
  *       gets the record. That caller tears the session down and records why.
  *   <li>A failure to reach the store is thrown, never reported as a missing session: the reaper
@@ -41,7 +44,10 @@ public interface SessionStore {
    */
   void insert(SessionRecord session);
 
-  /** Finds a session on any pod, telling apart an unknown id from one another pod holds. */
+  /**
+   * Finds a session on any pod, telling apart an unknown id from one another pod holds and from one
+   * that recently expired.
+   */
   SessionLookup lookup(UUID id);
 
   /** The caller's sessions on every pod, in no particular order. */
@@ -73,8 +79,11 @@ public interface SessionStore {
 
   /**
    * As {@link #close}, but only if the session {@linkplain SessionRecord#isExpired is expired} at
-   * {@code now}. The check and the removal are one step, so a concurrent {@link #touch} either
-   * keeps the session or finds it gone.
+   * {@code now}, and remembering that it expired. The check and the removal are one step, so a
+   * concurrent {@link #touch} either keeps the session or finds it gone.
+   *
+   * @param commandRunning whether a command was running, which leaves only the absolute limit to
+   *     have ended the session
    */
-  Optional<SessionRecord> closeIfExpired(UUID id, Instant now);
+  Optional<SessionRecord> closeIfExpired(UUID id, Instant now, boolean commandRunning);
 }

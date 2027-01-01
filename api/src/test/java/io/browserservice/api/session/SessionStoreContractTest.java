@@ -150,7 +150,7 @@ public abstract class SessionStoreContractTest {
 
     assertThat(otherPod.touch(session.id(), CREATED.plusSeconds(5))).isEmpty();
     assertThat(otherPod.setAuditUrl(session.id(), "https://example.com/")).isEmpty();
-    assertThat(otherPod.closeIfExpired(session.id(), CREATED.plusSeconds(120))).isEmpty();
+    assertThat(otherPod.closeIfExpired(session.id(), CREATED.plusSeconds(120), false)).isEmpty();
     assertThat(otherPod.close(session.id())).isEmpty();
 
     assertThat(store.lookup(session.id())).isEqualTo(new SessionLookup.Held(session));
@@ -173,7 +173,7 @@ public abstract class SessionStoreContractTest {
 
     assertThat(store.touch(session.id(), CREATED.plusSeconds(5))).isEmpty();
     assertThat(store.setAuditUrl(session.id(), "https://example.com/")).isEmpty();
-    assertThat(store.closeIfExpired(session.id(), CREATED.plusSeconds(120))).isEmpty();
+    assertThat(store.closeIfExpired(session.id(), CREATED.plusSeconds(120), false)).isEmpty();
     assertThat(store.lookup(session.id())).isEqualTo(new SessionLookup.Missing());
     assertThat(otherPod.lookup(session.id())).isEqualTo(new SessionLookup.Missing());
     assertThat(store.listHeld()).isEmpty();
@@ -185,11 +185,12 @@ public abstract class SessionStoreContractTest {
     SessionRecord session = inserted();
     Instant idleDeadline = CREATED.plus(IDLE);
 
-    assertThat(store.closeIfExpired(session.id(), idleDeadline)).isEmpty();
+    assertThat(store.closeIfExpired(session.id(), idleDeadline, false)).isEmpty();
     store.touch(session.id(), idleDeadline);
-    assertThat(store.closeIfExpired(session.id(), idleDeadline.plusSeconds(1))).isEmpty();
+    assertThat(store.closeIfExpired(session.id(), idleDeadline.plusSeconds(1), false)).isEmpty();
     assertThat(
-            store.closeIfExpired(session.id(), idleDeadline.plus(IDLE).plus(1, ChronoUnit.MILLIS)))
+            store.closeIfExpired(
+                session.id(), idleDeadline.plus(IDLE).plus(1, ChronoUnit.MILLIS), false))
         .isPresent();
   }
 
@@ -198,7 +199,7 @@ public abstract class SessionStoreContractTest {
     SessionRecord session = inserted();
     store.touch(session.id(), CREATED.plus(ABSOLUTE));
 
-    assertThat(store.closeIfExpired(session.id(), CREATED.plus(ABSOLUTE).plusSeconds(1)))
+    assertThat(store.closeIfExpired(session.id(), CREATED.plus(ABSOLUTE).plusSeconds(1), false))
         .isPresent();
   }
 
@@ -208,7 +209,7 @@ public abstract class SessionStoreContractTest {
       UUID id = inserted().id();
       Instant expired = CREATED.plusSeconds(120);
       Callable<Optional<SessionRecord>> close = () -> store.close(id);
-      Callable<Optional<SessionRecord>> expire = () -> store.closeIfExpired(id, expired);
+      Callable<Optional<SessionRecord>> expire = () -> store.closeIfExpired(id, expired, false);
 
       assertThat(race(List.of(close, expire, close, expire)))
           .filteredOn(Optional::isPresent)
@@ -223,7 +224,7 @@ public abstract class SessionStoreContractTest {
       Instant now = CREATED.plus(IDLE).plusSeconds(1);
 
       List<Optional<SessionRecord>> results =
-          race(List.of(() -> store.touch(id, now), () -> store.closeIfExpired(id, now)));
+          race(List.of(() -> store.touch(id, now), () -> store.closeIfExpired(id, now, false)));
 
       boolean kept = store.lookup(id).found().isPresent();
       assertThat(results.get(0).isPresent()).isEqualTo(kept);
@@ -244,6 +245,63 @@ public abstract class SessionStoreContractTest {
 
       assertThat(store.lookup(id)).isEqualTo(new SessionLookup.Missing());
     }
+  }
+
+  private SessionRecord insertedAgedNow() {
+    Instant created = Instant.now().truncatedTo(ChronoUnit.MILLIS).minus(ABSOLUTE.multipliedBy(2));
+    SessionRecord session =
+        new SessionRecord(
+            UUID.randomUUID(),
+            ALICE,
+            BrowserType.CHROME,
+            false,
+            created,
+            created,
+            IDLE,
+            ABSOLUTE,
+            null);
+    store.insert(session);
+    return session;
+  }
+
+  @Test
+  void expiredSessionIsRememberedOnEveryPod() {
+    SessionRecord session = insertedAgedNow();
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+    store.closeIfExpired(session.id(), now, false);
+
+    // Both deadlines have passed; the idle one came first.
+    SessionLookup expired = new SessionLookup.Expired(ALICE, SessionRecord.ExpiryReason.IDLE, now);
+    assertThat(store.lookup(session.id())).isEqualTo(expired);
+    assertThat(otherPod.lookup(session.id())).isEqualTo(expired);
+    assertThat(store.lookup(session.id()).found()).isEmpty();
+    assertThat(store.listHeld()).isEmpty();
+    assertThat(store.listByOwner(ALICE)).isEmpty();
+    assertThat(store.touch(session.id(), now)).isEmpty();
+    assertThat(store.close(session.id())).isEmpty();
+    assertThat(store.lookup(session.id())).isEqualTo(expired);
+  }
+
+  @Test
+  void sessionExpiredDuringCommandEndedAtTheAbsoluteLimit() {
+    SessionRecord session = insertedAgedNow();
+    Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+    store.closeIfExpired(session.id(), now, true);
+
+    assertThat(store.lookup(session.id()))
+        .isEqualTo(new SessionLookup.Expired(ALICE, SessionRecord.ExpiryReason.ABSOLUTE, now));
+  }
+
+  @Test
+  void sessionClosedByItsClientIsNotRememberedAsExpired() {
+    SessionRecord session = insertedAgedNow();
+
+    store.close(session.id());
+    store.closeIfExpired(session.id(), Instant.now(), false);
+
+    assertThat(store.lookup(session.id())).isEqualTo(new SessionLookup.Missing());
   }
 
   private static <T> List<T> race(List<Callable<T>> calls)

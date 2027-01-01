@@ -38,7 +38,8 @@ public class SessionBindings implements SessionEndedListener {
     // A session that ended since the caller confirmed it may have been announced before the
     // connection was there to be unbound. The record is removed before the event is published, so
     // either this sees it gone or the event sees the connection.
-    if (store.lookup(sessionId) instanceof SessionLookup.Missing) {
+    SessionLookup now = store.lookup(sessionId);
+    if (now instanceof SessionLookup.Missing || now instanceof SessionLookup.Expired) {
       release(conn, sessionId);
     }
   }
