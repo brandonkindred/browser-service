@@ -25,6 +25,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
@@ -59,13 +60,15 @@ class ElementOperationsServiceTest {
     locks = new SessionLocks(props, store);
     SessionService sessionService =
         new SessionService(
+            new SessionLauncher(
+                new SessionLifecycle(store, registry),
+                registry,
+                org.mockito.Mockito.mock(DriverFactory.class),
+                props),
             new SessionLifecycle(store, registry),
             store,
-            registry,
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
-            org.mockito.Mockito.mock(DriverFactory.class),
-            org.mockito.Mockito.mock(BrowserSessionTracker.class),
-            props);
+            org.mockito.Mockito.mock(BrowserSessionTracker.class));
     service =
         new ElementOperationsService(
             sessionService,

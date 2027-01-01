@@ -1,9 +1,7 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.MobileDevice;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
-import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.dto.CreateSessionRequest;
 import io.browserservice.api.dto.ScrollOffset;
 import io.browserservice.api.dto.SessionListResponse;
@@ -15,11 +13,10 @@ import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
-import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import jakarta.inject.Singleton;
 import java.time.Duration;
@@ -36,73 +33,33 @@ public class SessionService {
 
   private static final Logger log = LoggerFactory.getLogger(SessionService.class);
 
+  private final SessionLauncher launcher;
   private final SessionLifecycle lifecycle;
   private final SessionStore store;
-  private final SessionRegistry registry;
   private final SessionExecutor executor;
-  private final DriverFactory drivers;
   private final BrowserSessionTracker tracker;
-  private final Duration defaultIdleTtl;
-  private final Duration absoluteTtl;
 
   public SessionService(
+      SessionLauncher launcher,
       SessionLifecycle lifecycle,
       SessionStore store,
-      SessionRegistry registry,
       SessionExecutor executor,
-      DriverFactory drivers,
-      BrowserSessionTracker tracker,
-      EngineProperties props) {
+      BrowserSessionTracker tracker) {
+    this.launcher = launcher;
     this.lifecycle = lifecycle;
     this.store = store;
-    this.registry = registry;
     this.executor = executor;
-    this.drivers = drivers;
     this.tracker = tracker;
-    this.defaultIdleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
-    this.absoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
   }
 
   @Audited(value = AuditType.CREATE, action = "session.create", failuresOnly = true)
   public SessionResponse create(CreateSessionRequest req, CallerId caller) {
-    registry.acquirePermit(req.browserType());
-    SessionHandle handle = null;
-    SessionRecord session = null;
-    boolean opened = false;
-    boolean created = false;
-    try {
-      Duration idleTtl =
-          req.idleTtlSeconds() == null ? defaultIdleTtl : Duration.ofSeconds(req.idleTtlSeconds());
-      // The record is made once the driver is up, so starting it is not counted against it.
-      if (req.browserType().isMobile()) {
-        MobileDevice device = drivers.createMobile(req.browserType());
-        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
-        handle = SessionHandle.mobile(session.id(), device);
-      } else {
-        DriverFactory.Desktop desktop = drivers.createDesktop(req.browserType());
-        session = SessionRecord.open(caller, req.browserType(), idleTtl, absoluteTtl);
-        handle = SessionHandle.desktop(session.id(), desktop);
-      }
-      tracker.recordCreate(session);
-      lifecycle.open(session, handle);
-      opened = true;
-      log.info("created session id={} browserType={}", session.id(), session.browserType());
-      SessionResponse response = toSummary(session);
-      created = true;
-      return response;
-    } finally {
-      // Also on an Error, which would otherwise keep the browser and its replica until restart.
-      if (!created) {
-        if (opened) {
-          lifecycle.close(session.id());
-        } else {
-          if (handle != null) {
-            handle.closeOnce();
-          }
-          registry.releasePermit(req.browserType());
-        }
-      }
-    }
+    Duration idleTtl =
+        req.idleTtlSeconds() == null ? null : Duration.ofSeconds(req.idleTtlSeconds());
+    SessionRecord session =
+        launcher.launch(caller, req.browserType(), idleTtl, tracker::recordCreate).session();
+    log.info("created session id={} browserType={}", session.id(), session.browserType());
+    return toSummary(session);
   }
 
   public SessionListResponse list(CallerId caller) {

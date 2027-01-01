@@ -211,11 +211,17 @@ public class SessionRegistry {
       return false;
     }
     claimed.remove(session);
-    boolean wasOpen = session.closeOnce();
-    if (wasOpen) {
-      Limit limit =
-          session instanceof SessionHandle handle ? limitFor(handle.binding().isMobile()) : grid;
-      limit.permits.release();
+    boolean wasOpen = !session.isClosed();
+    try {
+      // False if another thread closed it in the meantime.
+      wasOpen = session.closeOnce();
+    } finally {
+      // Also if closing threw an Error, which would otherwise keep the permit until restart.
+      if (wasOpen) {
+        Limit limit =
+            session instanceof SessionHandle handle ? limitFor(handle.binding().isMobile()) : grid;
+        limit.permits.release();
+      }
     }
     return wasOpen;
   }
