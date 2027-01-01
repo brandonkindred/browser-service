@@ -4,12 +4,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
+import io.browserservice.api.context.CallContext;
 import io.browserservice.api.dto.ErrorDetail;
 import io.browserservice.api.error.CallerUnidentifiedException;
 import io.browserservice.api.error.CommandQueueFullException;
 import io.browserservice.api.error.ErrorCode;
 import io.browserservice.api.error.ErrorMapper;
-import io.browserservice.api.error.RequestIdFilter;
 import io.browserservice.api.error.ScreenshotTooLargeException;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.UnknownFrameTypeException;
@@ -48,7 +48,6 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 
 /**
  * Quarkus {@code @WebSocket} endpoint at {@code /v1/ws/sessions}. One bean instance per WS
@@ -206,8 +205,8 @@ public class SessionSocket {
 
   private void dispatch(WsConnectionState conn, String payload) {
     String requestId = UUID.randomUUID().toString();
-    MDC.put(RequestIdFilter.MDC_KEY, requestId);
-    AuditContext.set(tokenId, clientIp, forwardedFor);
+    CallContext.open(
+        CallContext.of(requestId).authenticated(conn.caller(), tokenId, clientIp, forwardedFor));
     CommandFrame frame = null;
     try {
       try {
@@ -243,7 +242,7 @@ public class SessionSocket {
       String cmdId = frame == null ? null : frame.id();
       writeFrame(conn, ResponseFrame.failure(cmdId, m.body()));
     } finally {
-      MDC.remove(RequestIdFilter.MDC_KEY);
+      CallContext.close();
       AuditContext.clear();
     }
   }

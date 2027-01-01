@@ -2,6 +2,7 @@ package io.browserservice.api.session;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
 import io.browserservice.api.audit.AuditedSessions;
+import io.browserservice.api.context.CallContext;
 import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.util.Map;
@@ -146,14 +147,15 @@ public class SessionLifecycle {
     Map<String, String> own = MDC.getCopyOfContextMap();
     restore(ended.context());
     try {
-      events.publish(
+      SessionEnded event =
           new SessionEnded(
               SessionKind.V1,
               id,
               SessionEnded.Details.of(ended.session()),
               ended.reason(),
               Instant.now(),
-              null));
+              null);
+      CallContext.runAs(ended.request(), () -> events.publish(event));
     } finally {
       restore(own);
     }
@@ -174,9 +176,12 @@ public class SessionLifecycle {
   }
 
   private record Pending(
-      SessionRecord session, SessionEnded.Reason reason, Map<String, String> context) {
+      SessionRecord session,
+      SessionEnded.Reason reason,
+      Map<String, String> context,
+      CallContext request) {
     static Pending of(SessionRecord session, SessionEnded.Reason reason) {
-      return new Pending(session, reason, MDC.getCopyOfContextMap());
+      return new Pending(session, reason, MDC.getCopyOfContextMap(), CallContext.current());
     }
   }
 }

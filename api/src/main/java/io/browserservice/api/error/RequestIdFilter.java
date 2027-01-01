@@ -1,5 +1,6 @@
 package io.browserservice.api.error;
 
+import io.browserservice.api.context.CallContext;
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.Priorities;
 import jakarta.ws.rs.container.ContainerRequestContext;
@@ -23,7 +24,7 @@ public class RequestIdFilter implements ContainerRequestFilter, ContainerRespons
     if (id == null || id.isBlank()) {
       id = UUID.randomUUID().toString();
     }
-    MDC.put(MDC_KEY, id);
+    CallContext.open(CallContext.of(id));
     request.setProperty(MDC_KEY, id);
   }
 
@@ -33,7 +34,7 @@ public class RequestIdFilter implements ContainerRequestFilter, ContainerRespons
     if (id != null) {
       response.getHeaders().putSingle(HEADER, id.toString());
     }
-    MDC.remove(MDC_KEY);
+    CallContext.close();
   }
 
   public static String currentRequestId() {
