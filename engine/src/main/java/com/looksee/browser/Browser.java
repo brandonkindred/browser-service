@@ -47,7 +47,7 @@ import ru.yandex.qatools.ashot.shooting.ShootingStrategies;
 @NoArgsConstructor
 @Getter
 @Setter
-public class Browser extends AbstractWebDriverSession {
+public class Browser extends AbstractWebDriverSession implements DesktopDriver {
 
   private String browserName;
 
@@ -185,6 +185,7 @@ public class Browser extends AbstractWebDriverSession {
   // ==================== DOM Manipulation ====================
 
   /** Remove Drift.com chat app widget from the DOM. */
+  @Override
   public void removeDriftChat() {
     ((JavascriptExecutor) getDriver())
         .executeScript(
@@ -192,6 +193,7 @@ public class Browser extends AbstractWebDriverSession {
   }
 
   /** Remove GDPR modal by id "gdprModal". */
+  @Override
   public void removeGDPRmodals() {
     ((JavascriptExecutor) getDriver())
         .executeScript(
@@ -199,6 +201,7 @@ public class Browser extends AbstractWebDriverSession {
   }
 
   /** Remove GDPR element by id "gdpr". */
+  @Override
   public void removeGDPR() {
     ((JavascriptExecutor) getDriver())
         .executeScript(
@@ -240,6 +243,7 @@ public class Browser extends AbstractWebDriverSession {
    * @throws org.openqa.selenium.WebDriverException if the action cannot be performed
    *     <p>precondition: element != null precondition: action != null
    */
+  @Override
   public void performAction(WebElement element, String input, Action action) {
     new ActionFactory(getDriver()).execAction(element, input, action);
   }
@@ -252,6 +256,7 @@ public class Browser extends AbstractWebDriverSession {
    *     outside the viewport
    * @throws org.openqa.selenium.WebDriverException if the driver cannot move the mouse
    */
+  @Override
   public void moveMouseOutOfFrame() {
     new Actions(getDriver())
         .moveByOffset(-(getViewportSize().getWidth() / 3), -(getViewportSize().getHeight() / 3))
@@ -268,6 +273,7 @@ public class Browser extends AbstractWebDriverSession {
    * @throws org.openqa.selenium.WebDriverException if the driver cannot move the mouse
    *     <p>precondition: point != null
    */
+  @Override
   public void moveMouseToNonInteractive(Point point) {
     Args.notNull(point, "point");
     new Actions(getDriver()).moveByOffset(point.getX(), point.getY()).build().perform();

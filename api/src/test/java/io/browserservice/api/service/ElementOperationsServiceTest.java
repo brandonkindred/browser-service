@@ -21,14 +21,9 @@ import io.browserservice.api.dto.FindElementRequest;
 import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.MobileSessionRequiredException;
 import io.browserservice.api.error.SessionForbiddenException;
-import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.DriverFactory;
-import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionHandle;
-import io.browserservice.api.session.SessionLauncher;
-import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
@@ -61,21 +56,8 @@ class ElementOperationsServiceTest {
     EngineProperties props = props();
     registry = TestSessions.registry(props);
     locks = new SessionLocks(props, store);
-    SessionService sessionService =
-        new SessionService(
-            new SessionLauncher(
-                new SessionLifecycle(store, registry, TestSessions.noEvents()),
-                registry,
-                org.mockito.Mockito.mock(DriverFactory.class),
-                org.mockito.Mockito.mock(GridPool.class),
-                props),
-            new SessionLifecycle(store, registry, TestSessions.noEvents()),
-            store,
-            new SessionExecutor(store, registry, locks, new SeleniumGuard()),
-            org.mockito.Mockito.mock(BrowserSessionTracker.class));
     service =
         new ElementOperationsService(
-            sessionService,
             new SessionExecutor(store, registry, locks, new SeleniumGuard()),
             new ScreenshotRenderer(new SimpleMeterRegistry()));
   }

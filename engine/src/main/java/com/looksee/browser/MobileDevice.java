@@ -34,7 +34,7 @@ import org.openqa.selenium.WebElement;
 @NoArgsConstructor
 @Getter
 @Setter
-public class MobileDevice extends AbstractWebDriverSession {
+public class MobileDevice extends AbstractWebDriverSession implements TouchDriver {
 
   private String platformName;
 
@@ -87,6 +87,7 @@ public class MobileDevice extends AbstractWebDriverSession {
    * @throws org.openqa.selenium.WebDriverException if the action cannot be performed
    *     <p>precondition: element != null precondition: action != null
    */
+  @Override
   public void performTouch(WebElement element, String input, MobileAction action) {
     new MobileActionFactory(getDriver()).execAction(element, input, action);
   }

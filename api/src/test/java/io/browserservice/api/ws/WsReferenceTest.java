@@ -3,7 +3,6 @@ package io.browserservice.api.ws;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.fail;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
@@ -16,6 +15,7 @@ import com.looksee.browser.Browser;
 import com.looksee.browser.MissingInputException;
 import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.Action;
+import com.looksee.browser.enums.BrowserType;
 import com.looksee.browser.enums.MobileAction;
 import io.appium.java_client.PerformsTouchActions;
 import io.browserservice.api.dto.DomRemoveRequest;
@@ -29,10 +29,16 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.BrowserOperationsService;
 import io.browserservice.api.service.ElementOperationsService;
 import io.browserservice.api.service.ScreenshotRenderer;
+import io.browserservice.api.service.SeleniumGuard;
 import io.browserservice.api.service.SessionExecutor;
 import io.browserservice.api.service.SessionService;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.SessionRecord;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionLocks;
+import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.TestSessions;
 import io.browserservice.api.validation.RequestValidator;
 import io.browserservice.api.web.JwtAuthIT;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -45,6 +51,7 @@ import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
@@ -218,34 +225,43 @@ class WsReferenceTest {
 
   @Test
   void sessionKindNotesMatchTheServices() {
-    SessionService sessions = mock(SessionService.class);
-    SessionRecord record = mock(SessionRecord.class);
-    when(sessions.requireOwner(any(), any())).thenReturn(record);
-    SessionExecutor executor = mock(SessionExecutor.class);
+    CallerId caller = CallerId.of("tenant", "subject");
+    SessionStore store = new InMemorySessionStore();
+    Duration ttl = Duration.ofMinutes(1);
+    SessionHandle desktop =
+        TestSessions.desktop(store, mock(Browser.class), caller, BrowserType.CHROME, ttl, ttl);
+    SessionHandle mobile =
+        TestSessions.mobile(store, mock(MobileDevice.class), caller, BrowserType.ANDROID, ttl, ttl);
+    SessionRegistry registry = mock(SessionRegistry.class);
+    when(registry.get(desktop.id())).thenReturn(desktop);
+    when(registry.get(mobile.id())).thenReturn(mobile);
+    SessionExecutor executor =
+        new SessionExecutor(store, registry, mock(SessionLocks.class), mock(SeleniumGuard.class));
     BrowserOperationsService browser =
         new BrowserOperationsService(
-            sessions,
+            mock(SessionService.class),
             mock(NavigationPolicy.class),
             mock(ScreenshotRenderer.class),
             executor,
-            mock(io.browserservice.api.session.SessionStore.class));
+            store);
     ElementOperationsService elements =
-        new ElementOperationsService(sessions, executor, mock(ScreenshotRenderer.class));
-    UUID id = UUID.randomUUID();
-    CallerId caller = CallerId.of("tenant", "subject");
+        new ElementOperationsService(executor, mock(ScreenshotRenderer.class));
 
     assertThat(WsReference.SESSION_KIND.keySet())
         .containsExactlyInAnyOrder("element.action", "mouse.move", "dom.remove", "touch.tap");
-    when(record.mobile()).thenReturn(true);
     assertThatThrownBy(
-            () -> elements.action(id, caller, new ElementActionRequest("h", Action.CLICK, null)))
+            () ->
+                elements.action(
+                    mobile.id(), caller, new ElementActionRequest("h", Action.CLICK, null)))
         .isInstanceOf(DesktopSessionRequiredException.class);
-    assertThatThrownBy(() -> browser.moveMouse(id, caller, new MouseMoveRequest(null, null, null)))
+    assertThatThrownBy(
+            () -> browser.moveMouse(mobile.id(), caller, new MouseMoveRequest(null, null, null)))
         .isInstanceOf(DesktopSessionRequiredException.class);
-    assertThatThrownBy(() -> browser.removeDom(id, caller, new DomRemoveRequest(null, null)))
+    assertThatThrownBy(
+            () -> browser.removeDom(mobile.id(), caller, new DomRemoveRequest(null, null)))
         .isInstanceOf(DesktopSessionRequiredException.class);
-    when(record.mobile()).thenReturn(false);
-    assertThatThrownBy(() -> elements.touch(id, caller, new ElementTouchRequest("h", null, null)))
+    assertThatThrownBy(
+            () -> elements.touch(desktop.id(), caller, new ElementTouchRequest("h", null, null)))
         .isInstanceOf(MobileSessionRequiredException.class);
   }
 

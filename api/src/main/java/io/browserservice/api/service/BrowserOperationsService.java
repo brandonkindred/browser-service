@@ -1,6 +1,6 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.Browser;
+import com.looksee.browser.DesktopDriver;
 import com.looksee.browser.DriverOps;
 import com.looksee.browser.ScreenshotPng;
 import com.looksee.browser.utils.HtmlUtils;
@@ -20,13 +20,11 @@ import io.browserservice.api.dto.ScrollOffset;
 import io.browserservice.api.dto.ScrollRequest;
 import io.browserservice.api.dto.Viewport;
 import io.browserservice.api.dto.ViewportStateResponse;
-import io.browserservice.api.error.DesktopSessionRequiredException;
 import io.browserservice.api.error.ValidationFailedException;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
-import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionStore;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
@@ -179,20 +177,18 @@ public class BrowserOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "dom.remove")
   public void removeDom(UUID sessionId, CallerId caller, DomRemoveRequest req) {
-    SessionRecord session = sessionService.requireOwner(sessionId, caller);
-    if (session.mobile()) {
-      throw new DesktopSessionRequiredException();
-    }
-    if (req.preset() == DomRemovePreset.BY_CLASS
-        && (req.value() == null || req.value().isBlank())) {
-      throw new ValidationFailedException("value is required when preset == BY_CLASS");
-    }
     executor.runVoid(
         sessionId,
         caller,
         Policy.INTERACTIVE,
-        h -> {
-          Browser browser = h.binding().asBrowser();
+        DesktopDriver.class,
+        () -> {
+          if (req.preset() == DomRemovePreset.BY_CLASS
+              && (req.value() == null || req.value().isBlank())) {
+            throw new ValidationFailedException("value is required when preset == BY_CLASS");
+          }
+        },
+        (h, browser) -> {
           switch (req.preset()) {
             case DRIFT_CHAT -> browser.removeDriftChat();
             case GDPR_MODAL -> browser.removeGDPRmodals();
@@ -204,16 +200,13 @@ public class BrowserOperationsService {
 
   @Audited(value = AuditType.DOM_ACTION, action = "mouse.move")
   public void moveMouse(UUID sessionId, CallerId caller, MouseMoveRequest req) {
-    SessionRecord session = sessionService.requireOwner(sessionId, caller);
-    if (session.mobile()) {
-      throw new DesktopSessionRequiredException();
-    }
     executor.runVoid(
         sessionId,
         caller,
         Policy.INTERACTIVE,
-        h -> {
-          Browser browser = h.binding().asBrowser();
+        DesktopDriver.class,
+        () -> {},
+        (h, browser) -> {
           try {
             switch (req.mode()) {
               case OUT_OF_FRAME -> browser.moveMouseOutOfFrame();
