@@ -1,13 +1,11 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
-
 public class UpstreamUnavailableException extends ApiException {
   public UpstreamUnavailableException(String message) {
-    super("upstream_unavailable", Response.Status.BAD_GATEWAY, message);
+    super(ErrorCode.UPSTREAM_UNAVAILABLE, message);
   }
 
   public UpstreamUnavailableException(String message, Throwable cause) {
-    super("upstream_unavailable", Response.Status.BAD_GATEWAY, message, null, cause);
+    super(ErrorCode.UPSTREAM_UNAVAILABLE, message, null, cause);
   }
 }

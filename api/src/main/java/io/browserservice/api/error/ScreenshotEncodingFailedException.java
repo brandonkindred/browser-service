@@ -1,7 +1,5 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
-
 /**
  * Raised when a screenshot can't be encoded to PNG bytes locally. Distinct from {@link
  * UpstreamUnavailableException} because the failure is in our own encoding pipeline, not an
@@ -14,12 +12,11 @@ public class ScreenshotEncodingFailedException extends ApiException {
 
   /** Constructs a screenshot-encoding-failed exception with the given message. */
   public ScreenshotEncodingFailedException(String message) {
-    super("screenshot_encoding_failed", Response.Status.INTERNAL_SERVER_ERROR, message);
+    super(ErrorCode.SCREENSHOT_ENCODING_FAILED, message);
   }
 
   /** Constructs a screenshot-encoding-failed exception wrapping the given underlying cause. */
   public ScreenshotEncodingFailedException(String message, Throwable cause) {
-    super(
-        "screenshot_encoding_failed", Response.Status.INTERNAL_SERVER_ERROR, message, null, cause);
+    super(ErrorCode.SCREENSHOT_ENCODING_FAILED, message, null, cause);
   }
 }

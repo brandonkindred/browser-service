@@ -5,37 +5,30 @@ import java.util.Map;
 
 public abstract class ApiException extends RuntimeException {
 
-  private final String code;
-  private final Response.Status httpStatus;
+  private final ErrorCode errorCode;
   private final Map<String, Object> details;
 
-  protected ApiException(String code, Response.Status httpStatus, String message) {
-    this(code, httpStatus, message, null, null);
+  protected ApiException(ErrorCode errorCode, String message) {
+    this(errorCode, message, null, null);
+  }
+
+  protected ApiException(ErrorCode errorCode, String message, Map<String, Object> details) {
+    this(errorCode, message, details, null);
   }
 
   protected ApiException(
-      String code, Response.Status httpStatus, String message, Map<String, Object> details) {
-    this(code, httpStatus, message, details, null);
-  }
-
-  protected ApiException(
-      String code,
-      Response.Status httpStatus,
-      String message,
-      Map<String, Object> details,
-      Throwable cause) {
+      ErrorCode errorCode, String message, Map<String, Object> details, Throwable cause) {
     super(message, cause);
-    this.code = code;
-    this.httpStatus = httpStatus;
+    this.errorCode = errorCode;
     this.details = details;
   }
 
   public String getCode() {
-    return code;
+    return errorCode.getCode();
   }
 
   public Response.Status getHttpStatus() {
-    return httpStatus;
+    return errorCode.getHttpStatus();
   }
 
   public Map<String, Object> getDetails() {

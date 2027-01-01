@@ -1,6 +1,5 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
 import java.util.Map;
 import java.util.UUID;
 
@@ -16,8 +15,7 @@ public class CaptureEvictedException extends ApiException {
    */
   public CaptureEvictedException(UUID captureId) {
     super(
-        "capture_evicted",
-        Response.Status.GONE,
+        ErrorCode.CAPTURE_EVICTED,
         "capture evicted to free memory: " + captureId,
         Map.of("capture_id", captureId.toString()));
   }

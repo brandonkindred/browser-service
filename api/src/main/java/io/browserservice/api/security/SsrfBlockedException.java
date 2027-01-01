@@ -1,7 +1,7 @@
 package io.browserservice.api.security;
 
 import io.browserservice.api.error.ApiException;
-import jakarta.ws.rs.core.Response;
+import io.browserservice.api.error.ErrorCode;
 import java.util.Map;
 
 /**
@@ -23,8 +23,7 @@ public class SsrfBlockedException extends ApiException {
   /** Same as above, but preserves a parsing/DNS failure as {@code cause} for forensics. */
   public SsrfBlockedException(SsrfBlockReason reason, Throwable cause) {
     super(
-        "ssrf_blocked",
-        Response.Status.BAD_REQUEST,
+        ErrorCode.SSRF_BLOCKED,
         "URL blocked by SSRF guard",
         Map.of("reason", reason.wireValue()),
         cause);

@@ -97,10 +97,10 @@ class ApiExceptionsTest {
     CallerUnidentifiedException bare = new CallerUnidentifiedException();
     CallerUnidentifiedException withReason = new CallerUnidentifiedException("blank");
     CallerUnidentifiedException withCode =
-        new CallerUnidentifiedException("missing_tenant_claim", "no tenant");
+        new CallerUnidentifiedException(ErrorCode.MISSING_TENANT_CLAIM, "no tenant");
     Throwable cause = new IllegalArgumentException("blank");
     CallerUnidentifiedException withCause =
-        new CallerUnidentifiedException("missing_subject_claim", "no subject", cause);
+        new CallerUnidentifiedException(ErrorCode.MISSING_SUBJECT_CLAIM, "no subject", cause);
 
     assertThat(bare.getCode()).isEqualTo("unauthenticated");
     assertThat(statusCode(bare.getHttpStatus())).isEqualTo(401);

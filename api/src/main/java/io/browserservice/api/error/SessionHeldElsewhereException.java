@@ -1,6 +1,5 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
 import java.util.Map;
 import java.util.UUID;
 
@@ -11,8 +10,7 @@ public class SessionHeldElsewhereException extends ApiException {
   /** Creates the error for the session {@code id}. */
   public SessionHeldElsewhereException(UUID id) {
     super(
-        "session_held_elsewhere",
-        Response.Status.CONFLICT,
+        ErrorCode.SESSION_HELD_ELSEWHERE,
         "session is held by another instance: " + id,
         Map.of("session_id", id.toString()));
   }

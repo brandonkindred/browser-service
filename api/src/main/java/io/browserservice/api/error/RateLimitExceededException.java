@@ -1,6 +1,5 @@
 package io.browserservice.api.error;
 
-import jakarta.ws.rs.core.Response;
 import java.util.Map;
 
 /**
@@ -10,13 +9,10 @@ public class RateLimitExceededException extends ApiException {
 
   private static final long serialVersionUID = 1L;
 
-  static final String CODE = "rate_limited";
-
   /** Creates the error with the number of seconds the caller should wait. */
   public RateLimitExceededException(long retryAfterSeconds) {
     super(
-        CODE,
-        Response.Status.TOO_MANY_REQUESTS,
+        ErrorCode.RATE_LIMITED,
         "request rate limit exceeded",
         Map.of(ErrorMapper.RETRY_AFTER_KEY, retryAfterSeconds));
   }
