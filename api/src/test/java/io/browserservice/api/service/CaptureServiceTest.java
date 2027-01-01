@@ -63,12 +63,12 @@ class CaptureServiceTest {
     service =
         new CaptureService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
                 registry,
                 drivers,
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             cache,
             new NavigationPolicy(permissiveValidator(props)),
@@ -231,12 +231,12 @@ class CaptureServiceTest {
     CaptureService guarded =
         new CaptureService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
                 registry,
                 drivers,
                 org.mockito.Mockito.mock(GridPool.class),
                 props),
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             cache,
             new NavigationPolicy(blockingValidator(props)),

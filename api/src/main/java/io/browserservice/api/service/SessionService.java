@@ -13,6 +13,7 @@ import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.service.SessionExecutor.Policy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
+import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
@@ -76,7 +77,7 @@ public class SessionService {
   public void close(UUID id, CallerId caller) {
     requireOwner(id, caller);
     // Empty if the reaper or another close got there first, and records it.
-    if (lifecycle.close(id).isPresent()) {
+    if (lifecycle.close(id, SessionEnded.Reason.CLIENT_CLOSED).isPresent()) {
       tracker.recordClientClose(id);
       log.info("closed session id={}", id);
     }

@@ -62,7 +62,12 @@ class SessionReaperTest {
     Thread.sleep(10);
 
     new SessionReaper(
-            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            store,
+            registry,
+            tracker,
+            meters,
+            proxies)
         .reap();
 
     assertThat(registry.find(expired.id())).isEmpty();
@@ -94,7 +99,12 @@ class SessionReaperTest {
     Thread.sleep(10);
 
     new SessionReaper(
-            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            store,
+            registry,
+            tracker,
+            meters,
+            proxies)
         .reap();
 
     verify(tracker).recordReap(absoluteExpired.id(), ClosedReason.REAPED_ABSOLUTE);
@@ -138,7 +148,12 @@ class SessionReaperTest {
     reaperLogger.addHandler(capture);
     try {
       new SessionReaper(
-              new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
+              new SessionLifecycle(store, registry, TestSessions.noEvents()),
+              store,
+              registry,
+              tracker,
+              meters,
+              proxies)
           .reap();
     } finally {
       reaperLogger.removeHandler(capture);
@@ -173,7 +188,12 @@ class SessionReaperTest {
     handle.closeOnce();
 
     new SessionReaper(
-            new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies)
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
+            store,
+            registry,
+            tracker,
+            meters,
+            proxies)
         .reap();
 
     assertThat(registry.find(handle.id())).isEmpty();
@@ -188,7 +208,12 @@ class SessionReaperTest {
     BrowserSessionTracker tracker = mock(BrowserSessionTracker.class);
     MeterRegistry meters = new SimpleMeterRegistry();
     new SessionReaper(
-        new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies);
+        new SessionLifecycle(store, registry, TestSessions.noEvents()),
+        store,
+        registry,
+        tracker,
+        meters,
+        proxies);
 
     assertThat(activeGauge(meters)).isZero();
 
@@ -233,7 +258,7 @@ class SessionReaperTest {
         .listHeld();
 
     new SessionReaper(
-            new SessionLifecycle(touchedLate, registry),
+            new SessionLifecycle(touchedLate, registry, TestSessions.noEvents()),
             touchedLate,
             registry,
             tracker,
@@ -264,7 +289,7 @@ class SessionReaperTest {
     store.close(handle.id());
 
     new SessionReaper(
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             registry,
             tracker,
@@ -390,7 +415,12 @@ class SessionReaperTest {
   private SessionReaper reaper(
       SessionRegistry registry, BrowserSessionTracker tracker, MeterRegistry meters) {
     return new SessionReaper(
-        new SessionLifecycle(store, registry), store, registry, tracker, meters, proxies);
+        new SessionLifecycle(store, registry, TestSessions.noEvents()),
+        store,
+        registry,
+        tracker,
+        meters,
+        proxies);
   }
 
   private static double reapedCount(MeterRegistry meters, String reason) {

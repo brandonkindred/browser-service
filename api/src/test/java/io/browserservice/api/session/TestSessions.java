@@ -27,11 +27,16 @@ public final class TestSessions {
   public static SessionLauncher gridLauncher(
       EngineProperties props, SessionRegistry registry, GridPool pool) {
     return new SessionLauncher(
-        new SessionLifecycle(new InMemorySessionStore(), registry),
+        new SessionLifecycle(new InMemorySessionStore(), registry, noEvents()),
         registry,
         mock(DriverFactory.class),
         pool,
         props);
+  }
+
+  /** Events that nothing listens to. */
+  public static SessionEvents noEvents() {
+    return new SessionEvents(java.util.List.of());
   }
 
   /** A desktop session for {@code browser}. */

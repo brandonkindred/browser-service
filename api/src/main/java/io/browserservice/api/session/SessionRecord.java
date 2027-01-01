@@ -87,6 +87,14 @@ public record SessionRecord(
     return absoluteDeadline.isBefore(idleDeadline) ? ExpiryReason.ABSOLUTE : ExpiryReason.IDLE;
   }
 
+  /**
+   * As {@link #expiryReason(Instant)}, but a session with a running command is not idle, so only
+   * the absolute limit can have ended it.
+   */
+  public ExpiryReason expiryReason(Instant now, boolean commandRunning) {
+    return commandRunning ? ExpiryReason.ABSOLUTE : expiryReason(now);
+  }
+
   /** A copy last used at {@code when}. */
   SessionRecord withLastUsedAt(Instant when) {
     return new SessionRecord(

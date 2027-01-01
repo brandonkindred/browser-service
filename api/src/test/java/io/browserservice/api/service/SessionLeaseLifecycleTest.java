@@ -115,8 +115,12 @@ class SessionLeaseLifecycleTest {
     sessions =
         new SessionService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry), registry, drivers, pool, props),
-            new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
+                registry,
+                drivers,
+                pool,
+                props),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             executor,
             tracker);
@@ -124,8 +128,12 @@ class SessionLeaseLifecycleTest {
     captures =
         new CaptureService(
             new SessionLauncher(
-                new SessionLifecycle(store, registry), registry, drivers, pool, props),
-            new SessionLifecycle(store, registry),
+                new SessionLifecycle(store, registry, TestSessions.noEvents()),
+                registry,
+                drivers,
+                pool,
+                props),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, meters, publicHost)),
@@ -155,7 +163,7 @@ class SessionLeaseLifecycleTest {
   private void reap() throws InterruptedException {
     Thread.sleep(10);
     new SessionReaper(
-            new SessionLifecycle(store, registry),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()),
             store,
             registry,
             tracker,

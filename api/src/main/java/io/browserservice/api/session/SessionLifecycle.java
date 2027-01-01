@@ -6,11 +6,18 @@ import jakarta.inject.Singleton;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Starts and ends {@code /v1} sessions, keeping the {@link SessionStore} and this pod's {@link
  * SessionRegistry} in step. The store decides who closed a session; the driver is closed after,
  * with no lock held on the store.
+ *
+ * <p>Every end is published once, as a {@link SessionEnded}, after the browser has been quit. Where
+ * closes of one session overlap, the caller that took the record need not be the one quitting the
+ * browser, so the event is published by whichever of them finishes last.
  */
 @SuppressFBWarnings(
     value = "EI_EXPOSE_REP2",
@@ -20,11 +27,16 @@ public class SessionLifecycle {
 
   private final SessionStore store;
   private final SessionRegistry registry;
+  private final SessionEvents events;
+
+  // The closes under way for each session.
+  private final ConcurrentMap<UUID, Ending> ending = new ConcurrentHashMap<>();
 
   /** Creates the lifecycle over this pod's store and registry. */
-  public SessionLifecycle(SessionStore store, SessionRegistry registry) {
+  public SessionLifecycle(SessionStore store, SessionRegistry registry, SessionEvents events) {
     this.store = store;
     this.registry = registry;
+    this.events = events;
   }
 
   /**
@@ -40,23 +52,102 @@ public class SessionLifecycle {
   /**
    * Closes a session this pod holds, and its driver and permit.
    *
+   * @param reason why, for the event
    * @return the final record if this call closed the session
    */
   @AuditedSessions
-  public Optional<SessionRecord> close(UUID id) {
+  public Optional<SessionRecord> close(UUID id, SessionEnded.Reason reason) {
+    Optional<SessionRecord> closed = Optional.empty();
+    begin(id);
     try {
-      return store.close(id);
+      closed = store.close(id);
+      return closed;
     } finally {
-      // Even if the store failed or had lost the record: nothing else will quit the browser.
-      registry.remove(id);
+      try {
+        // Even if the store failed or had lost the record: nothing else will quit the browser.
+        registry.remove(id);
+      } finally {
+        end(id, closed.map(session -> new Pending(session, reason)).orElse(null));
+      }
     }
   }
 
-  /** As {@link #close}, but only if the session is expired at {@code now}. */
+  /**
+   * As {@link #close}, but only if the session is expired at {@code now}.
+   *
+   * @param commandRunning whether a command was running, so that only the absolute limit applied
+   */
   @AuditedSessions
-  public Optional<SessionRecord> expire(UUID id, Instant now) {
-    Optional<SessionRecord> expired = store.closeIfExpired(id, now);
-    expired.ifPresent(session -> registry.remove(id));
-    return expired;
+  public Optional<SessionRecord> expire(UUID id, Instant now, boolean commandRunning) {
+    Optional<SessionRecord> expired = Optional.empty();
+    begin(id);
+    try {
+      expired = store.closeIfExpired(id, now);
+      return expired;
+    } finally {
+      try {
+        expired.ifPresent(session -> registry.remove(id));
+      } finally {
+        end(id, expired.map(session -> expiry(session, now, commandRunning)).orElse(null));
+      }
+    }
   }
+
+  /**
+   * Quits the browser of a session whose record has gone without it, as a shared store can drop
+   * one. Does nothing if the record is there, or if a close is about to quit the browser itself.
+   *
+   * @return whether this call quit the browser
+   */
+  public boolean discardOrphan(UUID id) {
+    // The lookup goes first: a close that took the record is counted until its browser is gone.
+    if (!(store.lookup(id) instanceof SessionLookup.Missing)
+        || ending.containsKey(id)
+        || !registry.remove(id)) {
+      return false;
+    }
+    events.publish(
+        new SessionEnded(SessionKind.V1, id, null, SessionEnded.Reason.ORPHANED, Instant.now()));
+    return true;
+  }
+
+  private static Pending expiry(SessionRecord session, Instant now, boolean commandRunning) {
+    return new Pending(
+        session,
+        session.expiryReason(now, commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
+            ? SessionEnded.Reason.ABSOLUTE
+            : SessionEnded.Reason.IDLE);
+  }
+
+  private void begin(UUID id) {
+    ending.merge(id, new Ending(1, null), (current, one) -> current.joined());
+  }
+
+  // taken is what to publish, if this close took the record.
+  private void end(UUID id, Pending taken) {
+    AtomicReference<Pending> due = new AtomicReference<>();
+    ending.computeIfPresent(
+        id,
+        (key, current) -> {
+          Pending pending = taken == null ? current.pending() : taken;
+          if (current.closes() > 1) {
+            return new Ending(current.closes() - 1, pending);
+          }
+          due.set(pending);
+          return null;
+        });
+    Pending last = due.get();
+    if (last != null) {
+      events.publish(
+          new SessionEnded(SessionKind.V1, id, last.session(), last.reason(), Instant.now()));
+    }
+  }
+
+  private record Ending(int closes, Pending pending) {
+    Ending joined() {
+      return new Ending(closes + 1, pending);
+    }
+  }
+
+  private record Pending(SessionRecord session, SessionEnded.Reason reason) {}
 }
