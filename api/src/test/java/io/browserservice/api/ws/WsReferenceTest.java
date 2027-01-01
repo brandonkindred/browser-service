@@ -4,15 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.looksee.browser.ActionFactory;
+import com.looksee.browser.Browser;
 import com.looksee.browser.MissingInputException;
-import com.looksee.browser.MobileActionFactory;
+import com.looksee.browser.MobileDevice;
 import com.looksee.browser.enums.Action;
 import com.looksee.browser.enums.MobileAction;
 import io.appium.java_client.PerformsTouchActions;
@@ -174,19 +176,19 @@ class WsReferenceTest {
 
   @Test
   void sendKeysNeedsInput() {
-    assertThatThrownBy(
-            () ->
-                new ActionFactory(
-                        mock(WebDriver.class, withSettings().extraInterfaces(Interactive.class)))
-                    .execAction(mock(WebElement.class), null, Action.SEND_KEYS))
+    Browser browser = mock(Browser.class, CALLS_REAL_METHODS);
+    doReturn(mock(WebDriver.class, withSettings().extraInterfaces(Interactive.class)))
+        .when(browser)
+        .getDriver();
+    MobileDevice device = mock(MobileDevice.class, CALLS_REAL_METHODS);
+    doReturn(mock(WebDriver.class, withSettings().extraInterfaces(PerformsTouchActions.class)))
+        .when(device)
+        .getDriver();
+
+    assertThatThrownBy(() -> browser.performAction(mock(WebElement.class), null, Action.SEND_KEYS))
         .isInstanceOf(MissingInputException.class);
     assertThatThrownBy(
-            () ->
-                new MobileActionFactory(
-                        mock(
-                            WebDriver.class,
-                            withSettings().extraInterfaces(PerformsTouchActions.class)))
-                    .execAction(mock(WebElement.class), null, MobileAction.SEND_KEYS))
+            () -> device.performTouch(mock(WebElement.class), null, MobileAction.SEND_KEYS))
         .isInstanceOf(MissingInputException.class);
   }
 

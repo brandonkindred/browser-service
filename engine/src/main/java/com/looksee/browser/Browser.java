@@ -2,6 +2,7 @@ package com.looksee.browser;
 
 import com.assertthat.selenium_shutterbug.core.Capture;
 import com.assertthat.selenium_shutterbug.core.Shutterbug;
+import com.looksee.browser.enums.Action;
 import com.looksee.browser.utils.Args;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -215,6 +216,20 @@ public class Browser extends AbstractWebDriverSession {
   }
 
   // ==================== Mouse & Alerts ====================
+
+  /**
+   * Performs a pointer or keyboard action on an element.
+   *
+   * @param element the element to act on
+   * @param input the text to type, used with {@link Action#SEND_KEYS}
+   * @param action the action to perform
+   * @throws MissingInputException if the action needs input and there is none
+   * @throws org.openqa.selenium.WebDriverException if the action cannot be performed
+   *     <p>precondition: element != null precondition: action != null
+   */
+  public void performAction(WebElement element, String input, Action action) {
+    new ActionFactory(getDriver()).execAction(element, input, action);
+  }
 
   /**
    * Moves the mouse out of the frame to a non-interactive position. The move is relative to where
