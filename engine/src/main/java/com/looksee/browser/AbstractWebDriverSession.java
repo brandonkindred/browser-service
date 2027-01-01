@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Shared WebDriver session state and DOM/navigation operations for {@link Browser} and {@link
- * MobileDevice}. Screenshots and input stacks remain on the concrete subclasses.
+ * MobileDevice}. Screenshots and input stacks are left to the concrete subclasses.
  */
 @NoArgsConstructor
 @Getter

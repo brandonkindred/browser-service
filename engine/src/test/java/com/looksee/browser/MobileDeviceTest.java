@@ -107,6 +107,31 @@ public class MobileDeviceTest {
   }
 
   @Test
+  public void testEveryPageScreenshotIsTheViewport() throws IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(10, 8, BufferedImage.TYPE_INT_RGB), "png", out);
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(out.toByteArray());
+
+    for (PageScreenshot kind : PageScreenshot.values()) {
+      DriverScreenshot.Png png =
+          assertInstanceOf(DriverScreenshot.Png.class, device.pageScreenshot(kind));
+      assertArrayEquals(out.toByteArray(), png.capture().take().png());
+    }
+  }
+
+  @Test
+  public void testElementScreenshotIsPng() throws IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(4, 2, BufferedImage.TYPE_INT_RGB), "png", out);
+    when(mockElement.getScreenshotAs(OutputType.BYTES)).thenReturn(out.toByteArray());
+
+    DriverScreenshot.Png png =
+        assertInstanceOf(DriverScreenshot.Png.class, device.elementScreenshot(mockElement));
+
+    assertArrayEquals(out.toByteArray(), png.capture().take().png());
+  }
+
+  @Test
   public void testGetElementScreenshot() throws IOException {
     when(mockElement.getScreenshotAs(OutputType.BYTES)).thenReturn(pngBytes(50, 30));
     ScreenshotPng result = device.getElementScreenshot(mockElement);

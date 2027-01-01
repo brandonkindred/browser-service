@@ -128,4 +128,15 @@ public class MobileDevice extends AbstractWebDriverSession {
     Args.notNull(element, "element");
     return Browser.toScreenshotPng(element.getScreenshotAs(OutputType.BYTES));
   }
+
+  /** Appium cannot stitch, so every {@code kind} means the viewport. */
+  @Override
+  public DriverScreenshot pageScreenshot(PageScreenshot kind) {
+    return new DriverScreenshot.Png(this::getViewportScreenshot);
+  }
+
+  @Override
+  public DriverScreenshot elementScreenshot(WebElement element) {
+    return new DriverScreenshot.Png(() -> getElementScreenshot(element));
+  }
 }

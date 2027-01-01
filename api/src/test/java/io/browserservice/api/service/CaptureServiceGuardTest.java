@@ -26,6 +26,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
@@ -79,6 +80,7 @@ class CaptureServiceGuardTest {
     registry = TestSessions.registry(props);
     drivers = mock(DriverFactory.class);
     browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     when(drivers.createDesktop(BrowserType.CHROME))
         .thenReturn(DriverFactory.Desktop.unleased(browser));
     DnsResolver dns = host -> new InetAddress[] {InetAddress.getByName("8.8.8.8")};

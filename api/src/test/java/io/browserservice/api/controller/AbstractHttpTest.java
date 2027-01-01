@@ -13,6 +13,7 @@ import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.browserservice.api.testsupport.TestTokens;
 import io.browserservice.api.web.JwtAuthIT;
 import io.quarkus.test.InjectMock;
@@ -60,7 +61,9 @@ abstract class AbstractHttpTest {
                 .extraInterfaces(JavascriptExecutor.class)
                 .defaultAnswer(org.mockito.Mockito.RETURNS_DEEP_STUBS));
     browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
     when(browser.getDriver()).thenReturn(driver);
     when(device.getDriver()).thenReturn(driver);
     when(drivers.createDesktop(any())).thenReturn(DriverFactory.Desktop.unleased(browser));

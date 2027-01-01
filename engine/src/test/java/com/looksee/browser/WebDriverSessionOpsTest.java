@@ -44,6 +44,16 @@ public class WebDriverSessionOpsTest {
       super(driver);
       initViewportState();
     }
+
+    @Override
+    public DriverScreenshot pageScreenshot(PageScreenshot kind) {
+      throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public DriverScreenshot elementScreenshot(WebElement element) {
+      throw new UnsupportedOperationException();
+    }
   }
 
   @Mock private MockDriver driver;

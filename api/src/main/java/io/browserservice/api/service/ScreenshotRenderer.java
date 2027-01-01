@@ -1,7 +1,7 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.Browser;
-import com.looksee.browser.MobileDevice;
+import com.looksee.browser.DriverScreenshot;
+import com.looksee.browser.PageScreenshot;
 import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.session.DriverBinding;
@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Single place that turns a screenshot strategy into PNG bytes plus dimensions. Viewport and mobile
  * captures are passed through untouched; stitched and desktop-element captures are encoded once.
+ * The driver says which of the two it delivers.
  */
 @Singleton
 public class ScreenshotRenderer {
@@ -35,32 +36,40 @@ public class ScreenshotRenderer {
   /** Renders a page screenshot from the driver using the given strategy. */
   public ScreenshotPng render(DriverBinding binding, ScreenshotStrategy strategy)
       throws IOException {
-    if (binding.isMobile()) {
-      // Appium cannot stitch, so every strategy means the viewport.
-      MobileDevice device = binding.asMobileDevice();
-      return passthrough(device::getViewportScreenshot);
-    }
-    Browser browser = binding.asBrowser();
-    return switch (strategy) {
-      case VIEWPORT -> passthrough(browser::getViewportScreenshot);
-      case FULL_PAGE_SHUTTERBUG -> reencode(browser.getFullPageScreenshot());
-      case FULL_PAGE_ASHOT -> reencode(browser.getFullPageScreenshotAshot());
-      case FULL_PAGE_SHUTTERBUG_PAUSED -> reencode(browser.getFullPageScreenshotShutterbug());
+    return render(binding.ops().pageScreenshot(toEngine(strategy)));
+  }
+
+  /** Takes the screenshot, encoding it only if the driver does not deliver PNG. */
+  public ScreenshotPng render(DriverScreenshot screenshot) throws IOException {
+    return switch (screenshot) {
+      case DriverScreenshot.Png png -> passthrough(png.capture());
+      // Only the encoding is timed, so the capture happens first.
+      case DriverScreenshot.Bitmap bitmap -> reencode(bitmap.capture().take());
     };
   }
 
-  /** Records a screenshot that the engine already delivered as PNG (no decode or encode). */
-  public ScreenshotPng passthrough(PngSupplier supplier) throws IOException {
+  private static PageScreenshot toEngine(ScreenshotStrategy strategy) {
+    return switch (strategy) {
+      case VIEWPORT -> PageScreenshot.VIEWPORT;
+      case FULL_PAGE_SHUTTERBUG -> PageScreenshot.FULL_PAGE_SHUTTERBUG;
+      case FULL_PAGE_ASHOT -> PageScreenshot.FULL_PAGE_ASHOT;
+      case FULL_PAGE_SHUTTERBUG_PAUSED -> PageScreenshot.FULL_PAGE_SHUTTERBUG_PAUSED;
+    };
+  }
+
+  /** Records a screenshot that the engine already delivers as PNG (no decode or encode). */
+  private ScreenshotPng passthrough(DriverScreenshot.Capture<ScreenshotPng> capture)
+      throws IOException {
     long start = System.nanoTime();
     try {
-      return supplier.get();
+      return capture.take();
     } finally {
       passthroughTimer.record(System.nanoTime() - start, TimeUnit.NANOSECONDS);
     }
   }
 
   /** Encodes a bitmap once, taking dimensions from the bitmap rather than decoding the PNG. */
-  public ScreenshotPng reencode(BufferedImage image) {
+  private ScreenshotPng reencode(BufferedImage image) {
     long start = System.nanoTime();
     try {
       byte[] png = ScreenshotCodec.toPng(image);
@@ -75,12 +84,5 @@ public class ScreenshotRenderer {
         .description("Time spent producing screenshot PNG bytes")
         .tag("path", path)
         .register(meters);
-  }
-
-  /** Supplies engine PNG bytes. */
-  @FunctionalInterface
-  public interface PngSupplier {
-    /** Returns the captured PNG. */
-    ScreenshotPng get() throws IOException;
   }
 }

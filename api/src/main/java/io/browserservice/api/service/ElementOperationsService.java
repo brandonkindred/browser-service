@@ -17,6 +17,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverBinding;
 import io.smallrye.faulttolerance.api.ApplyFaultTolerance;
 import jakarta.inject.Singleton;
+import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 import org.openqa.selenium.NoSuchElementException;
@@ -106,12 +107,8 @@ public class ElementOperationsService {
           DriverBinding binding = h.binding();
           WebElement element = binding.elements().get(req.elementHandle());
           try {
-            return binding.isMobile()
-                ? renderer.passthrough(() -> binding.asMobileDevice().getElementScreenshot(element))
-                : renderer.reencode(binding.asBrowser().getElementScreenshot(element));
-          } catch (RuntimeException e) {
-            throw e;
-          } catch (Exception e) {
+            return renderer.render(binding.ops().elementScreenshot(element));
+          } catch (IOException e) {
             throw new UpstreamUnavailableException(
                 "failed to capture element screenshot: " + e.getMessage(), e);
           }

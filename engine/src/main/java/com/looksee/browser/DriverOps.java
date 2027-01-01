@@ -8,8 +8,7 @@ import org.openqa.selenium.WebElement;
 
 /**
  * Shared DOM / navigation operations for desktop ({@link Browser}) and mobile ({@link
- * MobileDevice}) sessions. Screenshots and input stacks are intentionally not part of this
- * contract.
+ * MobileDevice}) sessions. Input stacks are intentionally not part of this contract.
  */
 public interface DriverOps {
 
@@ -64,4 +63,10 @@ public interface DriverOps {
 
   /** Reads and caches the current page X/Y scroll offsets. */
   Point getViewportScrollOffset();
+
+  /** Returns a screenshot of the page. A driver that cannot stitch captures the viewport. */
+  DriverScreenshot pageScreenshot(PageScreenshot kind);
+
+  /** Returns a screenshot of {@code element}. */
+  DriverScreenshot elementScreenshot(WebElement element);
 }

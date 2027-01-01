@@ -34,6 +34,7 @@ import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
@@ -71,6 +72,7 @@ class SessionLeaseLifecycleTest {
 
   @BeforeEach
   void setUp() throws Exception {
+    MockScreenshots.dispatch(browser);
     when(connector.createBrowser(any(), any())).thenReturn(browser);
     when(connector.createMobileDevice(any(), any())).thenReturn(mock(MobileDevice.class));
     when(browser.getDriver()).thenReturn(driver);
@@ -297,6 +299,8 @@ class SessionLeaseLifecycleTest {
       names = {"ANDROID", "IOS"})
   void mobileSessionsAndCapturesTakeNoLease(BrowserType type) throws Exception {
     MobileDevice device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
+    MockScreenshots.dispatch(device);
     when(device.getDriver()).thenReturn(driver);
     when(device.getViewportScreenshot()).thenReturn(TestPng.of(1, 1));
     when(connector.createMobileDevice(any(), any())).thenReturn(device);

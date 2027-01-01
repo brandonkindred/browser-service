@@ -109,6 +109,30 @@ public class BrowserTest {
   }
 
   @Test
+  public void testViewportPageScreenshotIsPng() throws IOException {
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    ImageIO.write(new BufferedImage(10, 8, BufferedImage.TYPE_INT_RGB), "png", out);
+    when(driver.getScreenshotAs(OutputType.BYTES)).thenReturn(out.toByteArray());
+
+    DriverScreenshot screenshot = browser.pageScreenshot(PageScreenshot.VIEWPORT);
+
+    DriverScreenshot.Png png = assertInstanceOf(DriverScreenshot.Png.class, screenshot);
+    assertArrayEquals(out.toByteArray(), png.capture().take().png());
+  }
+
+  @Test
+  public void testStitchedAndElementScreenshotsAreBitmaps() {
+    for (PageScreenshot kind : PageScreenshot.values()) {
+      if (kind != PageScreenshot.VIEWPORT) {
+        assertInstanceOf(DriverScreenshot.Bitmap.class, browser.pageScreenshot(kind));
+      }
+    }
+    assertInstanceOf(DriverScreenshot.Bitmap.class, browser.elementScreenshot(mockElement));
+    // Nothing is captured until the caller takes it.
+    verify(driver, never()).getScreenshotAs(any());
+  }
+
+  @Test
   public void testFindWebElementByXpath() {
     when(driver.findElement(By.xpath("//div"))).thenReturn(mockElement);
     WebElement result = browser.findWebElementByXpath("//div");
