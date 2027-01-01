@@ -31,6 +31,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
 import java.util.Map;
@@ -93,6 +94,7 @@ class CaptureServiceTest {
   @Test
   void captureDesktopInlineBase64() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -120,6 +122,7 @@ class CaptureServiceTest {
   @Test
   void captureDesktopBinaryReturnsHref() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -139,6 +142,7 @@ class CaptureServiceTest {
   @Test
   void captureIncludesSourceWhenRequested() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -159,6 +163,7 @@ class CaptureServiceTest {
   @Test
   void captureWithXpathResolvesElement() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -185,6 +190,7 @@ class CaptureServiceTest {
   @Test
   void captureWithXpathMissingElementReturnsAbsentElementState() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -210,6 +216,7 @@ class CaptureServiceTest {
   @Test
   void captureMobileUsesMobileDevice() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -272,6 +279,7 @@ class CaptureServiceTest {
   @Test
   void fetchScreenshotReadsFromCache() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");

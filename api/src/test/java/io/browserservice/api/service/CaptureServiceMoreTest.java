@@ -28,6 +28,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetAddress;
 import org.junit.jupiter.api.BeforeEach;
@@ -126,6 +127,7 @@ class CaptureServiceMoreTest {
   @Test
   void captureIoFromScreenshotMapsToUpstreamUnavailable() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");
@@ -151,6 +153,7 @@ class CaptureServiceMoreTest {
   @Test
   void captureWithEmptyXpathSkipsElementLookup() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(driver.getCurrentUrl()).thenReturn("https://example.com");

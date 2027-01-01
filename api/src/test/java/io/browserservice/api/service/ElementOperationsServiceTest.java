@@ -33,6 +33,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
@@ -252,6 +253,7 @@ class ElementOperationsServiceTest {
   @Test
   void elementScreenshotDesktopEncodesPng() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     WebElement element = mock(WebElement.class);
@@ -270,6 +272,7 @@ class ElementOperationsServiceTest {
   @Test
   void elementScreenshotMobilePassesThroughPng() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     WebElement element = mock(WebElement.class);
@@ -286,6 +289,7 @@ class ElementOperationsServiceTest {
   @Test
   void elementScreenshotDesktopFailureMapsToUpstream() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     WebElement element = mock(WebElement.class);
@@ -303,6 +307,7 @@ class ElementOperationsServiceTest {
   @Test
   void elementScreenshotRuntimePropagates() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     WebElement element = mock(WebElement.class);

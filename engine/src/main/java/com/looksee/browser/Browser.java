@@ -155,6 +155,33 @@ public class Browser extends AbstractWebDriverSession {
     return Shutterbug.shootElementVerticallyCentered(getDriver(), element).getImage();
   }
 
+  @Override
+  public DriverScreenshot pageScreenshot(PageScreenshot kind) {
+    return switch (kind) {
+      case VIEWPORT -> new DriverScreenshot.Png(this::getViewportScreenshot);
+      case FULL_PAGE_SHUTTERBUG -> new DriverScreenshot.Bitmap(this::getFullPageScreenshot);
+      case FULL_PAGE_ASHOT -> new DriverScreenshot.Bitmap(this::getFullPageScreenshotAshot);
+      case FULL_PAGE_SHUTTERBUG_PAUSED ->
+          new DriverScreenshot.Bitmap(this::getFullPageScreenshotShutterbug);
+    };
+  }
+
+  @Override
+  // getElementScreenshot declares Exception; DriverScreenshot only lets an IOException out.
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  public DriverScreenshot elementScreenshot(WebElement element) {
+    return new DriverScreenshot.Bitmap(
+        () -> {
+          try {
+            return getElementScreenshot(element);
+          } catch (IOException | RuntimeException e) {
+            throw e;
+          } catch (Exception e) {
+            throw new IOException(e.getMessage(), e);
+          }
+        });
+  }
+
   // ==================== DOM Manipulation ====================
 
   /** Remove Drift.com chat app widget from the DOM. */

@@ -22,6 +22,7 @@ import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -298,6 +299,7 @@ class BrowserOperationsFaultToleranceTest {
 
   private static Browser browser() {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class, org.mockito.Mockito.RETURNS_DEEP_STUBS);
     when(browser.getDriver()).thenReturn(driver);
     return browser;

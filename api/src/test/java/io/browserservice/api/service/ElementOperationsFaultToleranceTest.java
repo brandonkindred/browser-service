@@ -17,6 +17,7 @@ import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -89,6 +90,7 @@ class ElementOperationsFaultToleranceTest {
   @Test
   void elementScreenshotRetriesButHasNoTimeout() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebElement element = mock(WebElement.class);
     // The first attempt outlasts the 7s read timeout and must still be retried as a driver
     // failure rather than cut off.

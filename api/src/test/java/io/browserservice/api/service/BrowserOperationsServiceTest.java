@@ -49,6 +49,7 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
+import io.browserservice.api.testsupport.MockScreenshots;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.awt.image.BufferedImage;
 import java.net.InetAddress;
@@ -626,6 +627,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotViewportDesktop() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     ScreenshotPng shot = TestPng.of(4, 2);
@@ -644,6 +646,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotShutterbugDesktop() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
@@ -661,6 +664,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotAshotDesktop() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
@@ -677,6 +681,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotShutterbugPausedDesktop() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     BufferedImage img = new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB);
@@ -694,6 +699,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotMobileViewport() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     ScreenshotPng shot = TestPng.of(2, 2);
@@ -706,6 +712,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotMobileFullPageUsesViewportPassthrough() throws Exception {
     MobileDevice device = mock(MobileDevice.class);
+    MockScreenshots.dispatch(device);
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
     ScreenshotPng shot = TestPng.of(2, 2);
@@ -720,6 +727,7 @@ class BrowserOperationsServiceTest {
   @Test
   void pageScreenshotIoExceptionMapsToUpstream() throws Exception {
     Browser browser = mock(Browser.class);
+    MockScreenshots.dispatch(browser);
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
     when(browser.getViewportScreenshot()).thenThrow(new java.io.IOException("disk"));
