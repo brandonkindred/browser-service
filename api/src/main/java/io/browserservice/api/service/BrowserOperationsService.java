@@ -38,7 +38,6 @@ import org.openqa.selenium.Point;
 import org.openqa.selenium.TimeoutException;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
-import org.openqa.selenium.WebElement;
 import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 
 @Singleton
@@ -251,22 +250,11 @@ public class BrowserOperationsService {
     switch (req.mode()) {
       case TO_TOP -> ops.scrollToTopOfPage();
       case TO_BOTTOM -> ops.scrollToBottomOfPage();
-      case TO_ELEMENT -> {
+      case TO_ELEMENT, TO_ELEMENT_CENTERED -> {
         if (req.elementHandle() == null || req.elementHandle().isBlank()) {
-          throw new ValidationFailedException("element_handle is required for TO_ELEMENT");
+          throw new ValidationFailedException("element_handle is required for " + req.mode());
         }
         ops.scrollToElement(binding.elements().get(req.elementHandle()));
-      }
-      case TO_ELEMENT_CENTERED -> {
-        if (req.elementHandle() == null || req.elementHandle().isBlank()) {
-          throw new ValidationFailedException("element_handle is required for TO_ELEMENT_CENTERED");
-        }
-        WebElement el = binding.elements().get(req.elementHandle());
-        if (binding.isMobile()) {
-          ops.scrollToElement(el);
-        } else {
-          binding.asBrowser().scrollToElementCentered(el);
-        }
       }
       case DOWN_PERCENT -> {
         if (req.percent() == null) {

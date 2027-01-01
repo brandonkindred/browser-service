@@ -198,21 +198,7 @@ public class Browser extends AbstractWebDriverSession {
       return;
     }
 
-    scrollToElementCentered(elem);
-  }
-
-  /**
-   * Scrolls to an element centered in the viewport.
-   *
-   * @param element the element to scroll to
-   *     <p>precondition: element != null
-   */
-  public void scrollToElementCentered(WebElement element) {
-    Args.notNull(element, "element");
-    ((JavascriptExecutor) getDriver())
-        .executeScript("arguments[0].scrollIntoView({block: 'center'});", element);
-
-    getViewportScrollOffset();
+    scrollToElement(elem);
   }
 
   // ==================== Mouse & Alerts ====================

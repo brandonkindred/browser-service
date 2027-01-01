@@ -221,13 +221,6 @@ public class BrowserTest {
   }
 
   @Test
-  public void testScrollToElementCentered() {
-    when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,300");
-    browser.scrollToElementCentered(mockElement);
-    verify(driver).executeScript("arguments[0].scrollIntoView({block: 'center'});", mockElement);
-  }
-
-  @Test
   public void testScrollToElementSingle() {
     when(driver.executeScript(contains("pageXOffset"))).thenReturn("0,300");
     browser.scrollToElement(mockElement);
