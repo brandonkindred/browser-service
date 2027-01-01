@@ -1,7 +1,6 @@
 package io.browserservice.api.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -28,18 +27,16 @@ class SessionHandleTest {
     WebDriver driver = mock(WebDriver.class);
     when(browser.getDriver()).thenReturn(driver);
 
-    SessionHandle handle = SessionHandle.desktop(id, browser);
+    SessionHandle handle = new SessionHandle(id, DriverFactory.StartedDriver.unleased(browser));
 
     assertThat(handle.id()).isEqualTo(id);
     assertThat(handle.key()).isEqualTo(id.toString());
-    assertThat(handle.binding().isMobile()).isFalse();
-    assertThat(handle.binding().asBrowser()).isSameAs(browser);
+    assertThat(handle.binding().ops()).isSameAs(browser);
     assertThat(handle.binding().ops()).isSameAs(browser);
     assertThat(handle.binding().driver()).isSameAs(driver);
     assertThat(handle.binding().lock()).isNotNull();
     assertThat(handle.binding().elements()).isNotNull();
     assertThat(handle.isClosed()).isFalse();
-    assertThatThrownBy(handle.binding()::asMobileDevice).isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -48,19 +45,16 @@ class SessionHandleTest {
     WebDriver driver = mock(WebDriver.class);
     when(device.getDriver()).thenReturn(driver);
 
-    SessionHandle handle = SessionHandle.mobile(id, device);
-
-    assertThat(handle.binding().isMobile()).isTrue();
-    assertThat(handle.binding().asMobileDevice()).isSameAs(device);
+    SessionHandle handle = new SessionHandle(id, DriverFactory.StartedDriver.unleased(device));
+    assertThat(handle.binding().ops()).isSameAs(device);
     assertThat(handle.binding().ops()).isSameAs(device);
     assertThat(handle.binding().driver()).isSameAs(driver);
-    assertThatThrownBy(handle.binding()::asBrowser).isInstanceOf(IllegalStateException.class);
   }
 
   @Test
   void closeOnceReturnsTrueFirstTimeAndFalseAfter() {
     Browser browser = mock(Browser.class);
-    SessionHandle handle = SessionHandle.desktop(id, browser);
+    SessionHandle handle = new SessionHandle(id, DriverFactory.StartedDriver.unleased(browser));
 
     assertThat(handle.closeOnce()).isTrue();
     assertThat(handle.closeOnce()).isFalse();
@@ -73,7 +67,7 @@ class SessionHandleTest {
     try (var pool = Executors.newFixedThreadPool(8)) {
       for (int round = 0; round < 50; round++) {
         Browser browser = mock(Browser.class);
-        SessionHandle handle = SessionHandle.desktop(id, browser);
+        SessionHandle handle = new SessionHandle(id, DriverFactory.StartedDriver.unleased(browser));
         List<Callable<Boolean>> closes = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
           closes.add(handle::closeOnce);
@@ -93,14 +87,16 @@ class SessionHandleTest {
     Browser browser = mock(Browser.class);
     doThrow(new RuntimeException("boom")).when(browser).close();
 
-    assertThat(SessionHandle.desktop(id, browser).closeOnce()).isTrue();
+    assertThat(new SessionHandle(id, DriverFactory.StartedDriver.unleased(browser)).closeOnce())
+        .isTrue();
   }
 
   @Test
   void closeOnceForMobileCallsMobileClose() {
     MobileDevice device = mock(MobileDevice.class);
 
-    assertThat(SessionHandle.mobile(id, device).closeOnce()).isTrue();
+    assertThat(new SessionHandle(id, DriverFactory.StartedDriver.unleased(device)).closeOnce())
+        .isTrue();
     verify(device).close();
   }
 
@@ -109,6 +105,7 @@ class SessionHandleTest {
     MobileDevice device = mock(MobileDevice.class);
     doThrow(new RuntimeException("boom")).when(device).close();
 
-    assertThat(SessionHandle.mobile(id, device).closeOnce()).isTrue();
+    assertThat(new SessionHandle(id, DriverFactory.StartedDriver.unleased(device)).closeOnce())
+        .isTrue();
   }
 }

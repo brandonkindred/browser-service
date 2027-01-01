@@ -10,6 +10,7 @@ import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionHandle;
@@ -501,7 +502,9 @@ class BrowserSessionRepositoryIT {
 
   private SessionRecord register(SessionRecord session) {
     registry.acquirePermit();
-    lifecycle.open(session, SessionHandle.desktop(session.id(), mock(Browser.class)));
+    lifecycle.open(
+        session,
+        new SessionHandle(session.id(), DriverFactory.StartedDriver.unleased(mock(Browser.class))));
     tracker.recordCreate(session);
     return session;
   }

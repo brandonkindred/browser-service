@@ -1,5 +1,6 @@
 package io.browserservice.api.session;
 
+import com.looksee.browser.TouchDriver;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionCapExceededException;
@@ -219,7 +220,9 @@ public class SessionRegistry {
       // Also if closing threw an Error, which would otherwise keep the permit until restart.
       if (wasOpen) {
         Limit limit =
-            session instanceof SessionHandle handle ? limitFor(handle.binding().isMobile()) : grid;
+            session instanceof SessionHandle handle
+                ? limitFor(handle.binding().ops() instanceof TouchDriver)
+                : grid;
         limit.permits.release();
       }
     }

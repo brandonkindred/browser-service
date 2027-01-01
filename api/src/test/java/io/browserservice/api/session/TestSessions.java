@@ -58,7 +58,7 @@ public final class TestSessions {
       Duration absoluteTtl) {
     SessionRecord session = SessionRecord.open(owner, type, idleTtl, absoluteTtl);
     store.insert(session);
-    return SessionHandle.desktop(session.id(), browser);
+    return new SessionHandle(session.id(), DriverFactory.StartedDriver.unleased(browser));
   }
 
   /** A mobile session for {@code device}. */
@@ -71,7 +71,7 @@ public final class TestSessions {
       Duration absoluteTtl) {
     SessionRecord session = SessionRecord.open(owner, type, idleTtl, absoluteTtl);
     store.insert(session);
-    return SessionHandle.mobile(session.id(), device);
+    return new SessionHandle(session.id(), DriverFactory.StartedDriver.unleased(device));
   }
 
   /** The record of an open session. */
