@@ -55,44 +55,27 @@ public record SessionRecord(
         null);
   }
 
+  /** When this session expires and why. */
+  public SessionDeadlines deadlines() {
+    return new SessionDeadlines(createdAt, lastUsedAt, idleTtl, absoluteTtl);
+  }
+
   /** The earlier of the idle and absolute deadlines. */
   public Instant expiresAt() {
-    Instant idleExpiry = lastUsedAt.plus(idleTtl);
-    Instant absoluteExpiry = createdAt.plus(absoluteTtl);
-    return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
+    return deadlines().expiresAt();
   }
 
   /** Whether either deadline has passed at {@code now}. */
   public boolean isExpired(Instant now) {
-    return now.isAfter(createdAt.plus(absoluteTtl)) || now.isAfter(lastUsedAt.plus(idleTtl));
+    return deadlines().isExpired(now);
   }
 
   /**
-   * Reports which deadline is responsible for this session's expiry at {@code now}. Mirrors what
-   * the reaper records in logs and metrics. If both deadlines have passed, the chronologically
-   * earlier one wins; if neither has passed, the soonest-to-trip one is returned so callers can
-   * still reason about the next reap.
+   * Which deadline ends this session, as the reaper records in logs and metrics. A session with a
+   * running command is not idle, so only the absolute limit can have ended it.
    */
-  public ExpiryReason expiryReason(Instant now) {
-    Instant idleDeadline = lastUsedAt.plus(idleTtl);
-    Instant absoluteDeadline = createdAt.plus(absoluteTtl);
-    boolean idleCrossed = !now.isBefore(idleDeadline);
-    boolean absoluteCrossed = !now.isBefore(absoluteDeadline);
-    if (absoluteCrossed && !idleCrossed) {
-      return ExpiryReason.ABSOLUTE;
-    }
-    if (idleCrossed && !absoluteCrossed) {
-      return ExpiryReason.IDLE;
-    }
-    return absoluteDeadline.isBefore(idleDeadline) ? ExpiryReason.ABSOLUTE : ExpiryReason.IDLE;
-  }
-
-  /**
-   * As {@link #expiryReason(Instant)}, but a session with a running command is not idle, so only
-   * the absolute limit can have ended it.
-   */
-  public ExpiryReason expiryReason(Instant now, boolean commandRunning) {
-    return commandRunning ? ExpiryReason.ABSOLUTE : expiryReason(now);
+  public ExpiryReason expiryReason(boolean commandRunning) {
+    return commandRunning ? ExpiryReason.ABSOLUTE : deadlines().expiryReason();
   }
 
   /** A copy last used at {@code when}. */

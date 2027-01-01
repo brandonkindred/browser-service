@@ -6,6 +6,8 @@ Changes that clients or operators can notice.
 
 - The OpenAPI spec now documents `406 not_acceptable` and `415 unsupported_media_type` on the `/v1`
   operations that answer them. The API itself is unchanged.
+- A `/wd/hub` session whose idle and absolute deadlines fall at the same instant is now reported as
+  reaped for `idle`, as a `/v1` session is. It was reported as `absolute`.
 - Every error code, with its HTTP status and meaning, is listed in
   [`docs/errors.md`](docs/errors.md).
 - The `element` of a capture response (`POST /v1/capture` and `capture.run`) no longer has an

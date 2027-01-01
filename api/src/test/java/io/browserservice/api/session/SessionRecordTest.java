@@ -105,34 +105,12 @@ class SessionRecordTest {
     assertThat(record.expiresAt()).isEqualTo(idleDeadline);
     assertThat(record.isExpired(idleDeadline)).isFalse();
     assertThat(record.isExpired(idleDeadline.plusMillis(1))).isTrue();
-    assertThat(record.expiryReason(idleDeadline)).isEqualTo(ExpiryReason.IDLE);
+    assertThat(record.expiryReason(false)).isEqualTo(ExpiryReason.IDLE);
   }
 
   @Test
-  void expiresAtPrefersTheEarlierDeadline() {
-    assertThat(record(Duration.ofSeconds(60), Duration.ofSeconds(10), null).expiresAt())
-        .isEqualTo(CREATED.plusSeconds(10));
-  }
-
-  @Test
-  void expiryReasonNamesTheDeadlineThatCrossed() {
-    SessionRecord idle = record(Duration.ofSeconds(10), Duration.ofSeconds(60), null);
-    SessionRecord absolute = record(Duration.ofSeconds(60), Duration.ofSeconds(10), null);
-
-    assertThat(idle.expiryReason(CREATED.plusSeconds(20))).isEqualTo(ExpiryReason.IDLE);
-    assertThat(absolute.expiryReason(CREATED.plusSeconds(10))).isEqualTo(ExpiryReason.ABSOLUTE);
-  }
-
-  @Test
-  void expiryReasonBeforeAnyDeadlineNamesTheEarlierOne() {
-    assertThat(record(null).expiryReason(CREATED)).isEqualTo(ExpiryReason.IDLE);
-  }
-
-  @Test
-  void expiryReasonWhenBothCrossedPicksTheEarlierDeadline() {
-    SessionRecord record = record(Duration.ofSeconds(30), Duration.ofSeconds(5), null);
-
-    assertThat(record.expiryReason(CREATED.plusSeconds(600))).isEqualTo(ExpiryReason.ABSOLUTE);
+  void runningCommandLeavesOnlyTheAbsoluteLimit() {
+    assertThat(record(null).expiryReason(true)).isEqualTo(ExpiryReason.ABSOLUTE);
   }
 
   @Test

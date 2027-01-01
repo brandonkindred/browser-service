@@ -88,7 +88,7 @@ public class SessionReaper {
                       expired.id().toString(),
                       expired.owner(),
                       expired.browserType().toString(),
-                      expired.expiryReason(now, running),
+                      expired.expiryReason(running),
                       expired.idleTtl(),
                       expired.absoluteTtl()));
     }

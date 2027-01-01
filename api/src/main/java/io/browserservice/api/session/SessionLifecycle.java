@@ -89,7 +89,7 @@ public class SessionLifecycle {
       try {
         expired.ifPresent(session -> registry.remove(id));
       } finally {
-        end(id, expired.map(session -> expiry(session, now, commandRunning)).orElse(null));
+        end(id, expired.map(session -> expiry(session, commandRunning)).orElse(null));
       }
     }
   }
@@ -111,10 +111,10 @@ public class SessionLifecycle {
     return true;
   }
 
-  private static Pending expiry(SessionRecord session, Instant now, boolean commandRunning) {
+  private static Pending expiry(SessionRecord session, boolean commandRunning) {
     return Pending.of(
         session,
-        session.expiryReason(now, commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
+        session.expiryReason(commandRunning) == SessionRecord.ExpiryReason.ABSOLUTE
             ? SessionEnded.Reason.ABSOLUTE
             : SessionEnded.Reason.IDLE);
   }
