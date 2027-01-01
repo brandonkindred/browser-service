@@ -95,7 +95,7 @@ public class SessionService {
   private SessionStateResponse toStateLocked(SessionHandle handle) {
     DriverBinding binding = handle.binding();
     WebDriver driver = binding.driver();
-    String currentUrl = safeGetCurrentUrl(driver);
+    String currentUrl = CurrentUrl.orNull(driver);
     Viewport viewport = safeViewport(driver);
     ScrollOffset scrollOffset = safeScrollOffset(binding);
     SessionRecord session =
@@ -124,14 +124,6 @@ public class SessionService {
         session.browserType(),
         session.createdAt(),
         session.expiresAt());
-  }
-
-  private static String safeGetCurrentUrl(WebDriver driver) {
-    try {
-      return driver.getCurrentUrl();
-    } catch (Exception e) {
-      return null;
-    }
   }
 
   private static Viewport safeViewport(WebDriver driver) {

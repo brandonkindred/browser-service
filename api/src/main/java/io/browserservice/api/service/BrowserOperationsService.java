@@ -34,7 +34,6 @@ import org.openqa.selenium.Dimension;
 import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.Point;
 import org.openqa.selenium.TimeoutException;
-import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.WebDriverException;
 import org.openqa.selenium.interactions.MoveTargetOutOfBoundsException;
 
@@ -81,14 +80,16 @@ public class BrowserOperationsService {
                 h.binding().driver().getCurrentUrl(), NavigateStatus.LOADED);
           } catch (TimeoutException e) {
             store.setAuditUrl(h.id(), req.url());
-            return new NavigateResponse(safeUrl(h.binding().driver()), NavigateStatus.TIMEOUT);
+            return new NavigateResponse(
+                CurrentUrl.orNull(h.binding().driver()), NavigateStatus.TIMEOUT);
           } catch (WebDriverException e) {
             // Real driver failures (UnreachableBrowserException etc.) must reach the
             // guard so the circuit breaker can trip on a dead replica. Without this
             // re-throw, the RuntimeException catch below would mask them as ERROR.
             throw e;
           } catch (RuntimeException e) {
-            return new NavigateResponse(safeUrl(h.binding().driver()), NavigateStatus.ERROR);
+            return new NavigateResponse(
+                CurrentUrl.orNull(h.binding().driver()), NavigateStatus.ERROR);
           }
         });
   }
@@ -101,7 +102,7 @@ public class BrowserOperationsService {
         Policy.INTERACTIVE,
         h -> {
           String src = h.binding().ops().getSource();
-          return new PageSourceResponse(safeUrl(h.binding().driver()), src);
+          return new PageSourceResponse(CurrentUrl.orNull(h.binding().driver()), src);
         });
   }
 
@@ -125,7 +126,7 @@ public class BrowserOperationsService {
             // than Exception so Errors (OOM, etc.) keep propagating.
             is503 = false;
           }
-          return new PageStatusResponse(safeUrl(h.binding().driver()), is503);
+          return new PageStatusResponse(CurrentUrl.orNull(h.binding().driver()), is503);
         });
   }
 
@@ -256,14 +257,6 @@ public class BrowserOperationsService {
         ops.scrollDownPercent(req.percent());
       }
       case DOWN_FULL -> ops.scrollDownFull();
-    }
-  }
-
-  private static String safeUrl(WebDriver driver) {
-    try {
-      return driver.getCurrentUrl();
-    } catch (Exception e) {
-      return null;
     }
   }
 }

@@ -354,7 +354,7 @@ followed at once by one binary frame holding the raw PNG bytes (not base64). `le
 | `current_url` | string | URL after the load completed |
 | `screenshot` | [CaptureScreenshotRef](#capturescreenshotref) | Screenshot reference |
 | `source` | string | Page HTML source (when include_source=true) |
-| `element` | [ElementStateResponse](#elementstateresponse) | Resolved element state (when xpath is set) |
+| `element` | [CapturedElement](#capturedelement) | Resolved element state (when xpath is set) |
 
 ### AlertStateResponse
 
@@ -408,6 +408,15 @@ followed at once by one binary frame holding the raw PNG bytes (not base64). `le
 | `href` | string | GET href to fetch the PNG bytes (present when encoding=BINARY) |
 | `width` | integer | Width in px |
 | `height` | integer | Height in px |
+
+### CapturedElement
+
+| Field | Type | Description |
+|---|---|---|
+| `found` | boolean | Whether the element exists in the DOM |
+| `displayed` | boolean | Whether the element is displayed to the user |
+| `attributes` | object | Attributes by name. Each value is the attribute split on spaces and written as a bracketed, comma-separated list, such as [btn, primary]. An empty attribute is []. |
+| `rect` | [Rect](#rect) | Element bounding rect |
 
 ### Rect
 

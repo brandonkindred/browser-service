@@ -4,6 +4,9 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- The `element` of a capture response (`POST /v1/capture` and `capture.run`) no longer has an
+  `element_handle`. The capture's session is closed before the response is sent, so the handle could
+  not be used. Its schema is now `CapturedElement`.
 - The OpenAPI spec documents the errors that each `/v1` operation can return, and each error response
   names its error codes.
 - `Browser.scrollToElementCentered` is removed from the engine JAR. Call `scrollToElement(element)`,
