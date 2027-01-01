@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- Every error code, with its HTTP status and meaning, is listed in
+  [`docs/errors.md`](docs/errors.md).
 - The `element` of a capture response (`POST /v1/capture` and `capture.run`) no longer has an
   `element_handle`. The capture's session is closed before the response is sent, so the handle could
   not be used. Its schema is now `CapturedElement`.

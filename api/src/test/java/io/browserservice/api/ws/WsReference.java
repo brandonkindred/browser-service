@@ -219,6 +219,8 @@ final class WsReference {
         %s
         ```
 
+        The codes are listed in the [error reference](errors.md).
+
         A screenshot is not sent as a `response` frame. It arrives as a `binary-header` text frame
         followed at once by one binary frame holding the raw PNG bytes (not base64). `length` and
         `sha256` describe those bytes. A PNG over the server's frame limit is answered with a

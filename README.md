@@ -152,7 +152,7 @@ Failure modes (all map to HTTP 401):
 - **Missing / malformed token** → `unauthenticated`
 - **Expired / wrong issuer / wrong audience / bad signature** → `unauthenticated`
 - **Token missing the `tenant_id` claim** → `missing_tenant_claim`
-- **Wrong owner** for an existing session → `403 forbidden` (caller is authenticated but does not own that session)
+- **Wrong owner** for an existing session → `403 session_forbidden` (caller is authenticated but does not own that session)
 
 Other behaviour:
 
@@ -189,6 +189,12 @@ Listed here so nothing gets forgotten:
 - **Live-view UI.** Vendors like Browserbase ship a debug panel (VNC/CDP stream). Possible later.
 - **Cloud-storage backends.** Service never uploads to GCS/S3; callers handle storage.
 - **Chrome extension loading.** `LookseeChromeExtension` is a user-facing product unrelated to this service and is not bundled.
+
+---
+
+## Errors
+
+Every error code, with its HTTP status and meaning, is listed in [docs/errors.md](docs/errors.md).
 
 ---
 
