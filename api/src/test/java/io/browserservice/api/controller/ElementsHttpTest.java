@@ -2,11 +2,14 @@ package io.browserservice.api.controller;
 
 import static org.hamcrest.Matchers.equalTo;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
+import com.looksee.browser.enums.Action;
+import com.looksee.browser.enums.MobileAction;
 import io.appium.java_client.PerformsTouchActions;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -91,15 +94,28 @@ class ElementsHttpTest extends AbstractHttpTest {
 
   @Test
   void actionWithoutInputReturns204() {
-    element();
-    WebDriver interactive = interactiveDriver();
+    WebElement element = element();
     String path = session("CHROME");
 
     json("{\"element_handle\":\"" + findHandle(path) + "\",\"action\":\"click\"}")
         .post(path + "/element/action")
         .then()
         .statusCode(204);
-    verify((Interactive) interactive).perform(any());
+    verify(browser).performAction(element, null, Action.CLICK);
+  }
+
+  @Test
+  void sendKeysWithoutInputIsValidationFailed() {
+    element();
+    interactiveDriver();
+    doCallRealMethod().when(browser).performAction(any(), any(), any());
+    String path = session("CHROME");
+
+    json("{\"element_handle\":\"" + findHandle(path) + "\",\"action\":\"sendKeys\"}")
+        .post(path + "/element/action")
+        .then()
+        .statusCode(400)
+        .body("error.code", equalTo("validation_failed"));
   }
 
   @Test
@@ -122,19 +138,37 @@ class ElementsHttpTest extends AbstractHttpTest {
 
   // ---------- Touch ----------
 
+  private WebDriver touchDriver() {
+    WebDriver touch =
+        mock(WebDriver.class, withSettings().extraInterfaces(PerformsTouchActions.class));
+    when(device.getDriver()).thenReturn(touch);
+    return touch;
+  }
+
   @Test
   void touchWithoutInputReturns204() {
-    element();
-    WebDriver touchDriver =
-        mock(WebDriver.class, withSettings().extraInterfaces(PerformsTouchActions.class));
-    when(device.getDriver()).thenReturn(touchDriver);
+    WebElement element = element();
     String path = session("ANDROID");
 
     json("{\"element_handle\":\"" + findHandle(path) + "\",\"action\":\"tap\"}")
         .post(path + "/element/touch")
         .then()
         .statusCode(204);
-    verify((PerformsTouchActions) touchDriver).performTouchAction(any());
+    verify(device).performTouch(element, null, MobileAction.TAP);
+  }
+
+  @Test
+  void touchSendKeysWithoutInputIsValidationFailed() {
+    element();
+    touchDriver();
+    doCallRealMethod().when(device).performTouch(any(), any(), any());
+    String path = session("ANDROID");
+
+    json("{\"element_handle\":\"" + findHandle(path) + "\",\"action\":\"sendKeys\"}")
+        .post(path + "/element/touch")
+        .then()
+        .statusCode(400)
+        .body("error.code", equalTo("validation_failed"));
   }
 
   @Test

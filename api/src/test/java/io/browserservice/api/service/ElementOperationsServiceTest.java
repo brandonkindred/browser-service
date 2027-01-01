@@ -3,6 +3,7 @@ package io.browserservice.api.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
@@ -190,12 +191,31 @@ class ElementOperationsServiceTest {
     SessionHandle handle = registerDesktop(browser);
 
     // Missing handle is the deterministic way to prove the desktop routing + handle-resolution path
-    // is reached (without exercising the untestable ActionFactory internals).
+    // is reached.
     assertThatThrownBy(
             () ->
                 service.action(
                     handle.id(), ALICE, new ElementActionRequest("el_missing", Action.CLICK, null)))
         .isInstanceOf(io.browserservice.api.error.ElementHandleNotFoundException.class);
+  }
+
+  @Test
+  void actionAndTouchAreDelegatedToTheDriver() {
+    Browser browser = mock(Browser.class);
+    MobileDevice device = mock(MobileDevice.class);
+    WebElement element = mock(WebElement.class);
+    SessionHandle desktop = registerDesktop(browser);
+    SessionHandle mobile = registerMobile(device);
+    String desktopElement = desktop.binding().elements().put(element);
+    String mobileElement = mobile.binding().elements().put(element);
+
+    service.action(
+        desktop.id(), ALICE, new ElementActionRequest(desktopElement, Action.SEND_KEYS, "hi"));
+    service.touch(
+        mobile.id(), ALICE, new ElementTouchRequest(mobileElement, MobileAction.TAP, null));
+
+    verify(browser).performAction(element, "hi", Action.SEND_KEYS);
+    verify(device).performTouch(element, null, MobileAction.TAP);
   }
 
   @Test

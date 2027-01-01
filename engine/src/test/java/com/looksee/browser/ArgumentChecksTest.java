@@ -3,8 +3,11 @@ package com.looksee.browser;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.withSettings;
 
@@ -70,6 +73,23 @@ public class ArgumentChecksTest {
           () -> mobile.execAction(element, input, MobileAction.SEND_KEYS));
     }
     verifyNoInteractions(element);
+  }
+
+  @Test
+  public void driversPerformElementAndTouchActions() {
+    WebElement element = mock(WebElement.class);
+    WebDriver desktopDriver =
+        mock(WebDriver.class, withSettings().extraInterfaces(Interactive.class));
+    Browser browser = mock(Browser.class, CALLS_REAL_METHODS);
+    doReturn(desktopDriver).when(browser).getDriver();
+    MobileDevice device = mock(MobileDevice.class, CALLS_REAL_METHODS);
+    doReturn(mock(AndroidDriver.class)).when(device).getDriver();
+
+    browser.performAction(element, null, Action.CLICK);
+    device.performTouch(element, "hi", MobileAction.SEND_KEYS);
+
+    verify((Interactive) desktopDriver).perform(any());
+    verify(element).sendKeys("hi");
   }
 
   @Test

@@ -1,7 +1,5 @@
 package io.browserservice.api.service;
 
-import com.looksee.browser.ActionFactory;
-import com.looksee.browser.MobileActionFactory;
 import com.looksee.browser.ScreenshotPng;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.Audited;
@@ -76,8 +74,7 @@ public class ElementOperationsService {
         h -> {
           DriverBinding binding = h.binding();
           WebElement element = binding.elements().get(req.elementHandle());
-          new ActionFactory(binding.asBrowser().getDriver())
-              .execAction(element, req.input(), req.action());
+          binding.asBrowser().performAction(element, req.input(), req.action());
         });
   }
 
@@ -93,8 +90,7 @@ public class ElementOperationsService {
         h -> {
           DriverBinding binding = h.binding();
           WebElement element = binding.elements().get(req.elementHandle());
-          new MobileActionFactory(binding.asMobileDevice().getDriver())
-              .execAction(element, req.input(), req.action());
+          binding.asMobileDevice().performTouch(element, req.input(), req.action());
         });
   }
 

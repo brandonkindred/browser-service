@@ -1,5 +1,6 @@
 package com.looksee.browser;
 
+import com.looksee.browser.enums.MobileAction;
 import com.looksee.browser.utils.Args;
 import java.io.IOException;
 import java.net.URL;
@@ -72,6 +73,22 @@ public class MobileDevice extends AbstractWebDriverSession {
     Args.notEmpty(platformName, "platformName");
     initViewportState();
     this.setPlatformName(platformName);
+  }
+
+  // ==================== Touch ====================
+
+  /**
+   * Performs a touch action on an element.
+   *
+   * @param element the element to act on
+   * @param input the text to type, used with {@link MobileAction#SEND_KEYS}
+   * @param action the action to perform
+   * @throws MissingInputException if the action needs input and there is none
+   * @throws org.openqa.selenium.WebDriverException if the action cannot be performed
+   *     <p>precondition: element != null precondition: action != null
+   */
+  public void performTouch(WebElement element, String input, MobileAction action) {
+    new MobileActionFactory(getDriver()).execAction(element, input, action);
   }
 
   // ==================== Screenshots ====================
