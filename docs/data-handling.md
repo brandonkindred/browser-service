@@ -77,6 +77,22 @@ ORDER BY timestamp;
   (30 days unless changed). Restrict log access accordingly.
 - Deleting one person's rows before they expire needs a manual `DELETE` statement.
 
+## Session records
+
+The `browser_sessions` table in Postgres has one row for every browser the service opens. It holds
+no page content, URL or caller.
+
+| `session_kind` | Opened by |
+|---|---|
+| `V1` | `session.create` over REST or WebSocket. |
+| `WD_HUB` | `/wd/hub`. |
+| `CAPTURE` | `/v1/capture` or `capture.run`, for the length of that one request. |
+
+A row records the browser type, whether it is mobile, its times and time limits, which instance
+holds it, and how it ended. A capture that ends, whether or not it succeeded, is `CLOSED` with
+reason `CLIENT`. Capturing does not depend on the database: if the row cannot be written, the
+capture runs without one.
+
 ## Screenshots
 
 A screenshot can show anything on the page, so treat every one as personal data.

@@ -1,6 +1,7 @@
 package io.browserservice.api.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -13,6 +14,7 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLifecycle;
@@ -225,6 +227,36 @@ class BrowserSessionRepositoryIT {
     when(proxy.idleTtl()).thenReturn(LONG_TTL);
     when(proxy.absoluteTtl()).thenReturn(LONG_TTL);
     return proxy;
+  }
+
+  @Test
+  void captureRowIsToldApartAndClosedWhenTheCaptureEnds() {
+    SessionRecord capture =
+        SessionRecord.open(
+            CallerId.of("test-tenant", "alice"), BrowserType.CHROME, LONG_TTL, LONG_TTL);
+    registry.acquirePermit();
+    tracker.recordCapture(capture);
+    lifecycle.open(
+        capture,
+        new SessionHandle(capture.id(), DriverFactory.StartedDriver.unleased(mock(Browser.class))));
+
+    assertThat(load(capture.id()).getKind()).isEqualTo(SessionKind.CAPTURE);
+    assertThat(load(capture.id()).getStatus()).isEqualTo(Status.ACTIVE);
+
+    lifecycle.close(capture.id(), SessionEnded.Reason.CAPTURE_FINISHED);
+
+    assertClosed(load(capture.id()), Status.CLOSED, ClosedReason.CLIENT);
+  }
+
+  @Test
+  void databaseFailureWhileRecordingCaptureIsNotThrown() {
+    SessionRecord capture =
+        SessionRecord.open(
+            CallerId.of("test-tenant", "alice"), BrowserType.CHROME, LONG_TTL, LONG_TTL);
+    tracker.recordCapture(capture);
+
+    // The second insert breaks the primary key, which the database reports at commit.
+    assertThatCode(() -> tracker.recordCapture(capture)).doesNotThrowAnyException();
   }
 
   @Test

@@ -11,6 +11,7 @@ import io.browserservice.api.dto.CapturedElement;
 import io.browserservice.api.dto.PngEncoding;
 import io.browserservice.api.dto.ScreenshotStrategy;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.CaptureStore;
@@ -40,6 +41,7 @@ public class CaptureService {
   private final NavigationPolicy navigationPolicy;
   private final ScreenshotRenderer renderer;
   private final SessionExecutor executor;
+  private final BrowserSessionTracker tracker;
 
   public CaptureService(
       SessionLauncher launcher,
@@ -48,7 +50,8 @@ public class CaptureService {
       CaptureStore captures,
       NavigationPolicy navigationPolicy,
       ScreenshotRenderer renderer,
-      SessionExecutor executor) {
+      SessionExecutor executor,
+      BrowserSessionTracker tracker) {
     this.launcher = launcher;
     this.lifecycle = lifecycle;
     this.store = store;
@@ -56,6 +59,7 @@ public class CaptureService {
     this.navigationPolicy = navigationPolicy;
     this.renderer = renderer;
     this.executor = executor;
+    this.tracker = tracker;
   }
 
   @Audited(
@@ -69,8 +73,8 @@ public class CaptureService {
     boolean includeSource = Boolean.TRUE.equals(req.includeSource());
     String xpath = req.xpath();
 
-    // Captures are not recorded in the database.
-    SessionHandle handle = launcher.launch(caller, req.browserType(), null, session -> {}).handle();
+    SessionHandle handle =
+        launcher.launch(caller, req.browserType(), null, tracker::recordCapture).handle();
     try {
       // Launching stays outside the executor, as in SessionService. A rejection here still
       // reaches the finally block, which closes the session and frees its permit.

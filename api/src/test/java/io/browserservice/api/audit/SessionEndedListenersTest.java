@@ -82,6 +82,15 @@ class SessionEndedListenersTest {
   }
 
   @Test
+  void captureRowIsClosedWhenTheCaptureEnds() {
+    SessionEnded event = ended(SessionKind.V1, SessionEnded.Reason.CAPTURE_FINISHED, 60);
+
+    new SessionEndedRowListener(tracker).onSessionEnded(event);
+
+    verify(tracker).recordClientClose(event.id());
+  }
+
+  @Test
   void databaseFailureDoesNotStopTheAuditEvent() {
     SessionEnded event = ended(SessionKind.V1, SessionEnded.Reason.CLIENT_CLOSED, 60);
     doThrow(new IllegalStateException("no database")).when(tracker).recordClientClose(any());

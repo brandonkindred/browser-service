@@ -19,10 +19,11 @@ public class SessionEndedRowListener implements SessionEndedListener {
   @Override
   public void onSessionEnded(SessionEnded event) {
     switch (event.reason()) {
-      case CLIENT_CLOSED -> tracker.recordClientClose(event.id());
+      // A capture ends when the client's request does.
+      case CLIENT_CLOSED, CAPTURE_FINISHED -> tracker.recordClientClose(event.id());
       case IDLE -> tracker.recordReap(event.id(), ClosedReason.REAPED_IDLE);
       case ABSOLUTE -> tracker.recordReap(event.id(), ClosedReason.REAPED_ABSOLUTE);
-      // Captures have no row, and an orphan's is left to its lease running out.
+      // An orphan's row is left to its lease running out.
       default -> {}
     }
   }

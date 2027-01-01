@@ -140,7 +140,8 @@ class SessionLeaseLifecycleTest {
             new CaptureScreenshotCache(props, 1 << 20, new SimpleMeterRegistry()),
             new NavigationPolicy(new UrlSafetyValidator(props, meters, publicHost)),
             new ScreenshotRenderer(meters),
-            executor);
+            executor,
+            tracker);
   }
 
   private UUID open(BrowserType type, Integer idleTtlSeconds) {
