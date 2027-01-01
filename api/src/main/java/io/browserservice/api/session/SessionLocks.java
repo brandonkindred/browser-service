@@ -1,8 +1,8 @@
 package io.browserservice.api.session;
 
 import edu.umd.cs.findbugs.annotations.SuppressFBWarnings;
-import io.browserservice.api.audit.AuditContext;
 import io.browserservice.api.config.EngineProperties;
+import io.browserservice.api.context.CallContext;
 import io.browserservice.api.error.SessionBusyException;
 import jakarta.inject.Singleton;
 import java.time.Instant;
@@ -48,7 +48,7 @@ public class SessionLocks {
         return work.execute(handle);
       } finally {
         // The record as it was touched serves if the session closed during the work.
-        AuditContext.observeUrl(store.lookup(handle.id()).found().orElse(touched).auditUrl());
+        CallContext.observePageUrl(store.lookup(handle.id()).found().orElse(touched).auditUrl());
       }
     } finally {
       handle.binding().commandFinished();

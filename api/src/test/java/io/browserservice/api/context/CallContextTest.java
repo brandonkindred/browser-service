@@ -68,4 +68,27 @@ class CallContextTest {
     assertThat(seen.get()).isEqualTo(FULL);
     assertThat(CallContext.current()).isEqualTo(CallContext.of("own"));
   }
+
+  @Test
+  void thePageUrlIsTakenOnceAndNeverReachesTheNextRequest() {
+    CallContext.open(FULL);
+    CallContext.observePageUrl("http://example.test/a");
+
+    assertThat(CallContext.takePageUrl()).isEqualTo("http://example.test/a");
+    assertThat(CallContext.takePageUrl()).isNull();
+    assertThat(CallContext.current()).isEqualTo(FULL);
+
+    CallContext.observePageUrl(null);
+    assertThat(CallContext.current().pageUrl()).isEmpty();
+    CallContext.open(CallContext.of("request-2"));
+    assertThat(CallContext.takePageUrl()).isNull();
+  }
+
+  @Test
+  void pageUrlSeenOutsideRequestIsDropped() {
+    CallContext.observePageUrl("http://example.test/a");
+
+    assertThat(CallContext.current()).isNull();
+    assertThat(CallContext.takePageUrl()).isNull();
+  }
 }
