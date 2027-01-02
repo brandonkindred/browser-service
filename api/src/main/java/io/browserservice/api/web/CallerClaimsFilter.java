@@ -1,5 +1,7 @@
 package io.browserservice.api.web;
 
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.Surface;
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Priorities;
@@ -24,28 +26,19 @@ import jakarta.ws.rs.ext.Provider;
 public class CallerClaimsFilter implements ContainerRequestFilter {
 
   private final CallerContext callers;
+  private final CommandGateway gateway;
 
   /** Constructs the filter with the request-scoped caller context. */
   @Inject
-  public CallerClaimsFilter(CallerContext callers) {
+  public CallerClaimsFilter(CallerContext callers, CommandGateway gateway) {
     this.callers = callers;
+    this.gateway = gateway;
   }
 
   @Override
   public void filter(ContainerRequestContext request) {
-    if (!requiresCallerCheck(request.getUriInfo().getPath())) {
-      return;
-    }
-    // Triggers resolution; any failure throws CallerUnidentifiedException → 401 via
-    // GlobalExceptionHandler, before body binding has a chance to return 400.
-    callers.id();
-  }
-
-  private static boolean requiresCallerCheck(String path) {
-    if (path == null) {
-      return false;
-    }
-    String normalized = path.startsWith("/") ? path.substring(1) : path;
-    return "v1".equals(normalized) || normalized.startsWith("v1/");
+    // A failure throws CallerUnidentifiedException, which GlobalExceptionHandler answers with 401.
+    Surface.of(request.getUriInfo().getPath())
+        .ifPresent(surface -> gateway.identify(surface, callers::id));
   }
 }

@@ -1,5 +1,6 @@
 package io.browserservice.api.webdriver;
 
+import io.browserservice.api.gateway.Surface;
 import io.browserservice.api.session.CallerId;
 import jakarta.annotation.Priority;
 import jakarta.inject.Inject;
@@ -33,7 +34,6 @@ import org.eclipse.microprofile.config.ConfigProvider;
 @Priority(Priorities.AUTHENTICATION)
 public class WebDriverApiKeyFilter implements ContainerRequestFilter {
 
-  private static final String WD_PATH_PREFIX = "wd/hub";
   private static final String BASIC_PREFIX = "Basic ";
   private static final String API_KEY_HEADER = "X-API-Key";
 
@@ -56,7 +56,7 @@ public class WebDriverApiKeyFilter implements ContainerRequestFilter {
   @Override
   public void filter(ContainerRequestContext request) {
     String path = request.getUriInfo().getPath();
-    if (!isWdPath(path) || isStatusPath(path)) {
+    if (Surface.of(path).orElse(null) != Surface.WEB_DRIVER || isStatusPath(path)) {
       return;
     }
 
@@ -133,14 +133,6 @@ public class WebDriverApiKeyFilter implements ContainerRequestFilter {
         }
       }
     }
-  }
-
-  private static boolean isWdPath(String path) {
-    if (path == null) {
-      return false;
-    }
-    String normalized = path.startsWith("/") ? path.substring(1) : path;
-    return WD_PATH_PREFIX.equals(normalized) || normalized.startsWith(WD_PATH_PREFIX + "/");
   }
 
   private static boolean isStatusPath(String path) {

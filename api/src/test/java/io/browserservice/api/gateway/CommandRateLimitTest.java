@@ -21,16 +21,35 @@ class CommandRateLimitTest {
   void refusesOnlyWhenEnforced() {
     when(limiter.tryAcquire(any(), any())).thenReturn(7L);
 
-    assertThatCode(() -> new CommandRateLimit(limiter, true, false).admit(alice))
+    assertThatCode(
+            () -> new CommandRateLimit(limiter, true, false).admit(Surface.WEB_SOCKET, () -> alice))
         .doesNotThrowAnyException();
-    assertThatThrownBy(() -> new CommandRateLimit(limiter, true, true).admit(alice))
+    assertThatThrownBy(
+            () -> new CommandRateLimit(limiter, true, true).admit(Surface.WEB_SOCKET, () -> alice))
         .isInstanceOf(RateLimitExceededException.class);
   }
 
   @Test
   void theMainSwitchTurnsOffCountingAndEnforcement() {
-    assertThatCode(() -> new CommandRateLimit(limiter, false, true).admit(alice))
+    assertThatCode(
+            () -> new CommandRateLimit(limiter, false, true).admit(Surface.WEB_SOCKET, () -> alice))
         .doesNotThrowAnyException();
+    verifyNoInteractions(limiter);
+  }
+
+  @Test
+  void restIsAlwaysRefusedOverTheLimit() {
+    when(limiter.tryAcquire(any(), any())).thenReturn(7L);
+
+    assertThatThrownBy(
+            () -> new CommandRateLimit(limiter, true, false).admit(Surface.REST, () -> alice))
+        .isInstanceOf(RateLimitExceededException.class);
+  }
+
+  @Test
+  void webDriverIsNeverCounted() {
+    new CommandRateLimit(limiter, true, true).admit(Surface.WEB_DRIVER, () -> alice);
+
     verifyNoInteractions(limiter);
   }
 }
