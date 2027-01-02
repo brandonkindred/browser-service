@@ -68,9 +68,9 @@ public class SessionLifecycle {
     store.setAuditUrl(id, url);
   }
 
-  /** The last URL a {@code /wd/hub} session was sent to, if it is open and has one. */
-  public Optional<String> gridAuditUrl(UUID id) {
-    return store.lookup(id).found().map(SessionRecord::auditUrl);
+  /** The record of a {@code /wd/hub} session, if it is open. */
+  public Optional<SessionRecord> gridRecord(UUID id) {
+    return store.lookup(id).found();
   }
 
   /**

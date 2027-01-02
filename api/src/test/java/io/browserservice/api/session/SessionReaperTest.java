@@ -406,7 +406,7 @@ class SessionReaperTest {
             Duration.ofMillis(1),
             Duration.ofSeconds(60));
     store.insert(grid);
-    ProxySession proxy = mock(ProxySession.class);
+    ManagedSession proxy = mock(ManagedSession.class);
     when(proxy.key()).thenReturn(SessionTarget.Grid.keyFor("wd-1"));
     registry.register(proxy);
     SessionHandle handle = openIdle(registry, Duration.ofSeconds(60));

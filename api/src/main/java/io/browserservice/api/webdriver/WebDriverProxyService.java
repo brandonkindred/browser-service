@@ -13,7 +13,7 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.service.SeleniumGuard;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
-import io.browserservice.api.session.ProxySession;
+import io.browserservice.api.session.ManagedSession;
 import io.browserservice.api.session.ProxySessionCloser;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEvents;
@@ -37,6 +37,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -122,18 +123,19 @@ public class WebDriverProxyService implements ProxySessionCloser {
   /** Creates a new WebDriver session on the grid and tracks it for the caller. */
   public ProxyResponse createSession(byte[] body, CallerId caller) {
     byte[] checked = capabilityGuard.sanitize(body);
+    AtomicReference<SessionRecord> opened = new AtomicReference<>();
     return launcher.launchOnGrid(
-        lease -> startOnGrid(lease, checked, caller),
+        lease -> startOnGrid(lease, checked, caller, opened::set),
         // Before it can be found, so that no close gets ahead of the row or the record.
         session -> {
-          record(session, "create", t -> t.recordCreate(session.openingRecord()));
-          lifecycle.openOnGrid(session.openingRecord());
+          record(session, "create", t -> t.recordCreate(opened.get()));
+          lifecycle.openOnGrid(opened.get());
         });
   }
 
   // A grid error is passed on as it came, with no session to track.
   private SessionLauncher.Started<WebDriverSession, ProxyResponse> startOnGrid(
-      GridPool.Lease lease, byte[] capabilities, CallerId caller) {
+      GridPool.Lease lease, byte[] capabilities, CallerId caller, Consumer<SessionRecord> opened) {
     String gridUrl = normalizeGridUrl(lease.url());
     ProxyResponse response = forwardToUrl(gridUrl, "POST", "/session", capabilities);
     if (response.statusCode() < 200 || response.statusCode() >= 300) {
@@ -145,13 +147,13 @@ public class WebDriverProxyService implements ProxySessionCloser {
       throw new UpstreamUnavailableException(
           "grid returned success but response is missing sessionId");
     }
-    SessionRecord opened =
+    opened.accept(
         SessionRecord.openOnGrid(
             caller,
             new SessionTarget.Grid(wdSessionId, browserType(response.body())),
             sessionIdleTtl,
-            sessionAbsoluteTtl);
-    WebDriverSession session = new WebDriverSession(opened, gridUrl, lease);
+            sessionAbsoluteTtl));
+    WebDriverSession session = new WebDriverSession(wdSessionId, gridUrl, lease);
     log.info("WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
     return new SessionLauncher.Started<>(session, response);
   }
@@ -162,13 +164,13 @@ public class WebDriverProxyService implements ProxySessionCloser {
    */
   public ProxyResponse forward(
       String method, String wdSessionId, String subPath, byte[] body, CallerId caller) {
-    WebDriverSession session = requireSessionOwner(wdSessionId, caller);
+    OwnedSession owned = requireSessionOwner(wdSessionId, caller);
+    WebDriverSession session = owned.session();
     // The sweep may not have run yet, but no command gets past the absolute limit.
-    if (session.isPastAbsoluteLimit(Instant.now())) {
+    if (owned.record().deadlines().isPastAbsoluteLimit(Instant.now())) {
       throw notFound(wdSessionId);
     }
-    session.touch();
-    lifecycle.touchOnGrid(session.rowId(), session.lastUsedAt());
+    lifecycle.touchOnGrid(session.rowId(), Instant.now());
 
     String path = "/session/" + wdSessionId;
     if (subPath != null && !subPath.isEmpty()) {
@@ -243,6 +245,17 @@ public class WebDriverProxyService implements ProxySessionCloser {
     return registry.find(WebDriverSession.keyFor(wdSessionId), WebDriverSession.class);
   }
 
+  /** The tracked session with this grid session ID, if {@code caller} owns it. */
+  Optional<WebDriverSession> findOwnedSession(String wdSessionId, CallerId caller) {
+    return findSession(wdSessionId)
+        .filter(
+            session ->
+                lifecycle
+                    .gridRecord(session.rowId())
+                    .filter(record -> record.owner().equals(caller))
+                    .isPresent());
+  }
+
   /**
    * Removes a tracked session without forwarding a delete to the grid and without an audit event.
    */
@@ -254,7 +267,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
   /** The last URL the session was sent to, for the audit trail; null if there is none. */
   String auditUrl(WebDriverSession session) {
-    return lifecycle.gridAuditUrl(session.rowId()).orElse(null);
+    return lifecycle.gridRecord(session.rowId()).map(SessionRecord::auditUrl).orElse(null);
   }
 
   void auditUrl(WebDriverSession session, String url) {
@@ -262,7 +275,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   }
 
   @Override
-  public boolean expire(ProxySession expired, ExpiryReason expiry) {
+  public boolean expire(ManagedSession expired, ExpiryReason expiry) {
     if (!(expired instanceof WebDriverSession session)) {
       return false;
     }
@@ -282,31 +295,30 @@ public class WebDriverProxyService implements ProxySessionCloser {
     if (!registry.remove(session.key())) {
       return false;
     }
-    String auditUrl =
-        lifecycle.closeOnGrid(session.rowId()).map(SessionRecord::auditUrl).orElse(null);
-    events.publish(ended(session, auditUrl, detail, expiry));
+    SessionRecord closed = lifecycle.closeOnGrid(session.rowId()).orElse(null);
+    events.publish(ended(session, closed, detail, expiry));
     return true;
   }
 
+  // closed is the record that was removed, or null if there was none.
   private static SessionEnded ended(
-      WebDriverSession session, String auditUrl, String detail, ExpiryReason expiry) {
+      WebDriverSession session, SessionRecord closed, String detail, ExpiryReason expiry) {
     SessionEnded.Reason why = SessionEnded.Reason.CLIENT_CLOSED;
     if (expiry != null) {
       why =
           expiry == ExpiryReason.ABSOLUTE ? SessionEnded.Reason.ABSOLUTE : SessionEnded.Reason.IDLE;
     }
+    SessionEnded.Details details =
+        closed == null
+            ? null
+            : new SessionEnded.Details(
+                session.webdriverSessionId(),
+                closed.owner(),
+                closed.target().browserName(),
+                closed.auditUrl(),
+                closed.expiresAt());
     return new SessionEnded(
-        SessionKind.WD_HUB,
-        session.rowId(),
-        new SessionEnded.Details(
-            session.webdriverSessionId(),
-            session.owner(),
-            session.browserType(),
-            auditUrl,
-            session.expiresAt()),
-        why,
-        Instant.now(),
-        detail);
+        SessionKind.WD_HUB, session.rowId(), details, why, Instant.now(), detail);
   }
 
   // The record is secondary: the browser has been opened or closed whether or not it is written.
@@ -387,17 +399,19 @@ public class WebDriverProxyService implements ProxySessionCloser {
     }
   }
 
-  private WebDriverSession requireSessionOwner(String wdSessionId, CallerId caller) {
-    WebDriverSession session = findSession(wdSessionId).orElse(null);
-    if (session == null) {
-      throw notFound(wdSessionId);
-    }
-    if (!session.owner().equals(caller)) {
+  private OwnedSession requireSessionOwner(String wdSessionId, CallerId caller) {
+    WebDriverSession session = findSession(wdSessionId).orElseThrow(() -> notFound(wdSessionId));
+    // No record means that the session closed after it was found.
+    SessionRecord record =
+        lifecycle.gridRecord(session.rowId()).orElseThrow(() -> notFound(wdSessionId));
+    if (!record.owner().equals(caller)) {
       throw new io.browserservice.api.error.SessionForbiddenException(
           WebDriverSession.rowId(wdSessionId));
     }
-    return session;
+    return new OwnedSession(session, record);
   }
+
+  private record OwnedSession(WebDriverSession session, SessionRecord record) {}
 
   private static SessionNotFoundException notFound(String wdSessionId) {
     return new SessionNotFoundException(WebDriverSession.rowId(wdSessionId));

@@ -203,9 +203,8 @@ class WebDriverProxyRegistryTest {
   void sessionsAreHeldInTheRegistryAndOwnedByTheirCreator() {
     String id = create();
 
-    assertThat(registry.snapshotAll())
-        .singleElement()
-        .satisfies(session -> assertThat(((WebDriverSession) session).owner()).isEqualTo(ALICE));
+    assertThat(registry.snapshotAll()).singleElement().isInstanceOf(WebDriverSession.class);
+    assertThat(record(id).orElseThrow().owner()).isEqualTo(ALICE);
     assertThat(service.findSession(id)).isPresent();
     assertThatThrownBy(() -> service.forward("GET", id, "url", null, BOB))
         .isInstanceOf(SessionForbiddenException.class);
@@ -353,7 +352,7 @@ class WebDriverProxyRegistryTest {
   void expiresAtTheEarlierOfTheTwoLimits() {
     start(60, 1);
 
-    WebDriverSession session = service.findSession(create()).orElseThrow();
+    SessionRecord session = record(create()).orElseThrow();
 
     assertThat(session.expiresAt()).isEqualTo(session.createdAt().plusSeconds(1));
   }

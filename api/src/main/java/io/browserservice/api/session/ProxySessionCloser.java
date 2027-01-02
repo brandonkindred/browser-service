@@ -12,5 +12,5 @@ public interface ProxySessionCloser {
    *
    * @return whether this call closed the session
    */
-  boolean expire(ProxySession session, ExpiryReason reason);
+  boolean expire(ManagedSession session, ExpiryReason reason);
 }

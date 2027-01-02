@@ -51,7 +51,7 @@ public class SessionReaper {
         ACTIVE_GAUGE_NAME,
         Tags.of(KIND_TAG, SessionKind.WD_HUB.wireValue()),
         registry,
-        r -> r.proxySessions().size());
+        SessionRegistry::gridSize);
   }
 
   @Scheduled(every = "10s")
@@ -85,7 +85,7 @@ public class SessionReaper {
   // This pod has the browser, so closing it always succeeds.
   private void reapHeld(SessionRecord session, Instant now) {
     boolean running =
-        registry.find(session.id()).map(h -> h.binding().isCommandRunning()).orElse(false);
+        registry.find(session.id()).map(SessionHandle::isCommandRunning).orElse(false);
     if (!isDue(session, running, now)) {
       return;
     }
@@ -103,7 +103,7 @@ public class SessionReaper {
 
   // The grid has the browser, and may not confirm the delete. The session is then tried again.
   private void reapOnGrid(SessionRecord listed, SessionTarget.Grid grid, Instant now) {
-    ProxySession session = registry.find(grid.key(), ProxySession.class).orElse(null);
+    ManagedSession session = registry.find(grid.key(), ManagedSession.class).orElse(null);
     // Claimed, so that no new command races the grid delete.
     if (session == null
         || !isDue(listed, session.isCommandRunning(), now)

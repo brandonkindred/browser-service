@@ -158,15 +158,6 @@ public class SessionRegistry {
         .toList();
   }
 
-  /** The {@code /wd/hub} sessions, including those claimed for a close. */
-  public List<ProxySession> proxySessions() {
-    return sessions.values().stream()
-        .filter(ProxySession.class::isInstance)
-        .map(ProxySession.class::cast)
-        .filter(s -> !s.isClosed())
-        .toList();
-  }
-
   /** Every session, of any kind. */
   public List<ManagedSession> snapshotAll() {
     return List.copyOf(sessions.values());
@@ -232,6 +223,14 @@ public class SessionRegistry {
   /** The number of open {@code /v1} sessions. */
   public int size() {
     return (int) snapshot().stream().filter(s -> !s.isClosed()).count();
+  }
+
+  /** The number of open {@code /wd/hub} sessions, including those claimed for a close. */
+  public int gridSize() {
+    return (int)
+        sessions.values().stream()
+            .filter(s -> !(s instanceof SessionHandle) && !s.isClosed())
+            .count();
   }
 
   /** Free permits for sessions on the Selenium replicas. */
