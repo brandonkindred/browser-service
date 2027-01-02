@@ -1,8 +1,8 @@
 package io.browserservice.api.web;
 
 import io.browserservice.api.audit.ClientAddress;
-import io.browserservice.api.context.CallContext;
-import io.browserservice.api.session.CallerId;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.Surface;
 import io.browserservice.api.webdriver.WebDriverCallerHolder;
 import io.vertx.ext.web.RoutingContext;
 import jakarta.annotation.Priority;
@@ -16,7 +16,7 @@ import jakarta.ws.rs.ext.Provider;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 /**
- * Adds the caller, token id and client address to the {@link CallContext} of each REST and {@code
+ * Adds the caller, token id and client address to the request context of each REST and {@code
  * /wd/hub} request.
  */
 @Provider
@@ -26,16 +26,21 @@ public class AuditContextFilter implements ContainerRequestFilter {
   private final ClientAddress clientAddress;
   private final Instance<JsonWebToken> token;
   private final CallerContext callers;
+  private final CommandGateway gateway;
 
   @Context RoutingContext routing;
 
   /** Creates the filter. */
   @Inject
   public AuditContextFilter(
-      ClientAddress clientAddress, Instance<JsonWebToken> token, CallerContext callers) {
+      ClientAddress clientAddress,
+      Instance<JsonWebToken> token,
+      CallerContext callers,
+      CommandGateway gateway) {
     this.clientAddress = clientAddress;
     this.token = token;
     this.callers = callers;
+    this.gateway = gateway;
   }
 
   @Override
@@ -45,23 +50,14 @@ public class AuditContextFilter implements ContainerRequestFilter {
         routing == null || routing.request().remoteAddress() == null
             ? null
             : routing.request().remoteAddress().hostAddress();
-    // RequestIdFilter has opened it: it runs first on every request.
-    CallContext.open(
-        CallContext.current()
-            .authenticated(
-                caller(request),
-                token.get().getTokenID(),
-                clientAddress.resolve(forwardedFor, peer),
-                forwardedFor));
-  }
-
-  // Both kinds of caller have been checked by now; other paths have none.
-  private CallerId caller(ContainerRequestContext request) {
-    CallerId apiKeyCaller = WebDriverCallerHolder.get(request);
-    if (apiKeyCaller != null) {
-      return apiKeyCaller;
-    }
-    String path = request.getUriInfo().getPath();
-    return RateLimitFilter.isLimited(path) ? callers.id() : null;
+    // RequestIdFilter has opened the context: it runs first on every request.
+    gateway.describe(
+        Surface.of(request.getUriInfo().getPath()).orElse(null),
+        new CommandGateway.Origin(
+            WebDriverCallerHolder.get(request),
+            token.get().getTokenID(),
+            clientAddress.resolve(forwardedFor, peer),
+            forwardedFor),
+        callers::id);
   }
 }

@@ -31,6 +31,15 @@ class RateLimitFilterTest {
         .statusCode(429)
         .header("Retry-After", equalTo("60"))
         .body("error.code", equalTo("rate_limited"));
+    // 429 comes before the 400 of a bad body, and 401 before 429.
+    given()
+        .header("Authorization", "Bearer " + token)
+        .contentType("application/json")
+        .body("not json")
+        .post("/v1/sessions")
+        .then()
+        .statusCode(429);
+    given().get("/v1/sessions").then().statusCode(401);
     given()
         .header("Authorization", "Bearer " + TestTokens.mint("patient"))
         .get("/v1/sessions")

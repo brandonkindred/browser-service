@@ -2,6 +2,7 @@ package io.browserservice.api.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -79,7 +80,7 @@ class CommandGatewayTest {
               return null;
             })
         .when(rateLimit)
-        .admit(alice);
+        .admit(eq(Surface.WEB_SOCKET), any());
     gateway.run(origin, probe);
     assertThat(CallContext.current()).isNull();
   }
@@ -104,7 +105,7 @@ class CommandGatewayTest {
 
   @Test
   void nothingRunsOverTheLimit() {
-    doThrow(new RateLimitExceededException(3)).when(rateLimit).admit(any());
+    doThrow(new RateLimitExceededException(3)).when(rateLimit).admit(any(), any());
 
     gateway.run(origin, new Probe());
 
