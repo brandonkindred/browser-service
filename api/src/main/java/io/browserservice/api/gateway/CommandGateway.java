@@ -1,5 +1,6 @@
 package io.browserservice.api.gateway;
 
+import io.browserservice.api.audit.AuditFailure;
 import io.browserservice.api.context.CallContext;
 import io.browserservice.api.dto.ErrorDetail;
 import io.browserservice.api.error.ErrorMapper;
@@ -8,6 +9,7 @@ import io.browserservice.api.session.CallerId;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -57,6 +59,24 @@ public class CommandGateway {
     CallContext.open(
         CallContext.current()
             .authenticated(caller, origin.tokenId(), origin.clientIp(), origin.forwardedFor()));
+  }
+
+  /**
+   * Runs a command that is audited, and reports how it went. A failure is rethrown unchanged.
+   *
+   * @param failed told the outcome and reason of a command that threw
+   */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
+  public <R> R audited(Supplier<R> command, Consumer<R> succeeded, Consumer<AuditFailure> failed) {
+    R result;
+    try {
+      result = command.get();
+    } catch (RuntimeException e) {
+      failed.accept(AuditFailure.of(e));
+      throw e;
+    }
+    succeeded.accept(result);
+    return result;
   }
 
   /**

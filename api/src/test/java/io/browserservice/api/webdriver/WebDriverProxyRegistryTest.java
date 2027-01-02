@@ -18,6 +18,8 @@ import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.SessionNotFoundException;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.CommandRateLimit;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
 import io.browserservice.api.persistence.SessionEndedRowListener;
@@ -137,8 +139,9 @@ class WebDriverProxyRegistryTest {
     service.tracker = tracker;
     resource = new WebDriverProxyResource();
     resource.proxyService = service;
-    resource.audit = audit;
-    resource.commands = new WebDriverAudit();
+    resource.commands =
+        new WebDriverCommandRunner(
+            service, audit, new WebDriverAudit(), new CommandGateway(mock(CommandRateLimit.class)));
     resource.requestContext = request;
     actAs(ALICE);
   }

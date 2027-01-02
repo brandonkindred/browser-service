@@ -13,6 +13,8 @@ import io.browserservice.api.audit.V1AuditProbe;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.UpstreamUnavailableException;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.CommandRateLimit;
 import io.browserservice.api.security.SsrfBlockReason;
 import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
@@ -67,8 +69,9 @@ class AuditParityTest {
         .thenReturn(CallerId.of("t", "bob"));
     WebDriverProxyResource resource = new WebDriverProxyResource();
     resource.proxyService = service;
-    resource.audit = audit;
-    resource.commands = new WebDriverAudit();
+    resource.commands =
+        new WebDriverCommandRunner(
+            service, audit, new WebDriverAudit(), new CommandGateway(mock(CommandRateLimit.class)));
     resource.requestContext = request;
     return resource;
   }
