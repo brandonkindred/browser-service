@@ -5,8 +5,6 @@ import io.browserservice.api.dto.CaptureRequest;
 import io.browserservice.api.dto.NavigateRequest;
 import io.browserservice.api.dto.NavigateResponse;
 import io.browserservice.api.dto.NavigateStatus;
-import io.browserservice.api.error.SessionForbiddenException;
-import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionRecord;
@@ -49,15 +47,9 @@ public class AuditInterceptor {
     Object result;
     try {
       result = context.proceed();
-    } catch (SsrfBlockedException e) {
-      write(audited, target, session, AuditOutcome.BLOCKED, e.reason().name());
-      throw e;
-    } catch (SessionForbiddenException e) {
-      write(audited, target, session, AuditOutcome.DENIED, e.getClass().getSimpleName());
-      throw e;
     } catch (Exception e) {
-      // The class name only: messages can carry URLs or page content.
-      write(audited, target, session, AuditOutcome.FAILURE, e.getClass().getSimpleName());
+      AuditFailure failure = AuditFailure.of(e);
+      write(audited, target, session, failure.outcome(), failure.reason());
       throw e;
     }
     if (!audited.failuresOnly()) {

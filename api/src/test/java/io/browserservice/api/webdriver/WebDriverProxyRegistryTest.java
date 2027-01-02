@@ -215,7 +215,8 @@ class WebDriverProxyRegistryTest {
     assertThat(replica.deletes).hasValue(0);
     assertThat(events)
         .containsExactly(
-            created(id), "CLOSE wd.session.close DENIED " + BOB + " " + id + " SessionForbidden");
+            created(id),
+            "CLOSE wd.session.close DENIED " + BOB + " " + id + " SessionForbiddenException");
   }
 
   @Test
