@@ -54,6 +54,10 @@ session's owner navigated to successfully. If a click or script then moves the p
 that URL. User info and known secret query parameters (`token`, `api_key` and so
 on) and JWTs are masked. **Other personal data in a URL is kept**, so treat the column as PII.
 
+`/v1` and `/wd/hub` record the same failure with the same `outcome` and `reason`. Rows written for
+`/wd/hub` before this was so give an ownership refusal the `reason` `SessionForbidden`; newer rows
+say `SessionForbiddenException`. To find every refusal, match both.
+
 ### Client address
 
 Clients can put anything at the start of `X-Forwarded-For`. The API takes the entry

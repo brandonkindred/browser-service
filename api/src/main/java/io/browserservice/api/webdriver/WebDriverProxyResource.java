@@ -1,11 +1,10 @@
 package io.browserservice.api.webdriver;
 
+import io.browserservice.api.audit.AuditFailure;
 import io.browserservice.api.audit.AuditOutcome;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
-import io.browserservice.api.error.SessionForbiddenException;
-import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.DELETE;
@@ -143,7 +142,8 @@ public class WebDriverProxyResource {
     try {
       response = proxyService.createSession(body, caller);
     } catch (RuntimeException e) {
-      recordCreate(AuditOutcome.FAILURE, caller, null, e.getClass().getSimpleName());
+      AuditFailure failure = AuditFailure.of(e);
+      recordCreate(failure.outcome(), caller, null, failure.reason());
       throw e;
     }
     boolean created = response.statusCode() < 300;
@@ -202,16 +202,9 @@ public class WebDriverProxyResource {
     ProxyResponse response;
     try {
       response = proxyService.forward(method, sessionId, subPath, body, caller);
-    } catch (SessionForbiddenException e) {
-      record(command, AuditOutcome.DENIED, caller, sessionId, url, "SessionForbidden");
-      throw e;
-    } catch (SsrfBlockedException e) {
-      // The same reason as /v1 records.
-      record(command, AuditOutcome.BLOCKED, caller, sessionId, url, e.reason().name());
-      throw e;
     } catch (RuntimeException e) {
-      String reason = e.getClass().getSimpleName();
-      record(command, AuditOutcome.FAILURE, caller, sessionId, url, reason);
+      AuditFailure failure = AuditFailure.of(e);
+      record(command, failure.outcome(), caller, sessionId, url, failure.reason());
       throw e;
     }
     // The service records the close, once, when it removes the session.

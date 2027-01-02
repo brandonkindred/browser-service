@@ -4,6 +4,8 @@ Changes that clients or operators can notice.
 
 ## Unreleased
 
+- A `/wd/hub` ownership refusal is audited with the reason `SessionForbiddenException`, as on
+  `/v1`, where it was `SessionForbidden`. Queries over older rows need both values.
 - WebSocket commands are now counted against a per-caller limit
   (`browserservice.rate-limit.web-socket.requests-per-minute` and `burst`, 100 and 20). Nothing is
   refused by default: commands over the limit run and are counted in
