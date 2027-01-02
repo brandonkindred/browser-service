@@ -162,6 +162,7 @@ browserservice:
     requests-per-minute: 100
     burst: 20
     web-socket:
+      enforced: false
       requests-per-minute: 100
       burst: 20
   session:
