@@ -126,7 +126,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
         lease -> startOnGrid(lease, checked, caller),
         // Before it can be found, so that no close gets ahead of the row or the record.
         session -> {
-          record(session, "create", t -> t.recordProxyCreate(session));
+          record(session, "create", t -> t.recordCreate(session.openingRecord()));
           lifecycle.openOnGrid(session.openingRecord());
         });
   }

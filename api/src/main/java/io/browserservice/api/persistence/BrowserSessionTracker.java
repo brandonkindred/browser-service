@@ -2,10 +2,8 @@ package io.browserservice.api.persistence;
 
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionEntity.Status;
-import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.panache.common.Parameters;
@@ -16,7 +14,6 @@ import jakarta.inject.Singleton;
 import jakarta.transaction.Transactional;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -34,16 +31,13 @@ public class BrowserSessionTracker {
 
   private final SessionStore store;
 
-  private final SessionRegistry registry;
-
-  public BrowserSessionTracker(SessionStore store, SessionRegistry registry) {
+  public BrowserSessionTracker(SessionStore store) {
     this.store = store;
-    this.registry = registry;
   }
 
   @Transactional
   public void recordCreate(SessionRecord session) {
-    persist(session, SessionKind.V1);
+    persist(session, session.kind());
   }
 
   /**
@@ -67,25 +61,6 @@ public class BrowserSessionTracker {
             session.target().browserName(),
             Status.ACTIVE,
             session.mobile(),
-            session.createdAt(),
-            session.lastUsedAt(),
-            session.expiresAt(),
-            (int) session.idleTtl().toSeconds(),
-            (int) session.absoluteTtl().toSeconds(),
-            store.podId(),
-            Instant.now().plus(LEASE_DURATION));
-    entity.persist();
-  }
-
-  @Transactional
-  public void recordProxyCreate(ProxySession session) {
-    BrowserSessionEntity entity =
-        new BrowserSessionEntity(
-            session.rowId(),
-            SessionKind.WD_HUB,
-            session.browserType(),
-            Status.ACTIVE,
-            false,
             session.createdAt(),
             session.lastUsedAt(),
             session.expiresAt(),
@@ -122,15 +97,11 @@ public class BrowserSessionTracker {
       return;
     }
     try {
-      // /wd/hub records are renewed from the registry, below.
-      List<SessionRecord> live =
-          store.listHeld().stream().filter(s -> s.kind() == SessionKind.V1).toList();
-      List<ProxySession> proxied = registry.proxySessions();
-      if (live.isEmpty() && proxied.isEmpty()) {
+      List<SessionRecord> live = store.listHeld();
+      if (live.isEmpty()) {
         return;
       }
-      log.debug(
-          "flushLastUsed: renewing leases for {} live sessions", live.size() + proxied.size());
+      log.debug("flushLastUsed: renewing leases for {} live sessions", live.size());
       Instant leaseExpiresAt = Instant.now().plus(LEASE_DURATION);
       for (SessionRecord listed : live) {
         // Read as each row is written, so a command run during the earlier updates is not missed.
@@ -140,9 +111,6 @@ public class BrowserSessionTracker {
         }
         SessionRecord session = current.get();
         renew(session.id(), session.lastUsedAt(), session.expiresAt(), leaseExpiresAt);
-      }
-      for (ProxySession session : proxied) {
-        renew(session.rowId(), session.lastUsedAt(), session.expiresAt(), leaseExpiresAt);
       }
     } catch (RuntimeException e) {
       log.warn("failed to renew session leases: {}", e.toString());
@@ -193,8 +161,7 @@ public class BrowserSessionTracker {
               .and("legacyCutoff", now.minus(LEASE_DURATION));
       // This pod's own live sessions can have lapsed leases until the next renewal, for example
       // after a database outage.
-      List<UUID> live = new ArrayList<>(store.listHeld().stream().map(SessionRecord::id).toList());
-      registry.proxySessions().forEach(session -> live.add(session.rowId()));
+      List<UUID> live = store.listHeld().stream().map(SessionRecord::id).toList();
       if (!live.isEmpty()) {
         abandoned += " and id not in :live";
         params.and("live", live);
