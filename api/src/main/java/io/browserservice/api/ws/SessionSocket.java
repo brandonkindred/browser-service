@@ -3,15 +3,16 @@ package io.browserservice.api.ws;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
-import io.browserservice.api.context.CallContext;
 import io.browserservice.api.dto.ErrorDetail;
 import io.browserservice.api.error.CallerUnidentifiedException;
 import io.browserservice.api.error.CommandQueueFullException;
-import io.browserservice.api.error.ErrorCode;
 import io.browserservice.api.error.ErrorMapper;
 import io.browserservice.api.error.ScreenshotTooLargeException;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.UnknownFrameTypeException;
+import io.browserservice.api.error.ValidationFailedException;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.Exchange;
 import io.browserservice.api.session.CallerClaims;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.ws.dto.BinaryHeaderFrame;
@@ -79,7 +80,7 @@ public class SessionSocket {
   private final OpenConnections openConnections;
   private final JWTParser jwtParser;
   private final ClientAddress clientAddress;
-  private final CommandRateLimit rateLimit;
+  private final CommandGateway gateway;
 
   private WsConnectionState state;
   private ScheduledFuture<?> watchdog;
@@ -99,7 +100,7 @@ public class SessionSocket {
       OpenConnections openConnections,
       JWTParser jwtParser,
       ClientAddress clientAddress,
-      CommandRateLimit rateLimit) {
+      CommandGateway gateway) {
     this.dispatcher = dispatcher;
     this.mapper = mapper;
     this.scheduler = webSocketScheduler;
@@ -110,7 +111,7 @@ public class SessionSocket {
     this.openConnections = openConnections;
     this.jwtParser = jwtParser;
     this.clientAddress = clientAddress;
-    this.rateLimit = rateLimit;
+    this.gateway = gateway;
   }
 
   @OnOpen
@@ -181,10 +182,8 @@ public class SessionSocket {
     if (!conn.queue().tryAcquire()) {
       CommandFrame parsed = tryParse(payload);
       String cmdId = parsed == null ? null : parsed.id();
-      String requestId = UUID.randomUUID().toString();
-      ErrorMapper.Mapped mapped =
-          ErrorMapper.map(new CommandQueueFullException(props.commandQueueDepth()), requestId);
-      writeFrame(conn, ResponseFrame.failure(cmdId, mapped.body()));
+      ErrorDetail busy = gateway.refusal(new CommandQueueFullException(props.commandQueueDepth()));
+      writeFrame(conn, ResponseFrame.failure(cmdId, busy));
       return;
     }
 
@@ -206,46 +205,65 @@ public class SessionSocket {
   }
 
   private void dispatch(WsConnectionState conn, String payload) {
-    String requestId = UUID.randomUUID().toString();
-    CallContext.open(
-        CallContext.of(requestId).authenticated(conn.caller(), tokenId, clientIp, forwardedFor));
-    CommandFrame frame = null;
-    try {
+    gateway.run(
+        new CommandGateway.Origin(conn.caller(), tokenId, clientIp, forwardedFor),
+        new FrameExchange(conn, payload));
+  }
+
+  /** One text frame: how it is read, run and answered on this connection. */
+  private final class FrameExchange implements Exchange<DispatchResult> {
+
+    private final WsConnectionState conn;
+    private final String payload;
+    private CommandFrame frame;
+
+    FrameExchange(WsConnectionState conn, String payload) {
+      this.conn = conn;
+      this.payload = payload;
+    }
+
+    @Override
+    @SuppressWarnings("PMD.AvoidCatchingGenericException")
+    public void read() {
       try {
         frame = mapper.readValue(payload, CommandFrame.class);
       } catch (Exception e) {
-        ErrorDetail err =
-            new ErrorDetail(
-                ErrorCode.VALIDATION_FAILED.getCode(),
-                "malformed command frame: " + ErrorMapper.safeMessage(e),
-                null,
-                requestId);
-        writeFrame(conn, ResponseFrame.failure(null, err));
-        return;
+        throw new ValidationFailedException(
+            "malformed command frame: " + ErrorMapper.safeMessage(e), e);
       }
       if (frame.type() != null && !CommandFrame.TYPE.equals(frame.type())) {
-        ErrorMapper.Mapped m =
-            ErrorMapper.map(new UnknownFrameTypeException(frame.type()), requestId);
-        writeFrame(conn, ResponseFrame.failure(frame.id(), m.body()));
-        return;
+        throw new UnknownFrameTypeException(frame.type());
       }
-      rateLimit.admit(conn.caller());
+    }
+
+    @Override
+    public DispatchResult execute() throws Exception {
       DispatchResult result = dispatcher.dispatch(conn, frame.op(), frame.params());
+      if (result instanceof DispatchResult.Binary bin
+          && bin.bytes().length > props.maxBinaryFrameBytes()) {
+        throw new ScreenshotTooLargeException(bin.bytes().length, props.maxBinaryFrameBytes());
+      }
+      return result;
+    }
+
+    @Override
+    public void answer(DispatchResult result) {
       switch (result) {
         case DispatchResult.Json json ->
             writeFrame(conn, ResponseFrame.success(frame.id(), json.value()));
-        case DispatchResult.Binary bin -> writeBinaryPair(conn, frame.id(), bin, requestId);
+        case DispatchResult.Binary bin -> writeBinaryPair(conn, frame.id(), bin);
       }
-    } catch (SessionForbiddenException forbidden) {
-      log.info(
-          "ws ownership mismatch caller={} sessionId={}", conn.caller(), forbidden.sessionId());
+    }
+
+    @Override
+    public void fail(ErrorDetail error) {
+      writeFrame(conn, ResponseFrame.failure(frame == null ? null : frame.id(), error));
+    }
+
+    @Override
+    public void forbid(SessionForbiddenException refusal) {
+      log.info("ws ownership mismatch caller={} sessionId={}", conn.caller(), refusal.sessionId());
       safeCloseLive(conn, new CloseReason(SESSION_FORBIDDEN_CODE, "session_forbidden"));
-    } catch (Throwable t) {
-      ErrorMapper.Mapped m = ErrorMapper.map(t, requestId);
-      String cmdId = frame == null ? null : frame.id();
-      writeFrame(conn, ResponseFrame.failure(cmdId, m.body()));
-    } finally {
-      CallContext.close();
     }
   }
 
@@ -295,15 +313,8 @@ public class SessionSocket {
   }
 
   private void writeBinaryPair(
-      WsConnectionState conn, String commandId, DispatchResult.Binary bin, String requestId) {
+      WsConnectionState conn, String commandId, DispatchResult.Binary bin) {
     byte[] bytes = bin.bytes();
-    int limit = props.maxBinaryFrameBytes();
-    if (bytes.length > limit) {
-      ErrorMapper.Mapped m =
-          ErrorMapper.map(new ScreenshotTooLargeException(bytes.length, limit), requestId);
-      writeFrame(conn, ResponseFrame.failure(commandId, m.body()));
-      return;
-    }
     BinaryHeaderFrame header =
         BinaryHeaderFrame.of(commandId, bin.mime(), bytes.length, sha256Hex(bytes));
     String headerJson;

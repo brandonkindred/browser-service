@@ -1,4 +1,4 @@
-package io.browserservice.api.ws;
+package io.browserservice.api.gateway;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
