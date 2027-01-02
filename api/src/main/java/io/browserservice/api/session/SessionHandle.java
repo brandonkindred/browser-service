@@ -34,6 +34,11 @@ public final class SessionHandle implements ManagedSession {
   }
 
   @Override
+  public boolean isCommandRunning() {
+    return driverBinding.isCommandRunning();
+  }
+
+  @Override
   public boolean isClosed() {
     return closed.get();
   }

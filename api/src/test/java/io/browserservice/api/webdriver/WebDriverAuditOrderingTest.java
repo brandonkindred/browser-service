@@ -14,11 +14,8 @@ import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.session.CallerId;
-import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionTarget;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -36,15 +33,7 @@ class WebDriverAuditOrderingTest {
 
   @Test
   void overlappingCommandRecordsThePageTheNavigationLoaded() throws Exception {
-    final WebDriverSession session =
-        new WebDriverSession(
-            SessionRecord.openOnGrid(
-                ALICE,
-                new SessionTarget.Grid("wd-1", "CHROME"),
-                Duration.ofMinutes(5),
-                Duration.ofMinutes(30)),
-            "http://grid",
-            null);
+    final WebDriverSession session = new WebDriverSession("wd-1", "http://grid", null);
     final CountDownLatch navigating = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     WebDriverProxyResource resource = new WebDriverProxyResource();
@@ -53,7 +42,7 @@ class WebDriverAuditOrderingTest {
     resource.commands = new WebDriverAudit();
     resource.requestContext = mock(ContainerRequestContext.class);
     when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
-    when(resource.proxyService.findSession("wd-1")).thenReturn(Optional.of(session));
+    when(resource.proxyService.findOwnedSession("wd-1", ALICE)).thenReturn(Optional.of(session));
     AtomicReference<String> remembered = new AtomicReference<>();
     doAnswer(
             call -> {

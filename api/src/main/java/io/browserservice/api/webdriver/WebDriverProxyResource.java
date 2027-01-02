@@ -171,8 +171,7 @@ public class WebDriverProxyResource {
     }
     // Looked up before forwarding: a DELETE removes the session. Only the owner's events may read
     // or change the URL it remembers.
-    WebDriverSession session =
-        proxyService.findSession(sessionId).filter(s -> s.owner().equals(caller)).orElse(null);
+    WebDriverSession session = proxyService.findOwnedSession(sessionId, caller).orElse(null);
     // Audited commands of a session run one at a time. Closing does not wait for them.
     if (session == null || command.get().type() == AuditType.CLOSE) {
       return forwardAndRecord(command.get(), session, method, sessionId, subPath, body);
