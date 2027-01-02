@@ -6,6 +6,7 @@ import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionDeadlines;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
+import io.browserservice.api.session.SessionTarget;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -33,29 +34,34 @@ public final class WebDriverSession implements ProxySession {
   private final String browser;
   private final Instant created;
   private volatile Instant lastUsed;
-  private volatile String lastUrl;
   private final Lock commandOrder = new ReentrantLock();
   private final AtomicBoolean closed = new AtomicBoolean();
   private final AtomicInteger commands = new AtomicInteger();
 
-  /** Creates a new tracked session with timestamps set to now. */
-  public WebDriverSession(
-      String wdSessionId,
-      CallerId sessionOwner,
-      String gridUrl,
-      GridPool.Lease lease,
-      String browserType,
-      Duration idleTtl,
-      Duration absoluteTtl) {
-    this.wdSessionId = wdSessionId;
-    this.sessionOwner = sessionOwner;
+  private final SessionRecord opened;
+
+  /**
+   * Tracks the browser of a {@code /wd/hub} record.
+   *
+   * @param opened the record of the session as it was opened
+   */
+  public WebDriverSession(SessionRecord opened, String gridUrl, GridPool.Lease lease) {
+    SessionTarget.Grid grid = (SessionTarget.Grid) opened.target();
+    this.opened = opened;
+    this.wdSessionId = grid.sessionId();
+    this.sessionOwner = opened.owner();
     this.pinnedGridUrl = gridUrl;
     this.replicaLease = lease;
-    this.browser = browserType;
-    this.idleLimit = idleTtl;
-    this.absoluteLimit = absoluteTtl;
-    this.created = Instant.now();
-    this.lastUsed = this.created;
+    this.browser = grid.browserName();
+    this.idleLimit = opened.idleTtl();
+    this.absoluteLimit = opened.absoluteTtl();
+    this.created = opened.createdAt();
+    this.lastUsed = opened.lastUsedAt();
+  }
+
+  /** The record to store when the session opens. The store holds the later ones. */
+  SessionRecord openingRecord() {
+    return opened;
   }
 
   /** The key the registry files the session with this grid session ID under. */
@@ -188,15 +194,6 @@ public final class WebDriverSession implements ProxySession {
   /** Held around an audited command so the URL it records is the page it ran on. */
   Lock auditLock() {
     return commandOrder;
-  }
-
-  /** Last URL navigated to, for the audit trail. */
-  public String auditUrl() {
-    return lastUrl;
-  }
-
-  void auditUrl(String url) {
-    this.lastUrl = url;
   }
 
   /** Refreshes the last-used timestamp to now. */

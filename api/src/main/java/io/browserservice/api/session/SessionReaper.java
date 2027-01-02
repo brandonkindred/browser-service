@@ -69,7 +69,9 @@ public class SessionReaper {
     // Drivers first: each was registered after its record was stored, so one whose record is not
     // among those read next has been closed.
     List<SessionHandle> drivers = registry.snapshot();
-    List<SessionRecord> held = store.listHeld();
+    // The browsers of /wd/hub records are on the grid, and reapProxied deletes them.
+    List<SessionRecord> held =
+        store.listHeld().stream().filter(s -> s.kind() == SessionKind.V1).toList();
     for (SessionRecord session : held) {
       if (!session.isExpired(now)) {
         continue;

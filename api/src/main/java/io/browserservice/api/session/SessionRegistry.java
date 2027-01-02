@@ -19,8 +19,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * In-memory registry of the live browser drivers of the current JVM. The metadata of {@code /v1}
- * sessions is in {@link SessionStore}; {@link SessionLifecycle} keeps the two in step.
+ * In-memory registry of the live browser drivers of the current JVM. The metadata of sessions is in
+ * {@link SessionStore}; {@link SessionLifecycle} keeps the two in step.
  *
  * <p>State lives entirely on the heap: a {@link ConcurrentHashMap} of {@link ManagedSession}s plus
  * two {@link Semaphore}s that enforce the per-pod concurrent-session limits. A {@link

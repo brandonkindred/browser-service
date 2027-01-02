@@ -26,7 +26,7 @@ all live session state on the heap of the API JVM:
 Each `SessionHandle` holds a live Selenium `WebDriver` reference and a
 `ReentrantLock`. None of this is serializable or shareable between pods.
 
-The metadata of `/v1` sessions is read and written only through the
+The metadata of sessions, `/v1` and `/wd/hub` alike, is read and written only through the
 `SessionStore` interface. Its one implementation, `InMemorySessionStore`, is
 also on the heap, so the constraint stands until a shared one replaces it.
 

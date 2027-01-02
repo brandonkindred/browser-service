@@ -73,7 +73,8 @@ class WebDriverNavigationPolicyTest {
                 props, registry, new GridPool(props, 2, new SimpleMeterRegistry())),
             new NavigationPolicy(new UrlSafetyValidator(props, new SimpleMeterRegistry(), dns)),
             SeleniumCredentials.none(),
-            TestSessions.noEvents());
+            TestSessions.noEvents(),
+            TestSessions.gridLifecycle(registry));
     id =
         WebDriverProxyService.extractSessionId(
             service.createSession(bytes("{\"capabilities\":{}}"), ALICE).body());
@@ -165,7 +166,7 @@ class WebDriverNavigationPolicyTest {
             "http://internal.example/",
             "LOOPBACK");
     verifyNoMoreInteractions(resource.audit);
-    assertThat(service.findSession(id).orElseThrow().auditUrl())
+    assertThat(service.auditUrl(service.findSession(id).orElseThrow()))
         .isEqualTo("http://public.example/a");
   }
 

@@ -13,6 +13,7 @@ import io.browserservice.api.error.SessionNotFoundException;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GoneSessions;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionLookup;
 import io.browserservice.api.session.SessionRecord;
@@ -138,6 +139,10 @@ public class SessionExecutor {
    */
   static SessionRecord requireOwner(SessionStore store, UUID sessionId, CallerId caller) {
     SessionLookup lookup = store.lookup(sessionId);
+    // A /wd/hub session is not one of /v1's, whoever asks.
+    if (lookup.found().filter(s -> s.kind() != SessionKind.V1).isPresent()) {
+      throw new SessionNotFoundException(sessionId);
+    }
     // Anyone else is answered as for an unknown id.
     if (lookup instanceof SessionLookup.Expired expired && expired.owner().equals(caller)) {
       throw new SessionExpiredException(sessionId, expired.reason().wireValue());

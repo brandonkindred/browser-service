@@ -6,8 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The only way to the metadata of {@code /v1} sessions. Drivers, locks and element handles are not
- * stored here: they stay on the pod that owns them, in {@link SessionRegistry}.
+ * The only way to the metadata of sessions, of either {@link SessionKind}. Drivers, locks and
+ * element handles are not stored here: they stay on the pod that owns them, in {@link
+ * SessionRegistry}.
  *
  * <p>One instance acts for one pod, named by {@link #podId()}. A session is <em>held</em> by the
  * pod that inserted it, because only that pod has its driver. Any pod may read a session; only the

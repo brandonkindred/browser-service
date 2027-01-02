@@ -15,6 +15,7 @@ import io.browserservice.api.session.DriverBinding;
 import io.browserservice.api.session.GoneSessions;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLauncher;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRecord;
@@ -65,7 +66,10 @@ public class SessionService {
 
   public SessionListResponse list(CallerId caller) {
     List<SessionResponse> items =
-        store.listByOwner(caller).stream().map(SessionService::toSummary).toList();
+        store.listByOwner(caller).stream()
+            .filter(s -> s.kind() == SessionKind.V1)
+            .map(SessionService::toSummary)
+            .toList();
     return new SessionListResponse(items);
   }
 

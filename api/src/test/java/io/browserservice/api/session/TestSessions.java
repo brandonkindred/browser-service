@@ -26,15 +26,16 @@ public final class TestSessions {
         max, max, props.browserstack() != null && props.browserstack().inUse());
   }
 
-  /** A launcher for {@code /wd/hub} sessions, which take no {@code /v1} driver or record. */
+  /** A lifecycle over its own store, for {@code /wd/hub} sessions. */
+  public static SessionLifecycle gridLifecycle(SessionRegistry registry) {
+    return new SessionLifecycle(new InMemorySessionStore(), registry, noEvents());
+  }
+
+  /** A launcher for {@code /wd/hub} sessions, which take no {@code /v1} driver. */
   public static SessionLauncher gridLauncher(
       EngineProperties props, SessionRegistry registry, GridPool pool) {
     return new SessionLauncher(
-        new SessionLifecycle(new InMemorySessionStore(), registry, noEvents()),
-        registry,
-        mock(DriverFactory.class),
-        pool,
-        props);
+        gridLifecycle(registry), registry, mock(DriverFactory.class), pool, props);
   }
 
   /** Events that nothing listens to. */

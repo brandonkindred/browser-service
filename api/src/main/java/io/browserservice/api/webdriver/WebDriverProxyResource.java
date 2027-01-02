@@ -196,7 +196,9 @@ public class WebDriverProxyResource {
     CallerId caller = caller();
     boolean navigation = NavigateCommand.matches(method, subPath);
     String url =
-        navigation ? NavigateCommand.url(body) : session == null ? null : session.auditUrl();
+        navigation
+            ? NavigateCommand.url(body)
+            : session == null ? null : proxyService.auditUrl(session);
     ProxyResponse response;
     try {
       response = proxyService.forward(method, sessionId, subPath, body, caller);
@@ -219,7 +221,7 @@ public class WebDriverProxyResource {
     }
     boolean ok = response.statusCode() < 400;
     if (ok && navigation && session != null) {
-      session.auditUrl(url);
+      proxyService.auditUrl(session, url);
     }
     record(
         command,

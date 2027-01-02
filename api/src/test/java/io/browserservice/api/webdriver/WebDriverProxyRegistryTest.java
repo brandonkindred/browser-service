@@ -31,9 +31,12 @@ import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEvents;
 import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLifecycle;
+import io.browserservice.api.session.SessionLookup;
 import io.browserservice.api.session.SessionReaper;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.SessionTarget;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -44,6 +47,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -128,7 +132,8 @@ class WebDriverProxyRegistryTest {
                     ended::add,
                     new SessionEndedAuditListener(audit),
                     new SessionEndedRowListener(tracker),
-                    new ReapedSessionCounter(meters))));
+                    new ReapedSessionCounter(meters))),
+            new SessionLifecycle(store, registry, TestSessions.noEvents()));
 
     service.tracker = tracker;
     resource = new WebDriverProxyResource();
@@ -302,6 +307,46 @@ class WebDriverProxyRegistryTest {
     assertNothingHeld();
     assertThatThrownBy(() -> service.forward("GET", id, "url", null, ALICE))
         .isInstanceOf(SessionNotFoundException.class);
+  }
+
+  private Optional<SessionRecord> record(String id) {
+    return store.lookup(rowId(id)).found();
+  }
+
+  @Test
+  void theStoreFollowsTheSessionFromOpenToClose() throws InterruptedException {
+    start(60, 600);
+    String id = create();
+    SessionRecord opened = record(id).orElseThrow();
+    assertThat(opened.kind()).isEqualTo(SessionKind.WD_HUB);
+    assertThat(opened.owner()).isEqualTo(ALICE);
+    assertThat(opened.target()).isEqualTo(new SessionTarget.Grid(id, "FIREFOX"));
+
+    Thread.sleep(5);
+    service.forward("GET", id, "url", null, ALICE);
+    assertThat(record(id).orElseThrow().lastUsedAt()).isAfter(opened.lastUsedAt());
+
+    delete(id);
+    assertThat(store.lookup(rowId(id))).isInstanceOf(SessionLookup.Missing.class);
+  }
+
+  @Test
+  void theRecordStaysWhileTheGridDeleteIsUnconfirmed() {
+    String id = create();
+    replica.deleteStatus = 500;
+
+    reap(meters);
+    assertThat(record(id)).isPresent();
+
+    replica.deleteStatus = 200;
+    reap(meters);
+    reap(meters);
+
+    // Expired by the proxy's loop alone, and not remembered for /v1 to answer with.
+    assertThat(store.lookup(rowId(id))).isInstanceOf(SessionLookup.Missing.class);
+    assertThat(events).containsExactly(created(id), expired(id, "idle"));
+    assertThat(reapedCount(meters, "idle")).isEqualTo(1);
+    assertNothingHeld();
   }
 
   @Test
