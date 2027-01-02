@@ -1,6 +1,5 @@
 package io.browserservice.api.session;
 
-import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -17,14 +16,8 @@ public interface ProxySession extends ManagedSession {
   /** The caller who owns the session. */
   CallerId owner();
 
-  /** Whether either deadline has passed at {@code now}. */
-  boolean isExpired(Instant now);
-
   /** Whether the absolute deadline has passed at {@code now}. */
   boolean isPastAbsoluteLimit(Instant now);
-
-  /** Which deadline passes first. */
-  ExpiryReason expiryReason();
 
   /** Whether a command, other than a quit, is on its way through the proxy. */
   boolean isCommandRunning();

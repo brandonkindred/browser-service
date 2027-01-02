@@ -1,6 +1,5 @@
 package io.browserservice.api.webdriver;
 
-import io.browserservice.api.session.InMemorySessionStore;
 import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRegistry;
@@ -13,8 +12,8 @@ final class TestReapers {
 
   private TestReapers() {}
 
-  static SessionReaper reaper(SessionRegistry registry, WebDriverProxyService service) {
-    SessionStore store = new InMemorySessionStore();
+  static SessionReaper reaper(
+      SessionStore store, SessionRegistry registry, WebDriverProxyService service) {
     return new SessionReaper(
         new SessionLifecycle(store, registry, TestSessions.noEvents()),
         store,

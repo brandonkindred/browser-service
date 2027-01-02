@@ -13,7 +13,10 @@ import io.browserservice.api.error.UpstreamUnavailableException;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
+import io.browserservice.api.session.InMemorySessionStore;
+import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionStore;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -43,6 +46,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** How proxy sessions take and give back replica leases, against two fake replicas. */
 class WebDriverProxyLeaseTest {
+
+  private final SessionStore store = new InMemorySessionStore();
 
   private static final CallerId ALICE = CallerId.of("test-tenant", "alice");
   private static final int PERMITS = 10;
@@ -90,7 +95,7 @@ class WebDriverProxyLeaseTest {
             org.mockito.Mockito.mock(NavigationPolicy.class),
             SeleniumCredentials.none(),
             TestSessions.noEvents(),
-            TestSessions.gridLifecycle(registry));
+            new SessionLifecycle(store, registry, TestSessions.noEvents()));
   }
 
   private String create() {
@@ -104,7 +109,7 @@ class WebDriverProxyLeaseTest {
 
   private void sweep() throws InterruptedException {
     Thread.sleep(5);
-    TestReapers.reaper(registry, service).reap();
+    TestReapers.reaper(store, registry, service).reap();
   }
 
   private int leases() {
