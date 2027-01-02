@@ -229,7 +229,7 @@ public class SessionSocket {
         writeFrame(conn, ResponseFrame.failure(frame.id(), m.body()));
         return;
       }
-      rateLimit.count(conn.caller());
+      rateLimit.admit(conn.caller());
       DispatchResult result = dispatcher.dispatch(conn, frame.op(), frame.params());
       switch (result) {
         case DispatchResult.Json json ->
