@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -29,13 +30,20 @@ class SessionRecordTest {
     return new SessionRecord(
         UUID.randomUUID(),
         ALICE,
-        BrowserType.CHROME,
-        false,
+        new SessionTarget.Engine(BrowserType.CHROME),
         CREATED,
         CREATED.plusSeconds(5),
         idleTtl,
         absoluteTtl,
         auditUrl);
+  }
+
+  private static SessionRecord gridRecord(String browserName) {
+    return SessionRecord.openOnGrid(
+        ALICE,
+        new SessionTarget.Grid("grid-session-1", browserName),
+        Duration.ofSeconds(10),
+        Duration.ofSeconds(60));
   }
 
   private static Object roundTrip(Object value) throws IOException, ClassNotFoundException {
@@ -52,7 +60,7 @@ class SessionRecordTest {
   @Test
   void survivesSerializationRoundTrip() throws Exception {
     for (SessionRecord original :
-        new SessionRecord[] {record(null), record("https://example.com/")}) {
+        new SessionRecord[] {record(null), record("https://example.com/"), gridRecord("msedge")}) {
       assertThat(roundTrip(original)).isNotSameAs(original).isEqualTo(original);
     }
   }
@@ -79,6 +87,31 @@ class SessionRecordTest {
     assertThat(session.mobile()).isTrue();
     assertThat(session.lastUsedAt()).isEqualTo(session.createdAt());
     assertThat(session.auditUrl()).isNull();
+  }
+
+  @Test
+  void openedRecordIsVersionOne() {
+    SessionRecord session = record(null);
+
+    assertThat(session.kind()).isEqualTo(SessionKind.V1);
+    assertThat(session.browserType()).isEqualTo(BrowserType.CHROME);
+  }
+
+  @Test
+  void describesGridSessions() {
+    SessionRecord session = gridRecord("MicrosoftEdge");
+
+    assertThat(session.kind()).isEqualTo(SessionKind.WD_HUB);
+    assertThat(session.target())
+        .isEqualTo(new SessionTarget.Grid("grid-session-1", "MicrosoftEdge"));
+    assertThat(session.mobile()).isFalse();
+    assertThatThrownBy(session::browserType).isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
+  void gridRecordKeepsTheRowIdDerivedFromTheGridSessionId() {
+    assertThat(gridRecord("chrome").id())
+        .isEqualTo(UUID.nameUUIDFromBytes("grid-session-1".getBytes(StandardCharsets.UTF_8)));
   }
 
   @Test

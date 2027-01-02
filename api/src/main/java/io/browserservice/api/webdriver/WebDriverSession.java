@@ -4,8 +4,8 @@ import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionDeadlines;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -75,7 +75,7 @@ public final class WebDriverSession implements ProxySession {
   }
 
   static UUID rowId(String wdSessionId) {
-    return UUID.nameUUIDFromBytes(wdSessionId.getBytes(StandardCharsets.UTF_8));
+    return SessionRecord.gridRowId(wdSessionId);
   }
 
   @Override

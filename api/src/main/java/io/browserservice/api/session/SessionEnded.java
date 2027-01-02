@@ -43,7 +43,7 @@ public record SessionEnded(
       return new Details(
           record.id().toString(),
           record.owner(),
-          record.browserType().name(),
+          record.target().browserName(),
           record.auditUrl(),
           record.expiresAt());
     }

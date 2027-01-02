@@ -55,8 +55,7 @@ public abstract class SessionStoreContractTest {
     return new SessionRecord(
         UUID.randomUUID(),
         owner,
-        BrowserType.CHROME,
-        false,
+        new SessionTarget.Engine(BrowserType.CHROME),
         CREATED,
         CREATED,
         IDLE,
@@ -253,8 +252,7 @@ public abstract class SessionStoreContractTest {
         new SessionRecord(
             UUID.randomUUID(),
             ALICE,
-            BrowserType.CHROME,
-            false,
+            new SessionTarget.Engine(BrowserType.CHROME),
             created,
             created,
             IDLE,
