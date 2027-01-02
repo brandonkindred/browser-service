@@ -157,7 +157,7 @@ class WebDriverProxyRegistryTest {
 
   private String create() {
     byte[] body = (byte[]) resource.createSession(CAPS).getEntity();
-    return WebDriverProxyService.extractSessionId(body);
+    return GridClient.sessionId(body);
   }
 
   private int delete(String id) {

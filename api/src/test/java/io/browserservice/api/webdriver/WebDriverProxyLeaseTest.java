@@ -100,7 +100,7 @@ class WebDriverProxyLeaseTest {
 
   private String create() {
     ProxyResponse response = service.createSession(CAPS, ALICE);
-    return WebDriverProxyService.extractSessionId(response.body());
+    return GridClient.sessionId(response.body());
   }
 
   private ProxyResponse delete(String sessionId) {

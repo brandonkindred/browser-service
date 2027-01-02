@@ -1,8 +1,5 @@
 package io.browserservice.api.webdriver;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.MissingNode;
 import com.looksee.browser.config.SeleniumCredentials;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionNotFoundException;
@@ -27,11 +24,6 @@ import io.browserservice.api.session.SessionTarget;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -57,18 +49,15 @@ import org.slf4j.LoggerFactory;
 public class WebDriverProxyService implements ProxySessionCloser {
 
   private static final Logger log = LoggerFactory.getLogger(WebDriverProxyService.class);
-  private static final ObjectMapper MAPPER = new ObjectMapper();
   private static final SecureRandom RANDOM = new SecureRandom();
 
   private final String[] gridBaseUrls;
-  private final HttpClient httpClient;
+  private final GridClient grid;
   private final SessionRegistry registry;
-  private final Duration readTimeout;
   private final Duration sessionIdleTtl;
   private final Duration sessionAbsoluteTtl;
   private final SessionLauncher launcher;
   private final NavigationPolicy navigationPolicy;
-  private final SeleniumCredentials credentials;
   private final SessionEvents events;
   private final SessionLifecycle lifecycle;
 
@@ -91,7 +80,6 @@ public class WebDriverProxyService implements ProxySessionCloser {
       SessionLifecycle lifecycle) {
     this.lifecycle = lifecycle;
     this.events = events;
-    this.credentials = credentials;
     this.launcher = launcher;
     this.navigationPolicy = navigationPolicy;
     String urls = props.selenium().urls();
@@ -99,13 +87,9 @@ public class WebDriverProxyService implements ProxySessionCloser {
         java.util.Arrays.stream(urls.split(","))
             .map(String::trim)
             .filter(s -> !s.isEmpty())
-            .map(WebDriverProxyService::normalizeGridUrl)
+            .map(GridClient::normalizeUrl)
             .toArray(String[]::new);
-    this.httpClient =
-        HttpClient.newBuilder()
-            .connectTimeout(Duration.ofMillis(props.selenium().connectTimeoutMs()))
-            .build();
-    this.readTimeout = Duration.ofMillis(props.selenium().readTimeoutMs());
+    this.grid = new GridClient(props.selenium(), credentials);
     this.sessionIdleTtl = Duration.ofSeconds(props.session().idleTtlSeconds());
     this.sessionAbsoluteTtl = Duration.ofSeconds(props.session().absoluteTtlSeconds());
     this.registry = sessionRegistry;
@@ -136,12 +120,12 @@ public class WebDriverProxyService implements ProxySessionCloser {
   // A grid error is passed on as it came, with no session to track.
   private SessionLauncher.Started<WebDriverSession, ProxyResponse> startOnGrid(
       GridPool.Lease lease, byte[] capabilities, CallerId caller, Consumer<SessionRecord> opened) {
-    String gridUrl = normalizeGridUrl(lease.url());
-    ProxyResponse response = forwardToUrl(gridUrl, "POST", "/session", capabilities);
+    String gridUrl = GridClient.normalizeUrl(lease.url());
+    ProxyResponse response = grid.send(gridUrl, "POST", "/session", capabilities);
     if (response.statusCode() < 200 || response.statusCode() >= 300) {
       return new SessionLauncher.Started<>(null, response);
     }
-    String wdSessionId = extractSessionId(response.body());
+    String wdSessionId = GridClient.sessionId(response.body());
     if (wdSessionId == null) {
       log.error("grid returned 2xx but no sessionId could be extracted from response");
       throw new UpstreamUnavailableException(
@@ -190,7 +174,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
     boolean quit = "DELETE".equalsIgnoreCase(method) && (subPath == null || subPath.isEmpty());
     String target = path;
-    Supplier<ProxyResponse> call = () -> forwardToUrl(session.gridUrl(), method, target, body);
+    Supplier<ProxyResponse> call = () -> grid.send(session.gridUrl(), method, target, body);
     // A quit always goes to the grid: it is how a browser is given back.
     ProxyResponse response = quit ? call.get() : running(session, call);
 
@@ -237,7 +221,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   public ProxyResponse forwardStatus() {
     // Takes no lease, so that status still answers when the pool is full.
     String gridUrl = gridBaseUrls[RANDOM.nextInt(gridBaseUrls.length)];
-    return forwardToUrl(gridUrl, "GET", "/status", null);
+    return grid.send(gridUrl, "GET", "/status", null);
   }
 
   /** Looks up a tracked WebDriver session by its grid session ID. */
@@ -342,7 +326,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
   // Cut to the width of the column.
   private static String browserType(byte[] responseBody) {
-    String name = value(responseBody).path("capabilities").path("browserName").asText("");
+    String name = GridClient.browserName(responseBody);
     if (name.isBlank()) {
       return "UNKNOWN";
     }
@@ -356,23 +340,10 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
   // W3C: closing the last window ends the session, and "invalid session id" means there is none.
   private static boolean endedBrowser(String method, String subPath, ProxyResponse response) {
-    int status = response.statusCode();
-    if (status == 404) {
-      return "invalid session id".equals(value(response.body()).path("error").textValue());
-    }
-    if (status == 200 && "DELETE".equalsIgnoreCase(method) && "window".equals(subPath)) {
-      JsonNode handles = value(response.body());
-      return handles.isArray() && handles.isEmpty();
-    }
-    return false;
-  }
-
-  private static JsonNode value(byte[] responseBody) {
-    try {
-      return MAPPER.readTree(responseBody).path("value");
-    } catch (IOException e) {
-      return MissingNode.getInstance();
-    }
+    return GridClient.reportsInvalidSession(response)
+        || "DELETE".equalsIgnoreCase(method)
+            && "window".equals(subPath)
+            && GridClient.reportsNoWindows(response);
   }
 
   // Any failure is reported, not thrown, so that the sweep goes on to the other sessions.
@@ -380,8 +351,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   private boolean deleteGridSession(WebDriverSession session) {
     try {
       ProxyResponse resp =
-          forwardToUrl(
-              session.gridUrl(), "DELETE", "/session/" + session.webdriverSessionId(), null);
+          grid.send(session.gridUrl(), "DELETE", "/session/" + session.webdriverSessionId(), null);
       if (!confirmsDelete(resp.statusCode())) {
         log.warn(
             "grid returned {} for DELETE during reap: wdSessionId={}",
@@ -415,67 +385,5 @@ public class WebDriverProxyService implements ProxySessionCloser {
 
   private static SessionNotFoundException notFound(String wdSessionId) {
     return new SessionNotFoundException(WebDriverSession.rowId(wdSessionId));
-  }
-
-  private ProxyResponse forwardToUrl(String baseUrl, String method, String path, byte[] body) {
-    String url = baseUrl + path;
-    HttpRequest.Builder reqBuilder =
-        HttpRequest.newBuilder()
-            .uri(URI.create(url))
-            .timeout(readTimeout)
-            .header("Content-Type", "application/json");
-
-    HttpRequest.BodyPublisher bodyPublisher =
-        (body != null && body.length > 0)
-            ? HttpRequest.BodyPublishers.ofByteArray(body)
-            : HttpRequest.BodyPublishers.noBody();
-
-    credentials
-        .authorizationFor(URI.create(url))
-        .ifPresent(value -> reqBuilder.header("Authorization", value));
-
-    reqBuilder.method(method.toUpperCase(Locale.ROOT), bodyPublisher);
-
-    try {
-      HttpResponse<byte[]> response =
-          httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofByteArray());
-      String contentType = response.headers().firstValue("Content-Type").orElse("application/json");
-      return new ProxyResponse(response.statusCode(), response.body(), contentType);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-      throw new UpstreamUnavailableException("grid request interrupted", e);
-    } catch (IOException e) {
-      throw new UpstreamUnavailableException("grid unreachable: " + e.getMessage(), e);
-    }
-  }
-
-  private static String normalizeGridUrl(String url) {
-    if (url.endsWith("/")) {
-      return url.substring(0, url.length() - 1);
-    }
-    return url;
-  }
-
-  /**
-   * Extracts the session ID from a W3C WebDriver create-session response using proper JSON parsing.
-   * The W3C spec defines the response as {@code {"value": {"sessionId": "...", "capabilities":
-   * {...}}}}.
-   */
-  static String extractSessionId(byte[] responseBody) {
-    if (responseBody == null || responseBody.length == 0) {
-      return null;
-    }
-    try {
-      JsonNode root = MAPPER.readTree(responseBody);
-      JsonNode value = root.path("value");
-      JsonNode sessionIdNode = value.path("sessionId");
-      if (sessionIdNode.isTextual()) {
-        return sessionIdNode.textValue();
-      }
-      return null;
-    } catch (IOException e) {
-      log.warn("failed to parse session creation response: {}", e.getMessage());
-      return null;
-    }
   }
 }

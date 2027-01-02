@@ -48,7 +48,7 @@ public class WebDriverCommandRunner {
           recordCreate(
               created ? AuditOutcome.SUCCESS : AuditOutcome.FAILURE,
               caller,
-              created ? WebDriverProxyService.extractSessionId(response.body()) : null,
+              created ? GridClient.sessionId(response.body()) : null,
               created ? null : "http_" + response.statusCode());
         },
         failure -> recordCreate(failure.outcome(), caller, null, failure.reason()));

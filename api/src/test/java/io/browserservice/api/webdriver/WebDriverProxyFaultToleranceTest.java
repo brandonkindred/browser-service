@@ -78,7 +78,7 @@ class WebDriverProxyFaultToleranceTest {
   }
 
   private String create() {
-    return WebDriverProxyService.extractSessionId(service.createSession(CAPS, ALICE).body());
+    return GridClient.sessionId(service.createSession(CAPS, ALICE).body());
   }
 
   private int get(String id) {

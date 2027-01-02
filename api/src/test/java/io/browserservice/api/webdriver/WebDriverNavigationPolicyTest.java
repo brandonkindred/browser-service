@@ -77,9 +77,7 @@ class WebDriverNavigationPolicyTest {
             SeleniumCredentials.none(),
             TestSessions.noEvents(),
             TestSessions.gridLifecycle(registry));
-    id =
-        WebDriverProxyService.extractSessionId(
-            service.createSession(bytes("{\"capabilities\":{}}"), ALICE).body());
+    id = GridClient.sessionId(service.createSession(bytes("{\"capabilities\":{}}"), ALICE).body());
   }
 
   @AfterEach
