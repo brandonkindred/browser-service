@@ -13,6 +13,8 @@ import io.browserservice.api.audit.AuditOutcome;
 import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.CommandRateLimit;
 import io.browserservice.api.session.CallerId;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.nio.charset.StandardCharsets;
@@ -37,21 +39,24 @@ class WebDriverAuditOrderingTest {
     final CountDownLatch navigating = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     WebDriverProxyResource resource = new WebDriverProxyResource();
-    resource.proxyService = mock(WebDriverProxyService.class);
-    resource.audit = mock(SessionAudit.class);
-    resource.commands = new WebDriverAudit();
+    WebDriverProxyService service = mock(WebDriverProxyService.class);
+    SessionAudit audit = mock(SessionAudit.class);
+    resource.proxyService = service;
+    resource.commands =
+        new WebDriverCommandRunner(
+            service, audit, new WebDriverAudit(), new CommandGateway(mock(CommandRateLimit.class)));
     resource.requestContext = mock(ContainerRequestContext.class);
     when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
-    when(resource.proxyService.findOwnedSession("wd-1", ALICE)).thenReturn(Optional.of(session));
+    when(service.findOwnedSession("wd-1", ALICE)).thenReturn(Optional.of(session));
     AtomicReference<String> remembered = new AtomicReference<>();
     doAnswer(
             call -> {
               remembered.set(call.getArgument(1));
               return null;
             })
-        .when(resource.proxyService)
+        .when(service)
         .auditUrl(eq(session), anyString());
-    when(resource.proxyService.auditUrl(session)).thenAnswer(call -> remembered.get());
+    when(service.auditUrl(session)).thenAnswer(call -> remembered.get());
     doAnswer(
             call -> {
               if ("url".equals(call.getArgument(2))) {
@@ -60,7 +65,7 @@ class WebDriverAuditOrderingTest {
               }
               return new ProxyResponse(200, new byte[0], "application/json");
             })
-        .when(resource.proxyService)
+        .when(service)
         .forward(anyString(), eq("wd-1"), anyString(), any(), eq(ALICE));
 
     byte[] body = ("{\"url\":\"" + PAGE + "\"}").getBytes(StandardCharsets.UTF_8);
@@ -84,7 +89,7 @@ class WebDriverAuditOrderingTest {
       pool.shutdownNow();
     }
 
-    verify(resource.audit)
+    verify(audit)
         .record(
             AuditType.SCREENSHOT, "wd.screenshot", AuditOutcome.SUCCESS, ALICE, "wd-1", PAGE, null);
   }

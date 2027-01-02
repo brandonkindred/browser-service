@@ -1,6 +1,7 @@
 package io.browserservice.api.gateway;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -133,5 +134,24 @@ class CommandGatewayTest {
     assertThat(steps).containsExactly("read", "admit", "execute", "fail");
     assertThat(errors.get(0).code()).isEqualTo(ErrorCode.INTERNAL_ERROR.getCode());
     assertThat(errors.get(0).message()).doesNotContain("secret");
+  }
+
+  @Test
+  void anAuditedCommandReportsItsResultOrItsFailure() {
+    assertThat(gateway.<String>audited(() -> "done", steps::add, failure -> steps.add("failed")))
+        .isEqualTo("done");
+
+    IllegalStateException broken = new IllegalStateException("broken");
+    assertThatThrownBy(
+            () ->
+                gateway.<String>audited(
+                    () -> {
+                      throw broken;
+                    },
+                    steps::add,
+                    failure -> steps.add(failure.outcome() + " " + failure.reason())))
+        .isSameAs(broken);
+
+    assertThat(steps).containsExactly("done", "FAILURE IllegalStateException");
   }
 }

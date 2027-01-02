@@ -17,6 +17,8 @@ import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.error.ValidationFailedException;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.CommandRateLimit;
 import io.browserservice.api.security.DnsResolver;
 import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.security.SsrfBlockedException;
@@ -151,12 +153,12 @@ class WebDriverNavigationPolicyTest {
   void blockedNavigationWritesOneBlockedEventAndKeepsTheRememberedUrl(String subPath) {
     WebDriverProxyResource resource = resource();
     resource.postSessionCommand(id, "url", bytes(ALLOWED));
-    clearInvocations(resource.audit);
+    clearInvocations(audit);
 
     assertThatThrownBy(() -> resource.postSessionCommand(id, subPath, bytes(BLOCKED)))
         .isInstanceOf(SsrfBlockedException.class);
 
-    verify(resource.audit)
+    verify(audit)
         .record(
             AuditType.NAVIGATE,
             "wd.url",
@@ -165,16 +167,19 @@ class WebDriverNavigationPolicyTest {
             id,
             "http://internal.example/",
             "LOOPBACK");
-    verifyNoMoreInteractions(resource.audit);
+    verifyNoMoreInteractions(audit);
     assertThat(service.auditUrl(service.findSession(id).orElseThrow()))
         .isEqualTo("http://public.example/a");
   }
 
+  private final SessionAudit audit = mock(SessionAudit.class);
+
   private WebDriverProxyResource resource() {
     WebDriverProxyResource resource = new WebDriverProxyResource();
     resource.proxyService = service;
-    resource.audit = mock(SessionAudit.class);
-    resource.commands = new WebDriverAudit();
+    resource.commands =
+        new WebDriverCommandRunner(
+            service, audit, new WebDriverAudit(), new CommandGateway(mock(CommandRateLimit.class)));
     resource.requestContext = mock(ContainerRequestContext.class);
     when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
     return resource;
