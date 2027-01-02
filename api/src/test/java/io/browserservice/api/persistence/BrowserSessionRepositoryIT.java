@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
@@ -13,7 +12,6 @@ import io.browserservice.api.persistence.BrowserSessionEntity.Status;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.DriverFactory;
 import io.browserservice.api.session.InMemorySessionStore;
-import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionHandle;
 import io.browserservice.api.session.SessionKind;
@@ -21,6 +19,7 @@ import io.browserservice.api.session.SessionLifecycle;
 import io.browserservice.api.session.SessionReaper;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionTarget;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.runtime.StartupEvent;
 import io.quarkus.scheduler.Scheduled;
@@ -189,44 +188,33 @@ class BrowserSessionRepositoryIT {
   }
 
   @Test
-  void proxySessionRowIsRenewedWhileLiveAndKeptFromRecovery() {
-    ProxySession proxy = proxySession();
-    registry.acquirePermit();
-    registry.register(proxy);
+  void gridSessionRowIsRenewedWhileLiveAndKeptFromRecovery() {
+    SessionRecord grid =
+        SessionRecord.openOnGrid(
+            CallerId.of("test-tenant", "alice"),
+            new SessionTarget.Grid(UUID.randomUUID().toString(), "FIREFOX"),
+            LONG_TTL,
+            LONG_TTL);
+    lifecycle.openOnGrid(grid);
     try {
-      tracker.recordProxyCreate(proxy);
-      BrowserSessionEntity row = load(proxy.rowId());
+      tracker.recordCreate(grid);
+      BrowserSessionEntity row = load(grid);
       assertThat(row.getKind()).isEqualTo(SessionKind.WD_HUB);
       assertThat(row.getBrowserType()).isEqualTo("FIREFOX");
+      assertThat(row.isMobile()).isFalse();
       Instant lapsed = Instant.now().minusSeconds(1);
-      setColumns(proxy.rowId(), "leaseExpiresAt = ?1", lapsed);
+      setColumns(grid.id(), "leaseExpiresAt = ?1", lapsed);
 
       tracker.expireAbandonedSessions();
-      assertThat(load(proxy.rowId()).getStatus()).isEqualTo(Status.ACTIVE);
+      assertThat(load(grid).getStatus()).isEqualTo(Status.ACTIVE);
       tracker.flushLastUsed();
-      assertThat(load(proxy.rowId()).getLeaseExpiresAt()).isAfter(Instant.now());
+      assertThat(load(grid).getLeaseExpiresAt()).isAfter(Instant.now());
     } finally {
-      registry.remove(proxy.key());
+      lifecycle.closeOnGrid(grid.id());
     }
 
-    tracker.recordClientClose(proxy.rowId());
-    assertClosed(load(proxy.rowId()), Status.CLOSED, ClosedReason.CLIENT);
-  }
-
-  private static ProxySession proxySession() {
-    ProxySession proxy = mock(ProxySession.class);
-    UUID id = UUID.randomUUID();
-    Instant now = Instant.now();
-    when(proxy.rowId()).thenReturn(id);
-    when(proxy.key()).thenReturn("wd:" + id);
-    when(proxy.closeOnce()).thenReturn(true);
-    when(proxy.browserType()).thenReturn("FIREFOX");
-    when(proxy.createdAt()).thenReturn(now);
-    when(proxy.lastUsedAt()).thenReturn(now);
-    when(proxy.expiresAt()).thenReturn(now.plus(LONG_TTL));
-    when(proxy.idleTtl()).thenReturn(LONG_TTL);
-    when(proxy.absoluteTtl()).thenReturn(LONG_TTL);
-    return proxy;
+    tracker.recordClientClose(grid.id());
+    assertClosed(load(grid), Status.CLOSED, ClosedReason.CLIENT);
   }
 
   @Test
@@ -338,7 +326,7 @@ class BrowserSessionRepositoryIT {
   void overlappingInstanceExpiresSessionOnlyAfterItsLeaseLapses() {
     SessionRecord handle = register(newSession(LONG_TTL, LONG_TTL));
     // A second pod on the same database, with its own instance id and no sessions.
-    BrowserSessionTracker other = new BrowserSessionTracker(new InMemorySessionStore(), registry);
+    BrowserSessionTracker other = new BrowserSessionTracker(new InMemorySessionStore());
     Runnable otherStarts =
         () ->
             QuarkusTransaction.requiringNew()

@@ -25,7 +25,6 @@ import io.browserservice.api.security.NavigationPolicy;
 import io.browserservice.api.session.CallerId;
 import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.InMemorySessionStore;
-import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.ReapedSessionCounter;
 import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEvents;
@@ -366,10 +365,10 @@ class WebDriverProxyRegistryTest {
   @Test
   void clientCloseIsRecordedOnTheRowOpenedAtCreate() {
     String id = create();
-    ArgumentCaptor<ProxySession> row = ArgumentCaptor.forClass(ProxySession.class);
-    verify(tracker).recordProxyCreate(row.capture());
-    assertThat(row.getValue().rowId()).isEqualTo(rowId(id));
-    assertThat(row.getValue().browserType()).isEqualTo("FIREFOX");
+    ArgumentCaptor<SessionRecord> row = ArgumentCaptor.forClass(SessionRecord.class);
+    verify(tracker).recordCreate(row.capture());
+    assertThat(row.getValue().id()).isEqualTo(rowId(id));
+    assertThat(row.getValue().target()).isEqualTo(new SessionTarget.Grid(id, "FIREFOX"));
 
     delete(id);
     sweep();
@@ -394,7 +393,7 @@ class WebDriverProxyRegistryTest {
   @Test
   void databaseErrorFailsNoProxyRequest() {
     IllegalStateException down = new IllegalStateException("database down");
-    doThrow(down).when(tracker).recordProxyCreate(any());
+    doThrow(down).when(tracker).recordCreate(any());
     doThrow(down).when(tracker).recordClientClose(any());
 
     String id = create();
