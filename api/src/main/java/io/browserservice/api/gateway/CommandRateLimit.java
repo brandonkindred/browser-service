@@ -1,4 +1,4 @@
-package io.browserservice.api.ws;
+package io.browserservice.api.gateway;
 
 import io.browserservice.api.error.RateLimitExceededException;
 import io.browserservice.api.session.CallerId;
@@ -39,7 +39,7 @@ public class CommandRateLimit {
    *
    * @throws RateLimitExceededException if the caller is over an enforced limit
    */
-  void admit(CallerId caller) {
+  public void admit(CallerId caller) {
     if (!enabled) {
       return;
     }

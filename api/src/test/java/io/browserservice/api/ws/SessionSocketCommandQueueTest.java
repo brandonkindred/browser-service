@@ -12,6 +12,8 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.browserservice.api.audit.ClientAddress;
 import io.browserservice.api.config.EngineProperties;
+import io.browserservice.api.gateway.CommandGateway;
+import io.browserservice.api.gateway.CommandRateLimit;
 import io.browserservice.api.ws.push.WatcherCoordinator;
 import io.quarkus.websockets.next.CloseReason;
 import io.quarkus.websockets.next.OpenConnections;
@@ -85,7 +87,7 @@ class SessionSocketCommandQueueTest {
             openConnections,
             jwtParser,
             new ClientAddress(1),
-            mock(CommandRateLimit.class));
+            new CommandGateway(mock(CommandRateLimit.class)));
     socket.onOpen();
   }
 
