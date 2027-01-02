@@ -8,6 +8,7 @@ import io.browserservice.api.dto.NavigateStatus;
 import io.browserservice.api.error.SessionForbiddenException;
 import io.browserservice.api.security.SsrfBlockedException;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionStore;
 import jakarta.annotation.Priority;
@@ -92,6 +93,7 @@ public class AuditInterceptor {
         .get()
         .lookup(target.sessionId)
         .found()
+        .filter(session -> session.kind() == SessionKind.V1)
         .filter(session -> session.owner().equals(target.caller))
         .orElse(null);
   }

@@ -122,7 +122,9 @@ public class BrowserSessionTracker {
       return;
     }
     try {
-      List<SessionRecord> live = store.listHeld();
+      // /wd/hub records are renewed from the registry, below.
+      List<SessionRecord> live =
+          store.listHeld().stream().filter(s -> s.kind() == SessionKind.V1).toList();
       List<ProxySession> proxied = registry.proxySessions();
       if (live.isEmpty() && proxied.isEmpty()) {
         return;

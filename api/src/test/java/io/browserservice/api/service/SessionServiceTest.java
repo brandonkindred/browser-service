@@ -29,8 +29,10 @@ import io.browserservice.api.session.SessionLocks;
 import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRegistry;
 import io.browserservice.api.session.SessionStore;
+import io.browserservice.api.session.SessionTarget;
 import io.browserservice.api.session.TestSessions;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -191,6 +193,28 @@ class SessionServiceTest {
         .extracting(SessionResponse::ownerId)
         .isEqualTo("test-tenant:bob");
     assertThat(service.list(CallerId.of("test-tenant", "eve")).sessions()).isEmpty();
+  }
+
+  @Test
+  void gridSessionsAreNotVisibleToV1() {
+    SessionRecord grid =
+        SessionRecord.openOnGrid(
+            ALICE,
+            new SessionTarget.Grid("wd-1", "CHROME"),
+            Duration.ofMinutes(5),
+            Duration.ofMinutes(30));
+    store.insert(grid);
+
+    assertThat(service.list(ALICE).sessions()).isEmpty();
+    for (CallerId caller : new CallerId[] {ALICE, BOB}) {
+      assertThatThrownBy(() -> service.requireOwner(grid.id(), caller))
+          .isInstanceOf(SessionNotFoundException.class);
+      assertThatThrownBy(() -> service.describe(grid.id(), caller))
+          .isInstanceOf(SessionNotFoundException.class);
+      assertThatThrownBy(() -> service.close(grid.id(), caller))
+          .isInstanceOf(SessionNotFoundException.class);
+    }
+    assertThat(store.lookup(grid.id()).found()).contains(grid);
   }
 
   @Test

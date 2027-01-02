@@ -19,8 +19,11 @@ import io.browserservice.api.session.SessionEnded;
 import io.browserservice.api.session.SessionEvents;
 import io.browserservice.api.session.SessionKind;
 import io.browserservice.api.session.SessionLauncher;
+import io.browserservice.api.session.SessionLifecycle;
+import io.browserservice.api.session.SessionRecord;
 import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionRegistry;
+import io.browserservice.api.session.SessionTarget;
 import jakarta.annotation.PostConstruct;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
@@ -66,6 +69,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
   private final NavigationPolicy navigationPolicy;
   private final SeleniumCredentials credentials;
   private final SessionEvents events;
+  private final SessionLifecycle lifecycle;
 
   // Field injection, so tests can build the service without them.
   @Inject BrowserSessionTracker tracker;
@@ -82,7 +86,9 @@ public class WebDriverProxyService implements ProxySessionCloser {
       SessionLauncher launcher,
       NavigationPolicy navigationPolicy,
       SeleniumCredentials credentials,
-      SessionEvents events) {
+      SessionEvents events,
+      SessionLifecycle lifecycle) {
+    this.lifecycle = lifecycle;
     this.events = events;
     this.credentials = credentials;
     this.launcher = launcher;
@@ -118,8 +124,11 @@ public class WebDriverProxyService implements ProxySessionCloser {
     byte[] checked = capabilityGuard.sanitize(body);
     return launcher.launchOnGrid(
         lease -> startOnGrid(lease, checked, caller),
-        // Before it can be found, so that no close gets ahead of the row.
-        session -> record(session, "create", t -> t.recordProxyCreate(session)));
+        // Before it can be found, so that no close gets ahead of the row or the record.
+        session -> {
+          record(session, "create", t -> t.recordProxyCreate(session));
+          lifecycle.openOnGrid(session.openingRecord());
+        });
   }
 
   // A grid error is passed on as it came, with no session to track.
@@ -136,15 +145,13 @@ public class WebDriverProxyService implements ProxySessionCloser {
       throw new UpstreamUnavailableException(
           "grid returned success but response is missing sessionId");
     }
-    WebDriverSession session =
-        new WebDriverSession(
-            wdSessionId,
+    SessionRecord opened =
+        SessionRecord.openOnGrid(
             caller,
-            gridUrl,
-            lease,
-            browserType(response.body()),
+            new SessionTarget.Grid(wdSessionId, browserType(response.body())),
             sessionIdleTtl,
             sessionAbsoluteTtl);
+    WebDriverSession session = new WebDriverSession(opened, gridUrl, lease);
     log.info("WebDriver session created: wdSessionId={} caller={}", wdSessionId, caller.value());
     return new SessionLauncher.Started<>(session, response);
   }
@@ -161,6 +168,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
       throw notFound(wdSessionId);
     }
     session.touch();
+    lifecycle.touchOnGrid(session.rowId(), session.lastUsedAt());
 
     String path = "/session/" + wdSessionId;
     if (subPath != null && !subPath.isEmpty()) {
@@ -239,7 +247,18 @@ public class WebDriverProxyService implements ProxySessionCloser {
    * Removes a tracked session without forwarding a delete to the grid and without an audit event.
    */
   public void removeSession(String wdSessionId) {
-    registry.remove(WebDriverSession.keyFor(wdSessionId));
+    if (registry.remove(WebDriverSession.keyFor(wdSessionId))) {
+      lifecycle.closeOnGrid(WebDriverSession.rowId(wdSessionId));
+    }
+  }
+
+  /** The last URL the session was sent to, for the audit trail; null if there is none. */
+  String auditUrl(WebDriverSession session) {
+    return lifecycle.gridAuditUrl(session.rowId()).orElse(null);
+  }
+
+  void auditUrl(WebDriverSession session, String url) {
+    lifecycle.setGridAuditUrl(session.rowId(), url);
   }
 
   @Override
@@ -263,11 +282,14 @@ public class WebDriverProxyService implements ProxySessionCloser {
     if (!registry.remove(session.key())) {
       return false;
     }
-    events.publish(ended(session, detail, expiry));
+    String auditUrl =
+        lifecycle.closeOnGrid(session.rowId()).map(SessionRecord::auditUrl).orElse(null);
+    events.publish(ended(session, auditUrl, detail, expiry));
     return true;
   }
 
-  private static SessionEnded ended(WebDriverSession session, String detail, ExpiryReason expiry) {
+  private static SessionEnded ended(
+      WebDriverSession session, String auditUrl, String detail, ExpiryReason expiry) {
     SessionEnded.Reason why = SessionEnded.Reason.CLIENT_CLOSED;
     if (expiry != null) {
       why =
@@ -280,7 +302,7 @@ public class WebDriverProxyService implements ProxySessionCloser {
             session.webdriverSessionId(),
             session.owner(),
             session.browserType(),
-            session.auditUrl(),
+            auditUrl,
             session.expiresAt()),
         why,
         Instant.now(),

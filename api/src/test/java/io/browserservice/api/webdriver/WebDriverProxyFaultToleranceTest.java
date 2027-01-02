@@ -66,7 +66,8 @@ class WebDriverProxyFaultToleranceTest {
                 props, registry, new GridPool(props, 2, new SimpleMeterRegistry())),
             mock(NavigationPolicy.class),
             SeleniumCredentials.none(),
-            TestSessions.noEvents());
+            TestSessions.noEvents(),
+            TestSessions.gridLifecycle(registry));
     service.guard = guard;
   }
 

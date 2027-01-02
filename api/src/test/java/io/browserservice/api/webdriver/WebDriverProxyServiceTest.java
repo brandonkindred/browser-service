@@ -53,7 +53,8 @@ class WebDriverProxyServiceTest {
             props, registry, new GridPool(props, 1, new SimpleMeterRegistry())),
         org.mockito.Mockito.mock(NavigationPolicy.class),
         credentials,
-        TestSessions.noEvents());
+        TestSessions.noEvents(),
+        TestSessions.gridLifecycle(registry));
   }
 
   @Test

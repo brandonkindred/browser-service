@@ -14,6 +14,8 @@ import io.browserservice.api.audit.AuditType;
 import io.browserservice.api.audit.SessionAudit;
 import io.browserservice.api.audit.WebDriverAudit;
 import io.browserservice.api.session.CallerId;
+import io.browserservice.api.session.SessionRecord;
+import io.browserservice.api.session.SessionTarget;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -23,6 +25,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantLock;
 import org.junit.jupiter.api.Test;
 
@@ -35,13 +38,13 @@ class WebDriverAuditOrderingTest {
   void overlappingCommandRecordsThePageTheNavigationLoaded() throws Exception {
     final WebDriverSession session =
         new WebDriverSession(
-            "wd-1",
-            ALICE,
+            SessionRecord.openOnGrid(
+                ALICE,
+                new SessionTarget.Grid("wd-1", "CHROME"),
+                Duration.ofMinutes(5),
+                Duration.ofMinutes(30)),
             "http://grid",
-            null,
-            "CHROME",
-            Duration.ofMinutes(5),
-            Duration.ofMinutes(30));
+            null);
     final CountDownLatch navigating = new CountDownLatch(1);
     final CountDownLatch release = new CountDownLatch(1);
     WebDriverProxyResource resource = new WebDriverProxyResource();
@@ -51,6 +54,15 @@ class WebDriverAuditOrderingTest {
     resource.requestContext = mock(ContainerRequestContext.class);
     when(resource.requestContext.getProperty(anyString())).thenReturn(ALICE);
     when(resource.proxyService.findSession("wd-1")).thenReturn(Optional.of(session));
+    AtomicReference<String> remembered = new AtomicReference<>();
+    doAnswer(
+            call -> {
+              remembered.set(call.getArgument(1));
+              return null;
+            })
+        .when(resource.proxyService)
+        .auditUrl(eq(session), anyString());
+    when(resource.proxyService.auditUrl(session)).thenAnswer(call -> remembered.get());
     doAnswer(
             call -> {
               if ("url".equals(call.getArgument(2))) {

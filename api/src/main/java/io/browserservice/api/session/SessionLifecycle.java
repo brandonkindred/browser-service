@@ -14,9 +14,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.MDC;
 
 /**
- * Starts and ends {@code /v1} sessions, keeping the {@link SessionStore} and this pod's {@link
+ * Starts and ends sessions. For {@code /v1} it keeps the {@link SessionStore} and this pod's {@link
  * SessionRegistry} in step. The store decides who closed a session; the driver is closed after,
- * with no lock held on the store.
+ * with no lock held on the store. The browser of a {@code /wd/hub} session is on the grid, so the
+ * proxy deletes it and publishes its end; only the record is kept here.
  *
  * <p>Every end is published once, as a {@link SessionEnded}, after the browser has been quit. Where
  * closes of one session overlap, the caller that took the record need not be the one quitting the
@@ -50,6 +51,36 @@ public class SessionLifecycle {
   public void open(SessionRecord session, SessionHandle handle) {
     store.insert(session);
     registry.register(handle);
+  }
+
+  /** Stores the record of a {@code /wd/hub} session, before anyone can see the session. */
+  public void openOnGrid(SessionRecord session) {
+    store.insert(session);
+  }
+
+  /** Moves the idle clock of a {@code /wd/hub} session forward to {@code at}. */
+  public void touchOnGrid(UUID id, Instant at) {
+    store.touch(id, at);
+  }
+
+  /** Remembers the last URL a {@code /wd/hub} session was sent to, for the audit trail. */
+  public void setGridAuditUrl(UUID id, String url) {
+    store.setAuditUrl(id, url);
+  }
+
+  /** The last URL a {@code /wd/hub} session was sent to, if it is open and has one. */
+  public Optional<String> gridAuditUrl(UUID id) {
+    return store.lookup(id).found().map(SessionRecord::auditUrl);
+  }
+
+  /**
+   * Removes the record of a {@code /wd/hub} session, once the grid has confirmed that its browser
+   * is gone. It is not remembered as expired, which only {@code /v1} answers for.
+   *
+   * @return the final record, if it was still there
+   */
+  public Optional<SessionRecord> closeOnGrid(UUID id) {
+    return store.close(id);
   }
 
   /**
