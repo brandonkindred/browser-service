@@ -8,18 +8,21 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.looksee.browser.Browser;
 import com.looksee.browser.enums.BrowserType;
 import io.browserservice.api.config.EngineProperties;
 import io.browserservice.api.persistence.BrowserSessionEntity.ClosedReason;
 import io.browserservice.api.persistence.BrowserSessionTracker;
+import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
 import java.util.logging.SimpleFormatter;
@@ -391,6 +394,34 @@ class SessionReaperTest {
 
     verify(tracker).recordReap(handle.id(), ClosedReason.REAPED_ABSOLUTE);
     assertThat(reapedCount(meters, "absolute")).isEqualTo(1.0);
+  }
+
+  @Test
+  void gridDeletesComeAfterEveryExpiredV1Session() throws Exception {
+    SessionRegistry registry = TestSessions.registry(props());
+    SessionRecord grid =
+        SessionRecord.openOnGrid(
+            CallerId.of("test-tenant", "alice"),
+            new SessionTarget.Grid("wd-1", "CHROME"),
+            Duration.ofMillis(1),
+            Duration.ofSeconds(60));
+    store.insert(grid);
+    ProxySession proxy = mock(ProxySession.class);
+    when(proxy.key()).thenReturn(SessionTarget.Grid.keyFor("wd-1"));
+    registry.register(proxy);
+    SessionHandle handle = openIdle(registry, Duration.ofSeconds(60));
+    AtomicBoolean v1WasGone = new AtomicBoolean();
+    when(proxies.expire(proxy, ExpiryReason.IDLE))
+        .thenAnswer(
+            call -> {
+              v1WasGone.set(registry.find(handle.id()).isEmpty());
+              return false;
+            });
+
+    reaper(registry, mock(BrowserSessionTracker.class), new SimpleMeterRegistry()).reap();
+
+    verify(proxies).expire(proxy, ExpiryReason.IDLE);
+    assertThat(v1WasGone).isTrue();
   }
 
   private SessionHandle openIdle(SessionRegistry registry, Duration absoluteTtl)

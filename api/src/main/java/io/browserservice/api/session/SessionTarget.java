@@ -37,5 +37,16 @@ public sealed interface SessionTarget extends Serializable {
       Objects.requireNonNull(sessionId, "sessionId");
       Objects.requireNonNull(browserName, "browserName");
     }
+
+    /** The key {@link SessionRegistry} files the session under; never a {@code /v1} key. */
+    public String key() {
+      return keyFor(sessionId);
+    }
+
+    /** The registry key of the session with this grid session ID. */
+    public static String keyFor(String sessionId) {
+      // Not a UUID, so it cannot take the place of a /v1 session in the registry.
+      return "wd:" + sessionId;
+    }
   }
 }

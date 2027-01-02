@@ -5,7 +5,6 @@ import io.browserservice.api.session.GridPool;
 import io.browserservice.api.session.ProxySession;
 import io.browserservice.api.session.SessionDeadlines;
 import io.browserservice.api.session.SessionRecord;
-import io.browserservice.api.session.SessionRecord.ExpiryReason;
 import io.browserservice.api.session.SessionTarget;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,9 +20,6 @@ import java.util.concurrent.locks.ReentrantLock;
  * from. Closing it gives back its replica lease; it does not delete the browser on the grid.
  */
 public final class WebDriverSession implements ProxySession {
-
-  // Not a UUID, so it cannot take the place of a /v1 session in the registry.
-  private static final String KEY_PREFIX = "wd:";
 
   private final String wdSessionId;
   private final CallerId sessionOwner;
@@ -66,7 +62,7 @@ public final class WebDriverSession implements ProxySession {
 
   /** The key the registry files the session with this grid session ID under. */
   static String keyFor(String wdSessionId) {
-    return KEY_PREFIX + wdSessionId;
+    return SessionTarget.Grid.keyFor(wdSessionId);
   }
 
   @Override
@@ -165,16 +161,6 @@ public final class WebDriverSession implements ProxySession {
   @Override
   public boolean isPastAbsoluteLimit(Instant now) {
     return deadlines().isPastAbsoluteLimit(now);
-  }
-
-  @Override
-  public boolean isExpired(Instant now) {
-    return deadlines().isExpired(now);
-  }
-
-  @Override
-  public ExpiryReason expiryReason() {
-    return deadlines().expiryReason();
   }
 
   @Override

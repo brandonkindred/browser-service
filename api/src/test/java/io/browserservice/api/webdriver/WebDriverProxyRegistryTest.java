@@ -168,7 +168,7 @@ class WebDriverProxyRegistryTest {
     } catch (InterruptedException e) {
       throw new IllegalStateException(e);
     }
-    TestReapers.reaper(registry, service).reap();
+    TestReapers.reaper(store, registry, service).reap();
   }
 
   private String created(String id) {
